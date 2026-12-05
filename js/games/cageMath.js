@@ -327,7 +327,7 @@ function makeCageRound(tier, forcedSize = null) {
           ? 'Drop the single-box freebie numbers in FIRST! Then each row and column only needs the missing number from 1, 2, 3.'
           : tier === 2
             ? 'Start with any single-box freebies, then check 2-box cages with high sums or big differences!'
-            : 'Start with freebies and multiplication (×) or division (÷) cages — only a tiny handful of digit pairs can make clues like 12× or 2÷!',
+            : 'Start with freebies and × or ÷ cages, and switch to Maybe notes to jot possibilities in tricky squares!',
     };
   }
 
@@ -412,11 +412,17 @@ export function generateSession(tier = 1, profile = null) {
 // Soft Montessori paper tints per cage id for effortless visual grouping
 const CAGE_TINTS = ['#FFFDF8', '#F2FAF9', '#FFF6E8', '#F4F9F2', '#FDF1EC', '#F2F4FA'];
 
+const ICON_WOOD_TILE = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="3" fill="#F4DBAA" stroke="#8E5C1E" stroke-width="1.6"/><line x1="5.5" y1="5" x2="10.5" y2="5" stroke="#8E5C1E" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+const ICON_PENCIL = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11.6 2.1a1.5 1.5 0 0 1 2.1 2.1L6.2 11.7l-3.3.9.9-3.3 7.8-7.2Z" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.5" stroke-linejoin="round"/><line x1="9.7" y1="4" x2="11.8" y2="6.1" stroke="#1D4ED8" stroke-width="1.4"/></svg>`;
+
 export function renderRound(container, round, callbacks) {
   let solved = false;
   let hadMistake = false;
   const n = round.size;
+  const notesEnabled = round.tier >= 3 || n >= 4;
+  let noteMode = false;
   const values = Array.from({ length: n }, () => Array(n).fill(0));
+  const notes = Array.from({ length: n }, () => Array.from({ length: n }, () => new Set()));
   const firstFreebie = round.cages.find((cg) => cg.cells.length === 1);
   let selected = firstFreebie ? firstFreebie.cells[0].slice() : [0, 0];
   let lastPlacedKey = '';
@@ -440,14 +446,46 @@ export function renderRound(container, round, callbacks) {
   board.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
   wrap.appendChild(board);
 
-  // Tactile Montessori Wooden Tile Tray
+  // Tactile Montessori Wooden Tile Tray (with Place / Maybe toggle on 4x4 & 5x5 boards)
   const trayWrap = document.createElement('div');
   trayWrap.className = 'cm-tray-wrap';
 
-  const trayHint = document.createElement('div');
-  trayHint.className = 'cm-tray-hint';
-  trayHint.textContent = 'Tap or drag a wooden tile';
-  trayWrap.appendChild(trayHint);
+  let placeModeBtn = null;
+  let noteModeBtn = null;
+
+  if (notesEnabled) {
+    const modeSwitch = document.createElement('div');
+    modeSwitch.className = 'cm-mode-switch';
+    modeSwitch.setAttribute('role', 'tablist');
+    modeSwitch.setAttribute('aria-label', 'Tile placement mode');
+
+    placeModeBtn = document.createElement('button');
+    placeModeBtn.type = 'button';
+    placeModeBtn.className = 'cm-mode-btn is-place is-active';
+    placeModeBtn.dataset.mode = 'place';
+    placeModeBtn.setAttribute('role', 'tab');
+    placeModeBtn.setAttribute('aria-selected', 'true');
+    placeModeBtn.innerHTML = `${ICON_WOOD_TILE}<span>Place</span>`;
+    placeModeBtn.addEventListener('click', () => setNoteMode(false));
+
+    noteModeBtn = document.createElement('button');
+    noteModeBtn.type = 'button';
+    noteModeBtn.className = 'cm-mode-btn is-note';
+    noteModeBtn.dataset.mode = 'note';
+    noteModeBtn.setAttribute('role', 'tab');
+    noteModeBtn.setAttribute('aria-selected', 'false');
+    noteModeBtn.innerHTML = `${ICON_PENCIL}<span>Maybe</span>`;
+    noteModeBtn.addEventListener('click', () => setNoteMode(true));
+
+    modeSwitch.appendChild(placeModeBtn);
+    modeSwitch.appendChild(noteModeBtn);
+    trayWrap.appendChild(modeSwitch);
+  } else {
+    const trayHint = document.createElement('div');
+    trayHint.className = 'cm-tray-hint';
+    trayHint.textContent = 'Tap or drag a wooden tile';
+    trayWrap.appendChild(trayHint);
+  }
 
   const pad = document.createElement('div');
   pad.className = 'cm-numpad';
@@ -462,10 +500,14 @@ export function renderRound(container, round, callbacks) {
     b.innerHTML = `<span class="cm-tile-num">${d}</span>`;
     b.addEventListener('click', () => {
       if (Date.now() < suppressClickUntil) return;
-      enterDigit(d);
+      if (noteMode) {
+        toggleNoteAt(selected[0], selected[1], d);
+      } else {
+        enterDigit(d);
+      }
     });
     b.addEventListener('pointerdown', (e) => {
-      startTileDrag(e, { digit: d, sourceCell: null, originEl: b });
+      startTileDrag(e, { digit: d, sourceCell: null, originEl: b, isNoteDrag: noteMode });
     });
     tileButtons.push(b);
     pad.appendChild(b);
@@ -476,7 +518,7 @@ export function renderRound(container, round, callbacks) {
   eraseBtn.className = 'cm-key cm-erase';
   eraseBtn.textContent = '⌫';
   eraseBtn.setAttribute('aria-label', 'Erase selected square');
-  eraseBtn.addEventListener('click', () => enterDigit(0));
+  eraseBtn.addEventListener('click', () => eraseSelected());
   pad.appendChild(eraseBtn);
 
   trayWrap.appendChild(pad);
@@ -497,7 +539,10 @@ export function renderRound(container, round, callbacks) {
   clearBtn.addEventListener('click', () => {
     if (solved) return;
     callbacks.playClick();
-    for (let r = 0; r < n; r++) values[r].fill(0);
+    for (let r = 0; r < n; r++) {
+      values[r].fill(0);
+      for (let c = 0; c < n; c++) notes[r][c].clear();
+    }
     lastPlacedKey = '';
     draw();
   });
@@ -505,6 +550,52 @@ export function renderRound(container, round, callbacks) {
   actions.appendChild(checkBtn);
   actions.appendChild(clearBtn);
   wrap.appendChild(actions);
+
+  function setNoteMode(next) {
+    if (solved || !notesEnabled) return;
+    const val = Boolean(next);
+    if (noteMode === val) return;
+    callbacks.playClick();
+    noteMode = val;
+    draw();
+  }
+
+  function syncTrayUi() {
+    trayWrap.classList.toggle('is-note-mode', noteMode);
+    if (placeModeBtn && noteModeBtn) {
+      placeModeBtn.classList.toggle('is-active', !noteMode);
+      placeModeBtn.setAttribute('aria-selected', String(!noteMode));
+      placeModeBtn.disabled = solved;
+      noteModeBtn.classList.toggle('is-active', noteMode);
+      noteModeBtn.setAttribute('aria-selected', String(noteMode));
+      noteModeBtn.disabled = solved;
+    }
+
+    const [sr, sc] = selected;
+    const selNotes = notes[sr][sc];
+    tileButtons.forEach((b, idx) => {
+      const d = idx + 1;
+      b.classList.toggle('cm-wood-tile', !noteMode);
+      b.classList.toggle('cm-note-tile', noteMode);
+      b.classList.toggle('is-note-active', noteMode && values[sr][sc] === 0 && selNotes.has(d));
+      b.setAttribute(
+        'aria-label',
+        noteMode ? `Toggle maybe note ${d}` : `Place or drag wooden tile ${d}`
+      );
+    });
+    eraseBtn.setAttribute(
+      'aria-label',
+      noteMode ? 'Clear notes in selected square' : 'Erase selected square'
+    );
+  }
+
+  function autoCleanPeerNotes(r, c, d) {
+    if (!notesEnabled || d <= 0) return;
+    for (let i = 0; i < n; i++) {
+      notes[r][i].delete(d);
+      notes[i][c].delete(d);
+    }
+  }
 
   function computeConflicts() {
     const dup = Array.from({ length: n }, () => Array(n).fill(false));
@@ -566,19 +657,64 @@ export function renderRound(container, round, callbacks) {
 
   function lockSolvedUi() {
     solved = true;
+    noteMode = false;
     checkBtn.disabled = true;
     clearBtn.disabled = true;
     eraseBtn.disabled = true;
     tileButtons.forEach((b) => {
       b.disabled = true;
     });
+    if (placeModeBtn) placeModeBtn.disabled = true;
+    if (noteModeBtn) noteModeBtn.disabled = true;
     if (activeDragCleanup) activeDragCleanup();
+  }
+
+  function toggleNoteAt(r, c, d) {
+    if (solved || !notesEnabled) return;
+    callbacks.playClick();
+    if (values[r][c] > 0) {
+      values[r][c] = 0;
+      notes[r][c].clear();
+      notes[r][c].add(d);
+    } else if (notes[r][c].has(d)) {
+      notes[r][c].delete(d);
+    } else {
+      notes[r][c].add(d);
+    }
+    lastPlacedKey = '';
+    selected = [r, c];
+    draw();
+  }
+
+  function eraseSelected() {
+    if (solved) return;
+    const [sr, sc] = selected;
+    if (noteMode) {
+      if (notes[sr][sc].size > 0 || values[sr][sc] > 0) {
+        callbacks.playClick();
+        notes[sr][sc].clear();
+        if (values[sr][sc] > 0) values[sr][sc] = 0;
+        draw();
+      }
+      return;
+    }
+    if (values[sr][sc] > 0) {
+      placeDigitAt(sr, sc, 0, { advanceSelection: false });
+    } else if (notes[sr][sc].size > 0) {
+      callbacks.playClick();
+      notes[sr][sc].clear();
+      draw();
+    }
   }
 
   function placeDigitAt(r, c, d, { advanceSelection = false } = {}) {
     if (solved) return;
     callbacks.playClick();
     values[r][c] = d;
+    if (d > 0) {
+      notes[r][c].clear();
+      autoCleanPeerNotes(r, c, d);
+    }
     lastPlacedKey = d > 0 ? `${r},${c}` : '';
     const state = evaluateBoardState();
     if (state.isSolved) {
@@ -623,6 +759,12 @@ export function renderRound(container, round, callbacks) {
     const targetVal = values[toR][toC];
     values[toR][toC] = movingVal;
     values[fromR][fromC] = targetVal;
+    notes[toR][toC].clear();
+    if (movingVal > 0) autoCleanPeerNotes(toR, toC, movingVal);
+    if (targetVal > 0) {
+      notes[fromR][fromC].clear();
+      autoCleanPeerNotes(fromR, fromC, targetVal);
+    }
     lastPlacedKey = `${toR},${toC}`;
     selected = [toR, toC];
 
@@ -645,7 +787,7 @@ export function renderRound(container, round, callbacks) {
     placeDigitAt(sr, sc, d, { advanceSelection: d > 0 });
   }
 
-  function startTileDrag(e, { digit, sourceCell, originEl }) {
+  function startTileDrag(e, { digit, sourceCell, originEl, isNoteDrag = false }) {
     if (solved) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
@@ -653,6 +795,7 @@ export function renderRound(container, round, callbacks) {
     const isTouch = e.pointerType === 'touch';
     const startX = e.clientX;
     const startY = e.clientY;
+    const noteDrag = Boolean(isNoteDrag && !sourceCell);
     let dragging = false;
     let ghost = null;
     let hoveredCell = null;
@@ -666,7 +809,7 @@ export function renderRound(container, round, callbacks) {
         ghost = null;
       }
       if (hoveredCell) {
-        hoveredCell.classList.remove('is-drop-hover');
+        hoveredCell.classList.remove('is-drop-hover', 'is-note-hover');
         hoveredCell = null;
       }
       if (originEl) {
@@ -681,9 +824,12 @@ export function renderRound(container, round, callbacks) {
       const cell = el ? el.closest('.cm-cell') : null;
       const validCell = cell && board.contains(cell) ? cell : null;
       if (hoveredCell !== validCell) {
-        if (hoveredCell) hoveredCell.classList.remove('is-drop-hover');
+        if (hoveredCell) hoveredCell.classList.remove('is-drop-hover', 'is-note-hover');
         hoveredCell = validCell;
-        if (hoveredCell) hoveredCell.classList.add('is-drop-hover');
+        if (hoveredCell) {
+          hoveredCell.classList.add('is-drop-hover');
+          if (noteDrag) hoveredCell.classList.add('is-note-hover');
+        }
       }
       if (ghost && sourceCell) {
         ghost.classList.toggle('is-off-board', !hoveredCell);
@@ -702,7 +848,7 @@ export function renderRound(container, round, callbacks) {
       if (!dragging && dist > 7) {
         dragging = true;
         ghost = document.createElement('div');
-        ghost.className = 'cm-drag-ghost cm-wood-tile';
+        ghost.className = noteDrag ? 'cm-drag-ghost cm-note-tile is-note-ghost' : 'cm-drag-ghost cm-wood-tile';
         ghost.setAttribute('aria-hidden', 'true');
         ghost.innerHTML = `<span class="cm-tile-num">${digit}</span>`;
         document.body.appendChild(ghost);
@@ -730,6 +876,8 @@ export function renderRound(container, round, callbacks) {
             const tc = Number(dropTarget.dataset.c);
             if (sourceCell) {
               moveOrSwapTile(sourceCell[0], sourceCell[1], tr, tc);
+            } else if (noteDrag) {
+              toggleNoteAt(tr, tc, digit);
             } else {
               placeDigitAt(tr, tc, digit, { advanceSelection: false });
             }
@@ -772,11 +920,21 @@ export function renderRound(container, round, callbacks) {
     draw();
   });
 
+  function renderNotesGridHtml(cellNotes) {
+    const slots = [];
+    for (let d = 1; d <= n; d++) {
+      const has = cellNotes.has(d);
+      slots.push(`<span class="cm-note-pip${has ? ' is-on' : ''}">${has ? d : ''}</span>`);
+    }
+    return `<span class="cm-notes-grid cols-${n === 4 ? 2 : 3}" aria-hidden="true">${slots.join('')}</span>`;
+  }
+
   function draw() {
     const state = evaluateBoardState();
     const snapKey = lastPlacedKey;
     lastPlacedKey = '';
 
+    syncTrayUi();
     board.innerHTML = '';
     for (let r = 0; r < n; r++) {
       for (let c = 0; c < n; c++) {
@@ -791,6 +949,7 @@ export function renderRound(container, round, callbacks) {
         const leftBold = c === 0 || cellToCage[r][c - 1] !== cgId;
         const rightBold = c === n - 1 || cellToCage[r][c + 1] !== cgId;
         const cellVal = values[r][c];
+        const cellNotes = notes[r][c];
         const isJustPlaced = cellVal > 0 && snapKey === `${r},${c}`;
 
         const btn = document.createElement('button');
@@ -798,8 +957,10 @@ export function renderRound(container, round, callbacks) {
         btn.className = [
           'cm-cell',
           isSel ? 'is-selected' : '',
+          isSel && noteMode ? 'is-note-cursor' : '',
           isPeer ? 'is-peer' : '',
           cellVal > 0 ? 'has-tile' : '',
+          cellVal === 0 && cellNotes.size > 0 ? 'has-notes' : '',
           isFreebiePulse ? 'is-freebie-hint' : '',
           state.dup[r][c] ? 'is-dup' : '',
           cgState.complete && cgState.valid ? 'is-cage-ok' : '',
@@ -819,20 +980,26 @@ export function renderRound(container, round, callbacks) {
         btn.dataset.r = String(r);
         btn.dataset.c = String(c);
         btn.disabled = solved;
+        const noteDesc =
+          cellVal === 0 && cellNotes.size > 0
+            ? `, maybe ${Array.from(cellNotes).sort((a, b) => a - b).join(', ')}`
+            : '';
         btn.setAttribute(
           'aria-label',
-          `Row ${r + 1} Col ${c + 1}${anchorLabel[r][c] ? `, cage ${anchorLabel[r][c]}` : ''}, value ${cellVal || 'empty'}${isSel ? ', selected' : ''}`
+          `Row ${r + 1} Col ${c + 1}${anchorLabel[r][c] ? `, cage ${anchorLabel[r][c]}` : ''}, value ${cellVal || 'empty'}${noteDesc}${isSel ? ', selected' : ''}`
         );
 
         const clueHtml = anchorLabel[r][c]
           ? `<span class="cm-clue ${cgState.complete && cgState.valid ? 'ok' : ''}">${anchorLabel[r][c]}</span>`
           : '';
-        const tileHtml = cellVal
+        const bodyHtml = cellVal
           ? `<span class="cm-placed-tile${isJustPlaced ? ' is-just-placed' : ''}"><span class="cm-val">${cellVal}</span></span>`
-          : isSel
-            ? `<span class="cm-empty-slot" aria-hidden="true"></span>`
-            : '';
-        btn.innerHTML = clueHtml + tileHtml;
+          : cellNotes.size > 0
+            ? renderNotesGridHtml(cellNotes)
+            : isSel
+              ? `<span class="cm-empty-slot${noteMode ? ' is-note-slot' : ''}" aria-hidden="true"></span>`
+              : '';
+        btn.innerHTML = clueHtml + bodyHtml;
 
         btn.addEventListener('click', () => {
           if (solved || Date.now() < suppressClickUntil) return;
@@ -844,7 +1011,7 @@ export function renderRound(container, round, callbacks) {
         // Allow dragging placed wooden tiles to another square (or off-board to erase!)
         if (cellVal > 0 && !solved) {
           btn.addEventListener('pointerdown', (e) => {
-            startTileDrag(e, { digit: cellVal, sourceCell: [r, c], originEl: btn });
+            startTileDrag(e, { digit: cellVal, sourceCell: [r, c], originEl: btn, isNoteDrag: false });
           });
         }
 
@@ -853,19 +1020,41 @@ export function renderRound(container, round, callbacks) {
     }
   }
 
-  // Keyboard support (1..N, Backspace, Arrow keys)
+  // Keyboard support (1..N, Shift+1..N for notes, N to toggle Maybe mode, Backspace, Arrow keys)
   const onKey = (e) => {
     if (solved) return;
     if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
     if (document.getElementById('modal-root')?.childElementCount) return;
+
+    if (notesEnabled && (e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      setNoteMode(!noteMode);
+      return;
+    }
+
+    const codeMatch = /^Digit([1-9])$/.exec(e.code || '');
+    if (notesEnabled && e.shiftKey && codeMatch) {
+      const sd = Number(codeMatch[1]);
+      if (sd >= 1 && sd <= n) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        toggleNoteAt(selected[0], selected[1], sd);
+        return;
+      }
+    }
+
     const d = Number(e.key);
     if (d >= 1 && d <= n) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      enterDigit(d);
+      if (noteMode) {
+        toggleNoteAt(selected[0], selected[1], d);
+      } else {
+        enterDigit(d);
+      }
     } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
       e.preventDefault();
-      enterDigit(0);
+      eraseSelected();
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
       selected = [selected[0], (selected[1] + 1) % n];

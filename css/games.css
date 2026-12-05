@@ -2761,6 +2761,14 @@
   z-index: 3;
 }
 
+.cm-cell.is-selected.is-note-cursor {
+  background: #DBEAFE !important;
+  box-shadow:
+    inset 0 0 0 4px #2563EB,
+    inset 0 0 0 6.5px #FFFFFF,
+    0 0 14px rgba(37, 99, 235, 0.28);
+}
+
 .cm-cell.is-selected.is-dup,
 .cm-cell.is-selected.is-cage-err {
   background: #FDE5DC !important;
@@ -2774,6 +2782,14 @@
     inset 0 0 0 7px #FFFBEB,
     0 0 16px rgba(217, 119, 6, 0.34);
   z-index: 5;
+}
+
+.cm-cell.is-drop-hover.is-note-hover {
+  background: #DBEAFE !important;
+  box-shadow:
+    inset 0 0 0 4.5px #2563EB,
+    inset 0 0 0 7px #EFF6FF,
+    0 0 16px rgba(37, 99, 235, 0.34);
 }
 
 .cm-cell.is-drag-source .cm-placed-tile {
@@ -2839,6 +2855,15 @@
   opacity: 0.65;
 }
 
+.cm-empty-slot.is-note-slot {
+  border-color: #2563EB;
+  background: rgba(239, 246, 255, 0.85);
+}
+
+.cm-empty-slot.is-note-slot::after {
+  background: #2563EB;
+}
+
 .cm-board.size-5 .cm-empty-slot {
   width: 58%;
   height: 58%;
@@ -2849,6 +2874,57 @@
 @keyframes cmSlotPulse {
   0%, 100% { transform: scale(1); opacity: 0.9; }
   50% { transform: scale(1.05); opacity: 1; }
+}
+
+/* Fixed-position "Maybe" candidate chips cleanly tucked below the top-left clue */
+.cm-notes-grid {
+  width: 78%;
+  height: 62%;
+  margin-top: 13px;
+  display: grid;
+  gap: 3px;
+  align-items: center;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.cm-notes-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.cm-notes-grid.cols-3 {
+  width: 86%;
+  height: 62%;
+  margin-top: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.cm-note-pip {
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  color: transparent;
+}
+
+.cm-note-pip.is-on {
+  background: #EFF6FF;
+  border: 1.5px solid #93C5FD;
+  color: #1D4ED8;
+  box-shadow: 0 1px 0 rgba(37, 99, 235, 0.18);
+}
+
+.cm-board.size-5 .cm-note-pip {
+  font-size: 0.68rem;
+  border-radius: 4px;
 }
 
 /* Snugly seated Montessori wooden tile inside a board cell */
@@ -2938,18 +3014,25 @@
   font-size: 1.28rem;
 }
 
-/* Recessed wooden tile tray */
+/* Recessed wooden tile tray (transforms into sketch-blue notepad tray in Maybe mode!) */
 .cm-tray-wrap {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   padding: 7px 12px 11px;
   border-radius: 18px;
   background: linear-gradient(180deg, #EFE3CC 0%, #E4D2B0 100%);
   border: 2px solid #CBB289;
   box-shadow: inset 0 2px 5px rgba(87, 57, 20, 0.14);
   max-width: 100%;
+  transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.cm-tray-wrap.is-note-mode {
+  background: linear-gradient(180deg, #E8F1FE 0%, #D8E8FD 100%);
+  border-color: #93C5FD;
+  box-shadow: inset 0 2px 5px rgba(37, 99, 235, 0.12);
 }
 
 .cm-tray-hint {
@@ -2958,6 +3041,61 @@
   color: #7A5429;
   letter-spacing: 0.01em;
   line-height: 1.1;
+}
+
+/* Segmented Place vs Maybe toggle (Tiers 3-4 / 4x4+ boards) */
+.cm-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.56);
+  border: 1.5px solid rgba(142, 92, 30, 0.24);
+}
+
+.cm-tray-wrap.is-note-mode .cm-mode-switch {
+  border-color: rgba(37, 99, 235, 0.28);
+}
+
+.cm-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid transparent;
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #6B553A;
+  cursor: pointer;
+  line-height: 1.15;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.cm-tray-wrap.is-note-mode .cm-mode-btn:not(.is-active) {
+  color: #47648A;
+}
+
+.cm-mode-btn.is-place.is-active {
+  background: #FFF9EB;
+  border-color: #C58B32;
+  color: #4A2B0A;
+  box-shadow: 0 2px 4px rgba(87, 57, 20, 0.14);
+}
+
+.cm-mode-btn.is-note.is-active {
+  background: #FFFFFF;
+  border-color: #3B82F6;
+  color: #1D4ED8;
+  box-shadow: 0 2px 5px rgba(37, 99, 235, 0.18);
+}
+
+.cm-mode-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .cm-numpad {
@@ -2987,7 +3125,7 @@
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  transition: transform 110ms var(--ease-spring), border-color 120ms ease, box-shadow 110ms ease, opacity 120ms ease;
+  transition: transform 110ms var(--ease-spring), border-color 120ms ease, box-shadow 110ms ease, opacity 120ms ease, background 140ms ease;
 }
 
 /* Tactile carved maple wooden tile (tray + floating drag ghost) */
@@ -3024,6 +3162,56 @@
   border-radius: 999px;
   background: rgba(142, 92, 30, 0.28);
   pointer-events: none;
+}
+
+/* Sketch-blue dashed "Maybe" note chip — physically unmistakable from wooden tiles! */
+.cm-note-tile {
+  border: 2px dashed #3B82F6;
+  background: #FFFFFF;
+  color: #1D4ED8;
+  font-size: 1.25rem;
+  box-shadow:
+    0 3px 0 #93C5FD,
+    0 4px 8px rgba(37, 99, 235, 0.14);
+  cursor: grab;
+}
+
+.cm-note-tile::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.35);
+  pointer-events: none;
+}
+
+.cm-key.cm-note-tile.is-note-active {
+  border-style: solid;
+  border-color: #2563EB;
+  background: #DBEAFE;
+  color: #1E40AF;
+  box-shadow:
+    0 3px 0 #2563EB,
+    0 5px 10px rgba(37, 99, 235, 0.22);
+}
+
+.cm-key.cm-note-tile.is-note-active::before {
+  background: #2563EB;
+}
+
+.cm-key.cm-note-tile:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #2563EB;
+  background: #EFF6FF;
+}
+
+.cm-key.cm-note-tile:active:not(:disabled) {
+  transform: translateY(2px);
+  cursor: grabbing;
+  box-shadow: 0 1px 0 #93C5FD;
 }
 
 .cm-tile-num {
@@ -3067,6 +3255,13 @@
   color: #5C4B3B;
 }
 
+.cm-tray-wrap.is-note-mode .cm-key.cm-erase {
+  background: #F8FAFC;
+  border-color: #94A3B8;
+  box-shadow: 0 3px 0 #94A3B8;
+  color: #334155;
+}
+
 .cm-key.cm-erase:hover:not(:disabled) {
   transform: translateY(-2px);
   border-color: #8F7E68;
@@ -3077,7 +3272,7 @@
   box-shadow: 0 2px 0 #958672;
 }
 
-/* Floating dragged wooden tile riding smoothly under cursor/finger */
+/* Floating dragged wooden tile (or blue note chip) riding smoothly under cursor/finger */
 .cm-drag-ghost {
   position: fixed;
   left: 0;
@@ -3099,6 +3294,15 @@
     0 18px 28px rgba(59, 36, 10, 0.34),
     inset 0 2px 0 rgba(255, 255, 255, 0.9);
   transition: transform 90ms ease, opacity 90ms ease;
+}
+
+.cm-drag-ghost.is-note-ghost {
+  width: 48px;
+  height: 48px;
+  font-size: 1.3rem;
+  box-shadow:
+    0 4px 0 #60A5FA,
+    0 14px 24px rgba(37, 99, 235, 0.28);
 }
 
 .cm-drag-ghost.is-off-board {
@@ -4028,6 +4232,30 @@
 
   .cm-tray-hint {
     font-size: 0.69rem;
+  }
+
+  .cm-mode-btn {
+    padding: 3px 10px;
+    font-size: 0.74rem;
+  }
+
+  .cm-notes-grid {
+    margin-top: 11px;
+    gap: 2px;
+  }
+
+  .cm-notes-grid.cols-3 {
+    margin-top: 11px;
+    gap: 1.5px;
+  }
+
+  .cm-note-pip {
+    font-size: 0.68rem;
+  }
+
+  .cm-board.size-5 .cm-note-pip {
+    font-size: 0.6rem;
+    border-width: 1px;
   }
 
   .cm-numpad {
