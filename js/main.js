@@ -64,6 +64,7 @@ function cleanupSession() {
 function goHome({ preserveScroll = false } = {}) {
   cleanupSession();
   currentView = 'home';
+  document.body.classList.remove('in-session');
   const profile = getActiveProfile(state);
   syncAudioControls();
 
@@ -89,9 +90,19 @@ function goHome({ preserveScroll = false } = {}) {
   }
 }
 
+function toggleSoundEffects() {
+  state.soundEnabled = !state.soundEnabled;
+  saveState(state);
+  syncAudioControls();
+  if (state.soundEnabled) playClick();
+  showToast(state.soundEnabled ? 'Sound chimes ON' : 'Sound chimes muted');
+  return state.soundEnabled;
+}
+
 function startGame(gameId, opts) {
   cleanupSession();
   currentView = 'session';
+  document.body.classList.add('in-session');
   const profile = getActiveProfile(state);
   syncAudioControls();
   const gameMod = getGameById(gameId);
@@ -99,16 +110,13 @@ function startGame(gameId, opts) {
   sessionCleanup = runGameSession(mainEl, state, profile, gameMod, opts, {
     onExitHome: () => goHome(),
     onStartGame: (nextId, nextOpts) => startGame(nextId, nextOpts),
+    onToggleSound: toggleSoundEffects,
   });
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 }
 
 soundBtn.addEventListener('click', () => {
-  state.soundEnabled = !state.soundEnabled;
-  saveState(state);
-  syncAudioControls();
-  if (state.soundEnabled) playClick();
-  showToast(state.soundEnabled ? 'Sound chimes ON' : 'Sound chimes muted');
+  toggleSoundEffects();
 });
 
 speechBtn.addEventListener('click', () => {
@@ -124,8 +132,32 @@ speechBtn.addEventListener('click', () => {
   );
 });
 
+let parentGateTimer = null;
+let parentGateArmed = false;
+
+function disarmParentGate() {
+  parentGateArmed = false;
+  if (parentGateTimer) {
+    clearTimeout(parentGateTimer);
+    parentGateTimer = null;
+  }
+  parentBtn.classList.remove('gate-armed');
+  const label = parentBtn.querySelector('span:last-child');
+  if (label) label.textContent = 'Parents';
+}
+
 parentBtn.addEventListener('click', () => {
   playClick();
+  if (!parentGateArmed) {
+    parentGateArmed = true;
+    parentBtn.classList.add('gate-armed');
+    const label = parentBtn.querySelector('span:last-child');
+    if (label) label.textContent = 'Tap again';
+    showToast('Parents only — tap once more to open Parent Corner');
+    parentGateTimer = setTimeout(disarmParentGate, 3500);
+    return;
+  }
+  disarmParentGate();
   openParentModal(modalRoot, state, {
     onToast: showToast,
     onStateUpdated: () => {

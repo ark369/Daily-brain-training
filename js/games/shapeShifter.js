@@ -17,7 +17,7 @@ export const meta = {
   title: 'Shape Shifter',
   pillar: 'visualize',
   pillarLabel: 'Visualize',
-  shortDesc: 'Paint vertical, horizontal & diagonal mirrors and master true mental rotation.',
+  shortDesc: 'Paint mirror shapes and spin blocks in your mind!',
   scienceNote: 'Predict-first mental rotation & multi-axis symmetry transfer directly to geometry (Hawes et al., 2022).',
   timed: false,
 };
@@ -602,12 +602,12 @@ function renderPredictRotateRound(container, round, callbacks) {
   arena.appendChild(playerBox);
 
   const options = [
-    { key: '1', angle: 90, label: '↻ 1 Turn Right (90°)' },
-    { key: '2', angle: 180, label: '↻ 2 Turns (180°)' },
-    { key: '3', angle: -90, label: '↺ 1 Turn Left (270°)' },
+    { key: '1', angle: 90, label: '↻ Turn Right (90°)' },
+    { key: '2', angle: 180, label: '↻ Half Turn (180°)' },
+    { key: '3', angle: -90, label: '↺ Turn Left (270°)' },
   ];
   if (round.canBeFlipped) {
-    options.push({ key: 'flip', angle: 0, label: '⇄ Flipped Impostor!' });
+    options.push({ key: 'flip', angle: 0, label: "⇄ Flipped! (Won't Fit)" });
   }
 
   const grid = document.createElement('div');

@@ -248,51 +248,62 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     container.innerHTML = `
       <div class="session-wrap">
         <div class="session-topbar">
-          <button type="button" class="btn btn-secondary" id="btn-exit-game" style="min-height:40px;padding:6px 14px;font-size:0.9rem;">
-            ← Home
+          <button type="button" class="btn btn-secondary session-exit-btn" id="btn-exit-game" aria-label="Back to Home">
+            ← <span class="session-exit-label">Home</span>
           </button>
 
           <div class="session-info">
-            <span class="game-pillar-tag ${gameMod.meta.pillar}">${escapeHtml(gameMod.meta.pillarLabel)}</span>
+            <span class="pillar-dot ${gameMod.meta.pillar} session-mobile-dot" aria-hidden="true"></span>
+            <span class="game-pillar-tag ${gameMod.meta.pillar} session-pillar-pill">${escapeHtml(gameMod.meta.pillarLabel)}</span>
             <span class="session-game-title">${escapeHtml(gameMod.meta.title)}</span>
-            <span class="tier-badge" style="padding:4px 10px;font-size:0.76rem;">
-              ${escapeHtml(tierInfo.name)}${isDailyMix && dailyStepNum ? ` · Mix ${dailyStepNum}/4` : ''}
+            <span class="tier-badge session-tier-pill">
+              ${escapeHtml(tierInfo.name)}${isDailyMix && dailyStepNum ? ` · ${dailyStepNum}/4` : ''}
             </span>
           </div>
 
-          ${
-            !isCustomFlow
-              ? `<div class="session-progress-dots" aria-label="Puzzle ${roundIdx + 1} of ${rounds.length}">
-                  ${rounds
-                    .map(
-                      (_, i) =>
-                        `<span class="progress-dot ${i < roundIdx ? 'done' : i === roundIdx ? 'current' : ''}"></span>`
-                    )
-                    .join('')}
-                 </div>`
-              : '<span></span>'
-          }
+          <div class="session-right-controls">
+            ${
+              !isCustomFlow
+                ? `<div class="session-progress-dots" aria-label="Puzzle ${roundIdx + 1} of ${rounds.length}">
+                    ${rounds
+                      .map(
+                        (_, i) =>
+                          `<span class="progress-dot ${i < roundIdx ? 'done' : i === roundIdx ? 'current' : ''}"></span>`
+                      )
+                      .join('')}
+                   </div>`
+                : ''
+            }
+            <button type="button"
+                    class="session-audio-btn"
+                    id="btn-session-sound"
+                    aria-pressed="${String(state.soundEnabled)}"
+                    title="${state.soundEnabled ? 'Mute sound effects' : 'Turn sound effects on'}"
+                    aria-label="${state.soundEnabled ? 'Mute sound effects' : 'Turn sound effects on'}">
+              ${state.soundEnabled ? UI_ICONS.soundOn : UI_ICONS.soundOff}
+            </button>
+          </div>
         </div>
 
         <section class="card game-stage animate-pop">
           <div class="prompt-header">
             <h1 class="prompt-text" id="stage-prompt">${escapeHtml(round.prompt)}</h1>
-            <button type="button" class="speak-btn" id="btn-speak-prompt" title="Read prompt aloud" aria-label="Read prompt aloud">
-              ${UI_ICONS.listen}
-            </button>
+            <div class="prompt-tools">
+              <button type="button" class="speak-btn" id="btn-speak-prompt" title="Read prompt aloud" aria-label="Read prompt aloud">
+                ${UI_ICONS.listen}
+              </button>
+              <button type="button" class="strategy-btn" id="btn-strategy-tip" aria-expanded="false" title="Show strategy tip (T)" ${currentTipText ? '' : 'hidden'}>
+                ${UI_ICONS.bulb}
+                <span class="strategy-btn-label">Tip</span>
+              </button>
+            </div>
           </div>
 
-          <div class="strategy-bar">
-            <button type="button" class="strategy-btn" id="btn-strategy-tip" aria-expanded="false">
-              ${UI_ICONS.bulb}
-              <span>Show Strategy Tip</span>
-            </button>
-            <div class="strategy-card" id="strategy-drawer" hidden>${escapeHtml(currentTipText)}</div>
-          </div>
+          <div class="strategy-card" id="strategy-drawer" hidden>${escapeHtml(currentTipText)}</div>
 
-          <div id="round-mount" style="width:100%;display:flex;flex-direction:column;align-items:center;"></div>
+          <div id="round-mount" class="round-mount"></div>
 
-          <div id="round-feedback-slot" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:12px;min-height:48px;"></div>
+          <div id="round-feedback-slot" class="round-feedback-slot"></div>
         </section>
       </div>
     `;
@@ -301,6 +312,7 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     const speakBtn = container.querySelector('#btn-speak-prompt');
     const tipBtn = container.querySelector('#btn-strategy-tip');
     const tipDrawer = container.querySelector('#strategy-drawer');
+    const sessionSoundBtn = container.querySelector('#btn-session-sound');
     const mountEl = container.querySelector('#round-mount');
     const feedbackSlot = container.querySelector('#round-feedback-slot');
 
@@ -308,6 +320,17 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       playClick();
       exitToHome();
     });
+
+    if (sessionSoundBtn && handlers.onToggleSound) {
+      sessionSoundBtn.addEventListener('click', () => {
+        const nextEnabled = handlers.onToggleSound();
+        sessionSoundBtn.setAttribute('aria-pressed', String(nextEnabled));
+        sessionSoundBtn.innerHTML = nextEnabled ? UI_ICONS.soundOn : UI_ICONS.soundOff;
+        const label = nextEnabled ? 'Mute sound effects' : 'Turn sound effects on';
+        sessionSoundBtn.title = label;
+        sessionSoundBtn.setAttribute('aria-label', label);
+      });
+    }
 
     speakBtn.addEventListener('click', () => {
       speakText(currentSpeakText, true);
@@ -328,9 +351,9 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       if (willShow) usedTip = true;
       tipDrawer.hidden = !willShow;
       tipBtn.setAttribute('aria-expanded', String(willShow));
-      tipBtn.innerHTML = willShow
-        ? `${UI_ICONS.bulb}<span>Hide Strategy Tip</span>`
-        : `${UI_ICONS.bulb}<span>Show Strategy Tip</span>`;
+      tipBtn.classList.toggle('is-open', willShow);
+      const lbl = tipBtn.querySelector('.strategy-btn-label');
+      if (lbl) lbl.textContent = willShow ? 'Hide' : 'Tip';
       if (willShow && profile.readAloud) {
         speakText(currentTipText);
       }
@@ -349,8 +372,10 @@ export function runGameSession(container, state, profile, gameMod, options, hand
           return;
         }
         if ((e.key === 't' || e.key === 'T') && !e.metaKey && !e.ctrlKey && !e.altKey) {
-          e.preventDefault();
-          tipBtn.click();
+          if (!tipBtn.hidden) {
+            e.preventDefault();
+            tipBtn.click();
+          }
           return;
         }
         if (/^[1-4]$/.test(e.key) && !nextBtn) {
@@ -386,8 +411,11 @@ export function runGameSession(container, state, profile, gameMod, options, hand
           currentTipText = newTip;
           tipDrawer.textContent = newTip;
           tipDrawer.hidden = true;
+          tipBtn.hidden = !newTip;
+          tipBtn.classList.remove('is-open');
           tipBtn.setAttribute('aria-expanded', 'false');
-          tipBtn.innerHTML = `${UI_ICONS.bulb}<span>Show Strategy Tip</span>`;
+          const lbl = tipBtn.querySelector('.strategy-btn-label');
+          if (lbl) lbl.textContent = 'Tip';
         }
         if (newSpeak !== undefined) {
           currentSpeakText = newSpeak;

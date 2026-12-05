@@ -16,7 +16,7 @@ export const meta = {
   title: 'Traffic Jam',
   pillar: 'analyze',
   pillarLabel: 'Analyze',
-  shortDesc: 'Slide cars and trucks forward or back to clear a path for the Red Car to reach the Exit.',
+  shortDesc: 'Slide cars and trucks to free the Red Car!',
   scienceNote: 'Multi-step sliding-block puzzles train forward lookahead planning and sub-goal decomposition.',
   timed: false,
 };
@@ -210,7 +210,7 @@ function materializeDeepBoard(entry, tier, mirror = false) {
     initialPos,
     minMoves: entry.minMoves,
     signature: `tj${tier}:${entry.id}:${mirror ? 'm' : 'n'}`,
-    prompt: 'Slide vehicles out of the way to drive the Red Car to the EXIT!',
+    prompt: 'Drive the Red Car to the EXIT!',
     speakPrompt: 'Slide the cars and trucks forward or backward until the red car has a clear path out the exit!',
     strategyTip:
       'Work backward from the EXIT! Ask: "Which truck blocks the Red Car? What blocks that truck? Clear that first!"',
@@ -363,7 +363,7 @@ function makeTrafficRound(tier, excludeSigs = new Set()) {
           initialPos: cand.pos,
           minMoves: check.minMoves,
           signature: sig,
-          prompt: 'Slide vehicles out of the way to drive the Red Car to the EXIT!',
+          prompt: 'Drive the Red Car to the EXIT!',
           speakPrompt: 'Slide the cars and trucks forward or backward until the red car has a clear path out the exit!',
           strategyTip:
             'Look at which car is blocking the Red Car first — then check what is blocking THAT car!',
@@ -410,7 +410,7 @@ function makeTrafficRound(tier, excludeSigs = new Set()) {
     initialPos: fb.initialPos,
     minMoves: Math.max(2, check.minMoves),
     signature: `tj-fb-${tier}`,
-    prompt: 'Slide vehicles out of the way to drive the Red Car to the EXIT!',
+    prompt: 'Drive the Red Car to the EXIT!',
     speakPrompt: 'Slide the cars and trucks until the red car reaches the exit!',
     strategyTip: 'Clear the vehicle blocking the Red Car first!',
   };
@@ -493,9 +493,9 @@ export function renderRound(container, round, callbacks) {
 
   const hintBtn = document.createElement('button');
   hintBtn.type = 'button';
-  hintBtn.className = 'btn btn-ghost';
+  hintBtn.className = 'btn btn-secondary';
   hintBtn.id = 'tj-hint-btn';
-  hintBtn.textContent = 'Next-Step Hint 💡';
+  hintBtn.textContent = '💡 Hint';
 
   controls.appendChild(undoBtn);
   controls.appendChild(resetBtn);
@@ -568,11 +568,9 @@ export function renderRound(container, round, callbacks) {
   });
 
   function draw() {
-    statsBar.innerHTML = `
-      <span class="tj-stat-pill">Moves: <strong>${history.length}</strong></span>
-      <span class="tj-stat-pill">Best possible: <strong>${round.minMoves}</strong></span>
-      <span class="tj-stat-pill subtle">Drag any car or tap a glowing lane square</span>
-    `;
+    statsBar.innerHTML = solved
+      ? `<span class="tj-stat-pill">Moves: <strong>${history.length}</strong> · Best: <strong>${round.minMoves}</strong></span>`
+      : `<span class="tj-stat-pill">Moves: <strong>${history.length}</strong></span>`;
     undoBtn.disabled = solved || history.length === 0;
     resetBtn.disabled = solved || history.length === 0;
 

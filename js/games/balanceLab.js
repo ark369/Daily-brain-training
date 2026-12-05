@@ -15,7 +15,7 @@ export const meta = {
   title: 'Balance Lab',
   pillar: 'analyze',
   pillarLabel: 'Analyze',
-  shortDesc: 'Deduce weights on tipping scales, solve visual algebra, and crack Function Machines.',
+  shortDesc: 'Weigh gems on tipping scales & crack Mystery Machines!',
   scienceNote: 'Pan-balance puzzles and input-output function machines build core algebraic reasoning.',
   timed: false,
 };
@@ -633,8 +633,8 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
     answer,
     ruleLabel,
     choices,
-    prompt: 'Bonus Lab: Crack the Mystery Function Machine! What comes OUT?',
-    speakPrompt: `Look at how the Mystery Function Machine changes each number going in. If ${testIn} goes in, what number comes out?`,
+    prompt: 'Mystery Machine! What comes OUT?',
+    speakPrompt: `Look at how the Mystery Machine changes each number going in. If ${testIn} goes in, what number comes out?`,
     strategyTip: tip,
   };
 }
@@ -712,7 +712,7 @@ function renderFunctionMachineRound(container, round, callbacks) {
   wrap.style.display = 'flex';
   wrap.style.flexDirection = 'column';
   wrap.style.alignItems = 'center';
-  wrap.style.gap = '18px';
+  wrap.style.gap = '14px';
   wrap.style.width = '100%';
 
   const card = document.createElement('div');
@@ -748,13 +748,13 @@ function renderFunctionMachineRound(container, round, callbacks) {
   `;
   wrap.appendChild(card);
 
-  // Interactive "Test an Input" experimental probe bar (1 free live experiment!)
+  // Interactive "Free Test" experimental probe bar (1 free live experiment!)
   if (round.probes && round.probes.length > 0) {
     const probeBar = document.createElement('div');
     probeBar.className = 'fm-probe-bar';
     const label = document.createElement('span');
     label.className = 'fm-probe-label';
-    label.textContent = 'Run 1 test input:';
+    label.textContent = '🔬 Free Test:';
     probeBar.appendChild(label);
 
     const probeBtns = round.probes.map((pr) => {

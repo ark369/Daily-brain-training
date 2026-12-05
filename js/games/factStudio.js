@@ -18,7 +18,7 @@ export const meta = {
   title: 'Fact Studio',
   pillar: 'compute',
   pillarLabel: 'Compute',
-  shortDesc: 'Visual thinking strategies first, then smooth spaced-retrieval math fluency.',
+  shortDesc: 'Build fast, calm math facts with visual tricks!',
   scienceNote: 'Strategy + brief self-referenced fluency builds automatic recall that frees working memory (IES 2021).',
   timed: true, // Tier 2–4 fluency phase uses calm 60s sprint unless Calm Mode is enabled
 };
@@ -433,7 +433,7 @@ export function renderRound(container, round, callbacks) {
   root.style.display = 'flex';
   root.style.flexDirection = 'column';
   root.style.alignItems = 'center';
-  root.style.gap = '16px';
+  root.style.gap = '12px';
   root.style.width = '100%';
   container.appendChild(root);
 
@@ -494,10 +494,14 @@ export function renderRound(container, round, callbacks) {
     let hadMistake = false;
     let answered = false;
 
+    const warmupTitle =
+      round.tier === 1
+        ? `Warm-Up ${warmupIdx + 1}/${round.warmups.length} · How many dots in all?`
+        : `Warm-Up ${warmupIdx + 1}/${round.warmups.length} · Solve with a quick trick!`;
     callbacks.setPrompt(
-      `Strategy Warm-Up (${warmupIdx + 1} of ${round.warmups.length}) — Untimed`,
+      warmupTitle,
       item.strategyTip,
-      `Strategy warm up: what is ${item.equation.replace('×', 'times').replace('−', 'minus').replace('÷', 'divided by').replace('?', '')}?`
+      `Warm up: what is ${item.equation.replace('×', 'times').replace('−', 'minus').replace('÷', 'divided by').replace('?', '')}?`
     );
 
     let scaffoldHtml = '';
@@ -506,7 +510,7 @@ export function renderRound(container, round, callbacks) {
     } else if (item.visual.type === 'splitarray') {
       scaffoldHtml = renderSplitArrayHtml(item.visual.rows, item.visual.colsA, item.visual.colsB);
     } else if (item.visual.type === 'text' && item.visual.label) {
-      scaffoldHtml = `<div class="fact-strategy-pill">Mental Shortcut: <strong>${item.visual.label}</strong></div>`;
+      scaffoldHtml = `<div class="fact-strategy-pill">Shortcut: <strong>${item.visual.label}</strong></div>`;
     }
 
     const choices = shuffle(
@@ -524,11 +528,10 @@ export function renderRound(container, round, callbacks) {
     if (!choices.includes(item.answer)) choices[0] = item.answer;
 
     root.innerHTML = `
-      <span class="fact-phase-badge">Step 1 of 2 · Visual Strategy (No Timer)</span>
       <div class="fact-equation">${item.equation}</div>
       ${scaffoldHtml ? `<div class="fact-visual-scaffold">${scaffoldHtml}</div>` : ''}
       <div class="choice-grid cols-4" id="warmup-choices"></div>
-      <div id="warmup-msg" style="min-height:28px;"></div>
+      <div id="warmup-msg" class="fact-msg-slot"></div>
     `;
 
     const choiceBox = root.querySelector('#warmup-choices');
@@ -585,7 +588,7 @@ export function renderRound(container, round, callbacks) {
     if (finished) return;
     stagePhase = 'transition';
     callbacks.setPrompt(
-      round.useTimedSprint ? 'Ready for a Calm 60-Second Fluency Sprint?' : 'Ready for Fluency Practice?',
+      round.useTimedSprint ? 'Ready for a Calm 60s Sprint?' : 'Ready for 6 Quick Facts?',
       'Remember: smooth & accurate beats rushing! Tricky facts come back gently later.',
       round.useTimedSprint
         ? 'Great warm up! Ready for a calm 60 second fluency sprint? Try to be accurate and smooth.'
@@ -594,23 +597,22 @@ export function renderRound(container, round, callbacks) {
 
     const bestLine =
       round.useTimedSprint && round.prevBest > 0
-        ? `<p style="color:var(--visualize-dark);font-weight:600;">Your personal best to beat: ${round.prevBest} accurate answers</p>`
+        ? `<p style="color:var(--visualize-dark);font-weight:600;">Personal best: ${round.prevBest} accurate</p>`
         : '';
 
     root.innerHTML = `
       <div class="word-stage-card animate-pop">
-        <span class="fact-phase-badge">Step 2 of 2 · ${round.useTimedSprint ? 'Calm 60s Personal-Best Sprint' : 'Untimed Fluency Practice'}</span>
         <h3>${round.useTimedSprint ? 'Accurate & Smooth!' : 'Take Your Time!'}</h3>
         <p class="word-clue">
           ${
             round.useTimedSprint
-              ? 'Answer as many facts accurately as you comfortably can in 60 seconds. No penalty for mistakes — you can use the keypad or type on your keyboard!'
-              : 'Solve 6 mixed math facts at your own comfortable pace. Tap the keypad or type your answer!'
+              ? 'Answer as many facts accurately as you comfortably can in 60 seconds — tap the keypad or type!'
+              : 'Solve 6 mixed math facts at your own pace — tap the keypad or type your answer!'
           }
         </p>
         ${bestLine}
         <button type="button" class="btn btn-warm btn-lg" id="btn-start-fluency">
-          ${round.useTimedSprint ? 'Start 60-Second Sprint' : 'Start Untimed Practice'}
+          ${round.useTimedSprint ? 'Start 60-Second Sprint' : 'Start Practice'}
         </button>
       </div>
     `;
@@ -658,11 +660,11 @@ export function renderRound(container, round, callbacks) {
                 <div class="calm-timer-fill" id="fluency-bar" style="width:100%"></div>
               </div>
             </div>`
-          : `<span class="fact-phase-badge" id="fluency-untimed-lbl">Fact 1 of ${untimedTarget} · Untimed</span>`
+          : `<span class="fact-phase-badge" id="fluency-untimed-lbl">Fact 1 of ${untimedTarget}</span>`
       }
       <div class="fact-equation" id="fluency-eq"></div>
       <div class="fact-answer-display" id="fluency-input" aria-live="polite">&nbsp;</div>
-      <div id="fluency-feedback" style="min-height:36px;"></div>
+      <div id="fluency-feedback" class="fact-msg-slot"></div>
       <div class="fact-keypad" id="fact-keypad">
         ${['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'Go']
           .map(
@@ -695,7 +697,7 @@ export function renderRound(container, round, callbacks) {
       eqEl.textContent = f.equation;
       inputEl.textContent = '\u00A0';
       if (untimedLbl) {
-        untimedLbl.textContent = `Fact ${Math.min(untimedTarget, fluencyIdx + 1)} of ${untimedTarget} · Untimed`;
+        untimedLbl.textContent = `Fact ${Math.min(untimedTarget, fluencyIdx + 1)} of ${untimedTarget}`;
       }
     }
 

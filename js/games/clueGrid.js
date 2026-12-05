@@ -17,7 +17,7 @@ export const meta = {
   title: 'Clue Grid Detective',
   pillar: 'analyze',
   pillarLabel: 'Analyze',
-  shortDesc: 'Use crisp logic clues to crack "Who Has What?" deduction grids.',
+  shortDesc: 'Use detective clues to match every friend!',
   scienceNote: 'Deductive logic grids train systematic elimination, working memory, and constraint satisfaction.',
   timed: false,
 };
@@ -34,6 +34,52 @@ const THEMES = [
 ];
 
 const CHARACTERS = ['Fox', 'Owl', 'Otter', 'Panda', 'Dino', 'Koala', 'Penguin', 'Hedgehog'];
+
+const CHAR_EMOJI = {
+  Fox: '🦊',
+  Owl: '🦉',
+  Otter: '🦦',
+  Panda: '🐼',
+  Dino: '🦖',
+  Koala: '🐨',
+  Penguin: '🐧',
+  Hedgehog: '🦔',
+};
+
+const ITEM_EMOJI = {
+  Apple: '🍎',
+  Pretzel: '🥨',
+  Banana: '🍌',
+  Muffin: '🧁',
+  Lantern: '🏮',
+  Compass: '🧭',
+  Map: '🗺️',
+  Binoculars: '🔭',
+  Turtle: '🐢',
+  Hamster: '🐹',
+  Parrot: '🦜',
+  Goldfish: '🐠',
+  Drum: '🥁',
+  Flute: '🪈',
+  Piano: '🎹',
+  Violin: '🎻',
+  Mars: '🔴',
+  Saturn: '🪐',
+  Jupiter: '🟠',
+  Neptune: '🔵',
+  Teal: '🩵',
+  Gold: '💛',
+  Coral: '🧡',
+  Indigo: '💜',
+  Soccer: '⚽',
+  Tennis: '🎾',
+  Swimming: '🏊',
+  Skating: '⛸️',
+  Tulip: '🌷',
+  Daisy: '🌼',
+  Sunflower: '🌻',
+  Rose: '🌹',
+};
 
 // Generate all permutations of [0..n-1] (3! = 6, 4! = 24 — instant!)
 function getPermutations(n) {
@@ -273,7 +319,7 @@ function renderDirectMatcher(container, round, callbacks) {
           .map(
             (ch, cIdx) => `
           <div class="matcher-row">
-            <span class="matcher-char">${ch}</span>
+            <span class="matcher-char"><span aria-hidden="true">${CHAR_EMOJI[ch] || ''}</span> ${ch}</span>
             <div class="matcher-options">
               ${round.items
                 .map(
@@ -281,7 +327,8 @@ function renderDirectMatcher(container, round, callbacks) {
                 <button type="button"
                         class="matcher-btn ${picks[cIdx] === iIdx ? 'selected' : ''}"
                         data-c="${cIdx}" data-i="${iIdx}" ${solved ? 'disabled' : ''}>
-                  ${it}
+                  <span class="matcher-emoji" aria-hidden="true">${ITEM_EMOJI[it] || ''}</span>
+                  <span>${it}</span>
                 </button>`
                 )
                 .join('')}
@@ -364,7 +411,7 @@ function renderLogicGrid(container, round, callbacks) {
     }
     wrap.innerHTML = `
       <div class="clue-list-card">
-        <div class="clue-list-title">Detective Clues (Tap grid boxes: 1st tap = ✕ ruled out · 2nd tap = ✓ match!)</div>
+        <div class="clue-list-title">Detective Clues <span class="clue-tap-hint">· Tap box: ✕ out · ✓ match</span></div>
         <ul class="clue-list">
           ${round.clueTexts.map((txt) => `<li>${txt}</li>`).join('')}
         </ul>
@@ -399,13 +446,11 @@ function renderLogicGrid(container, round, callbacks) {
         </table>
       </div>
 
-      <div style="font-size:0.84rem;font-weight:600;color:var(--ink-secondary);">
-        ${readyPerm ? `All ${n} friends matched! Tap Check Case to verify.` : `${matchedCount} of ${n} friends matched with ✓`}
-      </div>
-
       <div class="rotate-controls">
-        <button type="button" class="btn btn-secondary" id="btn-lg-clear" ${solved ? 'disabled' : ''}>Clear Grid</button>
-        <button type="button" class="btn btn-primary" id="btn-lg-check" ${!readyPerm || solved ? 'disabled' : ''}>Check Case!</button>
+        <button type="button" class="btn btn-secondary" id="btn-lg-clear" ${solved ? 'disabled' : ''}>Clear</button>
+        <button type="button" class="btn btn-primary" id="btn-lg-check" ${!readyPerm || solved ? 'disabled' : ''}>
+          ${readyPerm ? 'Check Case!' : `Check Case (${matchedCount}/${n} ✓)`}
+        </button>
       </div>
     `;
 

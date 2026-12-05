@@ -16,7 +16,7 @@ export const meta = {
   title: 'Code Cracker',
   pillar: 'analyze',
   pillarLabel: 'Analyze',
-  shortDesc: 'Test symbol codes and use clue pegs to crack the hidden vault sequence.',
+  shortDesc: 'Test symbols and crack the secret vault code!',
   scienceNote: 'Mastermind-style deduction uniquely trains active hypothesis testing and information gathering.',
   timed: false,
 };
@@ -191,10 +191,10 @@ function makeCodeRound(tier) {
     signature: `cc${tier}:${secret.join('-')}`,
     prompt:
       tier === 1
-        ? 'Crack the 3-symbol Vault Code! Green ✓ = right spot, Gold ↔ = move it!'
+        ? 'Crack the 3-symbol Secret Code!'
         : tier === 4
-          ? 'Crack the 4-symbol Master Code! (Watch out — icons CAN repeat!)'
-          : `Crack the ${cfg.slots}-symbol Vault Code using the Clue Pegs!`,
+          ? 'Crack the Master Code! (Repeats OK)'
+          : 'Crack the Secret Vault Code!',
     speakPrompt:
       tier === 1
         ? 'Pick three symbols to test the vault code. A green check means right symbol and right spot. A gold arrow means right symbol in a different spot!'
@@ -256,7 +256,7 @@ export function renderRound(container, round, callbacks) {
   const wrap = document.createElement('div');
   wrap.className = 'cc-wrap';
 
-  // Top Vault & Legend
+  // Compact single-row Vault + Tries + Possible Codes meter
   const vaultBar = document.createElement('div');
   vaultBar.className = 'cc-vault-bar';
   wrap.appendChild(vaultBar);
@@ -266,16 +266,12 @@ export function renderRound(container, round, callbacks) {
   legend.innerHTML =
     round.feedbackMode === 'per-slot'
       ? `<span><strong class="cc-tag exact">✓</strong> Right spot</span>
-         <span><strong class="cc-tag moved">↔</strong> Right icon, move it</span>
-         <span><strong class="cc-tag miss">·</strong> Not in code</span>`
-      : `<span><span class="cc-peg exact"></span> Exact spot</span>
-         <span><span class="cc-peg moved"></span> Right icon, wrong spot</span>
-         <span>${round.allowDuplicates ? '<strong>Repeats allowed</strong>' : 'All icons unique'}</span>`;
+         <span><strong class="cc-tag moved">↔</strong> Move</span>
+         <span><strong class="cc-tag miss">·</strong> Miss</span>`
+      : `<span><span class="cc-peg exact"></span> Exact</span>
+         <span><span class="cc-peg moved"></span> Move</span>
+         <span>${round.allowDuplicates ? '<strong>Repeats OK</strong>' : 'All unique'}</span>`;
   wrap.appendChild(legend);
-
-  const infoPill = document.createElement('div');
-  infoPill.className = 'cc-info-pill';
-  wrap.appendChild(infoPill);
 
   const historyList = document.createElement('div');
   historyList.className = 'cc-history';
@@ -349,22 +345,6 @@ export function renderRound(container, round, callbacks) {
   }
 
   function draw() {
-    // Vault Header
-    vaultBar.innerHTML = `
-      <span class="cc-vault-label">${solved ? '🔓 Vault Open!' : '🔒 Secret Code'}</span>
-      <div class="cc-vault-slots">
-        ${round.secret
-          .map((id) =>
-            solved
-              ? `<div class="cc-vault-slot is-open animate-pop">${renderTokenChip(id, 38)}</div>`
-              : `<div class="cc-vault-slot">?</div>`
-          )
-          .join('')}
-      </div>
-      <span class="cc-tries-badge">Try ${Math.min(history.length + (solved ? 0 : 1), tryLimit)}/${tryLimit}</span>
-    `;
-
-    // Information-Theory Meter!
     const remaining =
       history.length === 0
         ? round.totalSpace
@@ -375,20 +355,33 @@ export function renderRound(container, round, callbacks) {
             history,
             round.feedbackMode
           );
-    if (solved) {
-      infoPill.innerHTML = `🎯 Cracked out of <strong>${round.totalSpace.toLocaleString()}</strong> possible codes!`;
-    } else if (history.length === 0) {
-      infoPill.innerHTML = `🔍 <strong>${round.totalSpace.toLocaleString()}</strong> possible codes — make your first test guess!`;
-    } else if (remaining === 1) {
-      infoPill.innerHTML = `🎯 Only <strong>1</strong> possible code fits every clue — crack it now!`;
-    } else {
-      infoPill.innerHTML = `🔍 <strong>${remaining.toLocaleString()}</strong> possible codes still match all your clues`;
-    }
+    const leftText = solved
+      ? '🔓 Open!'
+      : remaining === 1
+        ? '🎯 1 left!'
+        : `🔍 ${remaining.toLocaleString()} left`;
 
-    // Guess History
+    // Compact 1-row Vault Header
+    vaultBar.innerHTML = `
+      <div class="cc-vault-slots" aria-label="${solved ? 'Vault open' : 'Hidden vault code'}">
+        ${round.secret
+          .map((id) =>
+            solved
+              ? `<div class="cc-vault-slot is-open animate-pop">${renderTokenChip(id, 34)}</div>`
+              : `<div class="cc-vault-slot">?</div>`
+          )
+          .join('')}
+      </div>
+      <div class="cc-vault-meta">
+        <span class="cc-tries-badge">Try ${Math.min(history.length + (solved ? 0 : 1), tryLimit)}/${tryLimit}</span>
+        <span class="cc-left-badge ${remaining === 1 || solved ? 'is-hot' : ''}">${leftText}</span>
+      </div>
+    `;
+
+    // Guess History (compact & auto-scrolling so composer stays pinned!)
     historyList.innerHTML = '';
     if (history.length === 0) {
-      historyList.innerHTML = `<div class="cc-empty-hint">Your tested codes and clues will stack up here!</div>`;
+      historyList.innerHTML = `<div class="cc-empty-hint">Pick symbols below and tap Test Code!</div>`;
     } else {
       history.forEach((row, rIdx) => {
         const rowEl = document.createElement('div');
@@ -401,7 +394,7 @@ export function renderRound(container, round, callbacks) {
               round.feedbackMode === 'per-slot'
                 ? `<span class="cc-slot-mark ${st}">${st === 'exact' ? '✓' : st === 'misplaced' ? '↔' : '·'}</span>`
                 : '';
-            return `<div class="cc-hist-cell">${renderTokenChip(tokId, 34)}${badge}</div>`;
+            return `<div class="cc-hist-cell">${renderTokenChip(tokId, 32)}${badge}</div>`;
           })
           .join('');
 
@@ -428,6 +421,7 @@ export function renderRound(container, round, callbacks) {
         `;
         historyList.appendChild(rowEl);
       });
+      historyList.scrollTop = historyList.scrollHeight;
     }
 
     // Active Composer (hidden when solved or waiting at try limit)

@@ -15,7 +15,7 @@ export const meta = {
   title: 'Word Builder',
   pillar: 'wordcraft',
   pillarLabel: 'WordCraft',
-  shortDesc: 'Build phonics, rhymes, compounds, prefixes, and Greek & Latin word roots.',
+  shortDesc: 'Build phonics, rhymes, prefixes & word roots!',
   scienceNote: 'Morphological awareness & spaced word-building directly accelerate reading comprehension.',
   timed: false,
 };

@@ -8,6 +8,8 @@
  */
 
 import { shuffle } from './utils.js';
+import { speakText } from '../audio.js';
+import { UI_ICONS } from '../avatars.js';
 import { selectSpacedWords, recordWordAttempt, getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
 
 export const meta = {
@@ -15,7 +17,7 @@ export const meta = {
   title: 'Story Detective',
   pillar: 'wordcraft',
   pillarLabel: 'WordCraft',
-  shortDesc: 'Read mini-stories and snap the clue word that unlocks the meaning.',
+  shortDesc: 'Read mini-stories and snap the missing clue word!',
   scienceNote: 'Contextual cloze & inference directly strengthen reading comprehension across K–6.',
   timed: false,
 };
@@ -225,6 +227,7 @@ export function renderRound(container, round, callbacks) {
 
   const grid = document.createElement('div');
   grid.className = 'choice-grid';
+  const showChoiceAudio = Boolean(callbacks.profile?.readAloud);
 
   round.shuffledOptions.forEach((opt) => {
     const btn = document.createElement('button');
@@ -252,7 +255,23 @@ export function renderRound(container, round, callbacks) {
         callbacks.onRetry(`Re-read the clue in the story: ${round.tip}`);
       }
     });
-    grid.appendChild(btn);
+
+    if (showChoiceAudio) {
+      const pair = document.createElement('div');
+      pair.className = 'choice-audio-pair';
+      const hearBtn = document.createElement('button');
+      hearBtn.type = 'button';
+      hearBtn.className = 'choice-hear-btn';
+      hearBtn.innerHTML = UI_ICONS.listen;
+      hearBtn.setAttribute('aria-label', `Hear "${opt}"`);
+      hearBtn.title = `Hear "${opt}"`;
+      hearBtn.addEventListener('click', () => speakText(opt, true));
+      pair.appendChild(btn);
+      pair.appendChild(hearBtn);
+      grid.appendChild(pair);
+    } else {
+      grid.appendChild(btn);
+    }
   });
 
   wrap.appendChild(card);

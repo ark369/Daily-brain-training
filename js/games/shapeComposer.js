@@ -15,7 +15,7 @@ export const meta = {
   title: 'Shape Composer',
   pillar: 'visualize',
   pillarLabel: 'Visualize',
-  shortDesc: 'Fit puzzle pieces to build silhouettes and fold flat paper nets into 3D cubes.',
+  shortDesc: 'Fit puzzle pieces and fold 3D paper cubes!',
   scienceNote: '2D shape composition and 3D net folding are top predictors of geometry & math achievement.',
   timed: false,
 };
@@ -142,7 +142,7 @@ function makeCubeNetValidRound(tier = 3) {
     signature: `netv:${pick.name}:${isValid}`,
     cells,
     isValid,
-    prompt: 'Fold along the dotted lines! Does this make a closed 3D cube?',
+    prompt: 'Does this flat paper fold into a 3D cube?',
     speakPrompt: 'Imagine folding these six squares along the dotted lines. Does this flat net fold into a closed 3D cube?',
     strategyTip: isValid
       ? 'Pick a middle square as the bottom floor, then fold each flap up 90° to see if all 4 walls and the lid land in unique spots!'
@@ -170,7 +170,7 @@ function makeCubeNetOppositeRound(tier = 3) {
     faceLabels,
     answer: answerLetter,
     options,
-    prompt: 'Fold this paper into a 3D cube! Which letter lands OPPOSITE the ★?',
+    prompt: 'Fold into a cube! Which letter is opposite ★?',
     speakPrompt: 'Imagine folding this net into a 3D cube with the star as the bottom face. Which letter lands directly on top, opposite the star?',
     strategyTip: 'Hold the ★ flat on the table as the BOTTOM face! Every face touching ★ folds up to become a side wall — the face opposite ★ is the LID on top!',
   };
@@ -293,8 +293,8 @@ function makeTileFitRound(tier) {
         pieces: placed,
         allowRotate,
         prompt: allowRotate
-          ? 'Fit all puzzle pieces inside the silhouette (rotate if needed)!'
-          : 'Tap a puzzle piece, then tap the board to fill the shape!',
+          ? 'Rotate & fit all pieces to fill the shape!'
+          : 'Fill the outline with the puzzle pieces!',
         speakPrompt: allowRotate
           ? 'Select each colorful puzzle piece, turn it if you need to, and snap it inside the outline to fill every square!'
           : 'Tap a colorful piece below, then tap the empty board squares to fill the whole shape!',
@@ -315,7 +315,7 @@ function makeTileFitRound(tier) {
       { id: 1, cells: [[0, 0], [0, 1], [1, 1]], color: PIECE_COLORS[1] },
     ],
     allowRotate: false,
-    prompt: 'Tap a puzzle piece, then tap the board to fill the shape!',
+    prompt: 'Fill the outline with the puzzle pieces!',
     speakPrompt: 'Tap a piece below and place it onto the outline to fill every square!',
     strategyTip: 'Fit one L-piece into the left corner, then drop the second piece into the remaining space!',
   };
@@ -690,22 +690,21 @@ function renderTileFitRound(container, round, callbacks) {
   function render() {
     const filledCount = piecesState.reduce((sum, p) => sum + (p.placedAt ? p.placedAt.length : 0), 0);
 
+    const helperMsg =
+      filledCount > 0 && !solved
+        ? 'Tap any placed piece on the board to lift it back up.'
+        : round.allowRotate && !solved
+          ? 'Tap Rotate (or press R) to turn a piece.'
+          : '';
+
     wrap.innerHTML = `
       <div class="composer-board" style="grid-template-columns: repeat(${round.boardCols}, var(--comp-cell-size, 54px));" id="comp-board"></div>
       <div class="composer-tray" id="comp-tray"></div>
-      <div style="font-size:0.8rem;color:var(--ink-muted);text-align:center;">
-        ${
-          filledCount > 0 && !solved
-            ? 'Tip: Tap any placed piece on the board to lift it back up.'
-            : round.allowRotate
-              ? 'Pick a piece below, then hover & tap an empty square (press R to rotate).'
-              : 'Pick a piece below, then tap an empty outline square.'
-        }
-      </div>
+      ${helperMsg ? `<div style="font-size:0.8rem;color:var(--ink-muted);text-align:center;">${helperMsg}</div>` : ''}
       <div class="rotate-controls">
         ${
           round.allowRotate
-            ? `<button type="button" class="btn btn-secondary" id="btn-comp-rot" ${selectedId === null || solved ? 'disabled' : ''}>↻ Rotate Selected Piece</button>`
+            ? `<button type="button" class="btn btn-secondary" id="btn-comp-rot" ${selectedId === null || solved ? 'disabled' : ''}>↻ Rotate Piece</button>`
             : ''
         }
         <button type="button" class="btn btn-secondary" id="btn-comp-reset" ${filledCount === 0 || solved ? 'disabled' : ''}>Reset Board</button>

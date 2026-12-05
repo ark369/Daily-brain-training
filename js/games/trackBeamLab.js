@@ -15,7 +15,7 @@ export const meta = {
   title: 'Track & Beam Lab',
   pillar: 'visualize',
   pillarLabel: 'Visualize',
-  shortDesc: 'Rotate train tracks to link stations and aim 45° mirrors to bounce laser beams.',
+  shortDesc: 'Turn train tracks and bounce laser beams!',
   scienceNote: 'Spatial path routing and optical reflection planning build dynamic mental simulation skills.',
   timed: false,
 };
@@ -239,7 +239,7 @@ function makeTrackRound(tier) {
       initialGrid: initGrid,
       solutionGrid: solGrid,
       signature: sig,
-      prompt: 'Tap track tiles to rotate them and connect the Train to the Station!',
+      prompt: 'Connect the Train to the Station!',
       speakPrompt: 'Tap the track pieces to turn them until the train has a smooth track all the way to the station!',
       strategyTip:
         tier === 1
@@ -266,7 +266,7 @@ function makeTrackRound(tier) {
     initialGrid: fallbackInit,
     solutionGrid: fallbackSol,
     signature: `trk-fb-${tier}`,
-    prompt: 'Tap track tiles to rotate them and connect the Train to the Station!',
+    prompt: 'Connect the Train to the Station!',
     speakPrompt: 'Tap the track pieces to turn them until the train connects to the station!',
     strategyTip: 'Follow the glowing track from the train one tile at a time!',
   };
@@ -588,8 +588,8 @@ function makeBeamRound(tier) {
       mirrorCount: mirrors.length,
       signature: sig,
       prompt: isT4
-        ? 'Aim the 45° Mirrors & Beam Splitter to light up BOTH Crystal Targets!'
-        : 'Aim the 45° Mirrors to bounce the Laser through the Star into the Crystal!',
+        ? 'Split the Laser to light up BOTH Crystals!'
+        : 'Bounce the Laser through the Star to the Crystal!',
       speakPrompt: isT4
         ? 'Tap mirrors and the beam splitter to flip them, then tap Fire Beam to light up both crystal targets!'
         : 'Tap mirrors to flip them forty-five degrees, trace the bounce in your head, and tap Fire Beam!',
@@ -621,7 +621,7 @@ function makeBeamRound(tier) {
     solutionGrid: fbSol,
     mirrorCount: 3,
     signature: `beam-fb-${tier}`,
-    prompt: 'Aim the 45° Mirrors to bounce the Laser through the Star into the Crystal!',
+    prompt: 'Bounce the Laser through the Star to the Crystal!',
     speakPrompt: 'Tap the mirrors to flip them, then tap Fire Beam!',
     strategyTip: 'Trace one 90° bounce at a time from the laser nozzle!',
   };
@@ -736,6 +736,7 @@ function renderTrackRound(container, round, callbacks) {
 
   const statusBar = document.createElement('div');
   statusBar.className = 'tbl-status';
+  statusBar.hidden = true;
   wrap.appendChild(statusBar);
 
   const board = document.createElement('div');
@@ -745,9 +746,8 @@ function renderTrackRound(container, round, callbacks) {
 
   function draw() {
     const tr = traceTrack(grid);
-    statusBar.innerHTML = tr.solved
-      ? `<span class="tbl-pill solved">✓ Track Connected! All Aboard!</span>`
-      : `<span class="tbl-pill">Tap any wood-bordered track tile to rotate 90°</span>`;
+    statusBar.hidden = !tr.solved;
+    statusBar.innerHTML = tr.solved ? `<span class="tbl-pill solved">✓ Track Connected! All Aboard!</span>` : '';
 
     board.innerHTML = '';
     for (let r = 0; r < round.size; r++) {
@@ -855,14 +855,6 @@ function renderBeamRound(container, round, callbacks) {
 
   const wrap = document.createElement('div');
   wrap.className = 'tbl-wrap';
-
-  const legend = document.createElement('div');
-  legend.className = 'tbl-status';
-  legend.innerHTML =
-    round.tier >= 4
-      ? `<span class="tbl-pill">Tap Mirrors &amp; Splitter to flip 45° · Light up BOTH Crystals!</span>`
-      : `<span class="tbl-pill">Tap Mirrors to flip / ↔ \\ · Trace mentally, then Fire Beam!</span>`;
-  wrap.appendChild(legend);
 
   const stage = document.createElement('div');
   stage.className = 'tbl-beam-stage';

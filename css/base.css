@@ -68,13 +68,23 @@ select:focus-visible {
   padding: var(--space-4) var(--space-5) var(--space-12);
 }
 
+body.in-session .topbar,
+body.in-session .app-footer {
+  display: none;
+}
+
+body.in-session .app-shell {
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-6);
+}
+
 /* Top Navigation Bar */
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-2) 0 var(--space-5);
+  padding: var(--space-2) 0 var(--space-4);
 }
 
 .brand {
@@ -245,6 +255,13 @@ select:focus-visible {
   color: var(--visualize-dark);
 }
 
+.btn-icon.gate-armed {
+  background: var(--analyze-soft);
+  border-color: var(--analyze);
+  color: var(--warm-hint-ink);
+  box-shadow: 0 2px 0 var(--analyze);
+}
+
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -252,9 +269,9 @@ select:focus-visible {
 }
 
 .btn-lg {
-  min-height: 54px;
-  padding: 12px 28px;
-  font-size: 1.15rem;
+  min-height: 52px;
+  padding: 12px 26px;
+  font-size: 1.12rem;
   border-radius: var(--radius-lg);
 }
 
@@ -271,24 +288,24 @@ select:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-6);
+  gap: 10px;
+  margin-bottom: var(--space-4);
 }
 
 .profile-strip-label {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--ink-muted);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  margin-right: var(--space-1);
+  margin-right: 2px;
 }
 
 .profile-chip {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 16px 8px 10px;
+  gap: 9px;
+  padding: 6px 14px 6px 8px;
   border-radius: var(--radius-pill);
   background: var(--surface-card);
   border: 2px solid var(--border-soft);
@@ -308,8 +325,8 @@ select:focus-visible {
 }
 
 .profile-avatar {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -322,36 +339,31 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   text-align: left;
-  line-height: 1.2;
+  line-height: 1.18;
 }
 
 .profile-name {
   font-family: var(--font-display);
-  font-size: 1.04rem;
+  font-size: 0.98rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .profile-tier {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   color: var(--ink-muted);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 /* Daily Mix Hero Section */
-.home-hero-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr);
-  gap: var(--space-6);
-  margin-bottom: var(--space-8);
-  align-items: stretch;
-}
-
 .daily-hero {
-  padding: var(--space-8);
+  padding: var(--space-6);
+  margin-bottom: var(--space-4);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: var(--space-5);
+  gap: var(--space-4);
   position: relative;
   overflow: hidden;
 }
@@ -360,24 +372,24 @@ select:focus-visible {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .daily-greeting {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 600;
   color: var(--visualize-dark);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .daily-title {
-  font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+  font-size: clamp(1.55rem, 3vw, 2.15rem);
   color: var(--ink-primary);
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 
 .daily-desc {
-  font-size: 0.98rem;
+  font-size: 0.95rem;
   color: var(--ink-secondary);
   max-width: 52ch;
 }
@@ -691,10 +703,17 @@ select:focus-visible {
 .game-pillar-tag.analyze { background: var(--analyze-soft); color: var(--analyze-dark); }
 .game-pillar-tag.wordcraft { background: var(--wordcraft-soft); color: var(--wordcraft-dark); }
 
+.game-card-tags {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .game-card-title {
   font-family: var(--font-display);
-  font-size: 1.2rem;
+  font-size: 1.15rem;
   font-weight: 600;
+  margin-top: 10px;
   margin-bottom: 4px;
 }
 
@@ -1048,14 +1067,112 @@ select:focus-visible {
   color: var(--ink-muted);
 }
 
-/* Studio Shelf (Calm Cumulative Keepsakes) */
-.shelf-card {
-  padding: var(--space-5) var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+/* Collapsible Stars, Calendar & Studio Shelf Drawer */
+.progress-summary-card {
+  margin-bottom: var(--space-6);
+  overflow: hidden;
 }
 
+.progress-summary-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 18px;
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-smooth);
+}
+
+.progress-summary-toggle:hover {
+  background: var(--surface-subtle);
+}
+
+.progress-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.progress-preview-art {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--analyze-soft);
+  border: 1.5px solid var(--analyze-mid);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: 4px;
+}
+
+.progress-preview-art svg {
+  width: 30px;
+  height: 30px;
+}
+
+.progress-preview-art.upcoming svg {
+  opacity: 0.72;
+}
+
+.progress-summary-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.progress-summary-title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.progress-summary-sub {
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.progress-toggle-pill {
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--border-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.progress-drawer-body {
+  padding: 0 18px 18px;
+  border-top: 1px dashed var(--border-soft);
+  animation: fadeIn 180ms ease-out;
+}
+
+.progress-drawer-body[hidden] {
+  display: none !important;
+}
+
+.progress-drawer-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.92fr) minmax(0, 1.28fr);
+  gap: var(--space-5);
+  padding-top: var(--space-4);
+  align-items: start;
+}
+
+.drawer-cal-panel,
+.drawer-shelf-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Studio Shelf (Calm Cumulative Keepsakes) */
 .shelf-head {
   display: flex;
   align-items: flex-start;
@@ -1065,36 +1182,24 @@ select:focus-visible {
 }
 
 .shelf-title {
-  font-size: 1.18rem;
+  font-size: 1.12rem;
 }
 
 .shelf-sub {
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   color: var(--ink-secondary);
   margin-top: 2px;
 }
 
 .shelf-ledge {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
   padding: 12px;
   background: var(--surface-subtle);
   border-radius: var(--radius-md);
   border: 1.5px solid var(--border-soft);
   border-bottom: 5px solid #D4C4AE;
-}
-
-@media (max-width: 960px) {
-  .shelf-ledge {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 560px) {
-  .shelf-ledge {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 
 .shelf-item {
@@ -1133,7 +1238,7 @@ select:focus-visible {
 .stage-pill {
   font-size: 0.7rem;
   font-weight: 700;
-  padding: 3px 9px;
+  padding: 3px 8px;
   border-radius: var(--radius-pill);
   background: #2A354B;
   color: #FFE8A3;
@@ -1188,7 +1293,7 @@ select:focus-visible {
 
 /* Responsive Adjustments */
 @media (max-width: 860px) {
-  .home-hero-grid {
+  .progress-drawer-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1238,16 +1343,47 @@ select:focus-visible {
 
 @media (max-width: 560px) {
   .app-shell {
-    padding: var(--space-3) var(--space-3) var(--space-10);
+    padding: var(--space-3) var(--space-3) var(--space-8);
+  }
+
+  body.in-session .app-shell {
+    padding: 8px 10px 18px;
+  }
+
+  .profile-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 7px;
+    margin-bottom: 10px;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .profile-strip::-webkit-scrollbar {
+    display: none;
   }
 
   .profile-strip-label {
-    flex-basis: 100%;
-    margin-bottom: -2px;
+    display: none;
   }
 
   .profile-chip {
-    flex: 1 1 100%;
+    flex: 0 0 auto;
+    padding: 4px 11px 4px 5px;
+    gap: 7px;
+  }
+
+  .profile-avatar {
+    width: 30px;
+    height: 30px;
+  }
+
+  .profile-name {
+    font-size: 0.86rem;
+  }
+
+  .profile-chip.is-preset-name .profile-tier {
+    display: none;
   }
 
   .parent-overrides-grid {
@@ -1255,31 +1391,117 @@ select:focus-visible {
   }
 
   .daily-hero {
-    padding: var(--space-5);
+    padding: 14px 14px 16px;
+    gap: 11px;
+    margin-bottom: 12px;
   }
 
   .daily-hero-header {
     flex-direction: column;
   }
 
+  .daily-greeting {
+    font-size: 0.82rem;
+    margin-bottom: 2px;
+  }
+
+  .daily-title {
+    font-size: 1.48rem;
+    margin-bottom: 3px;
+  }
+
+  .daily-desc {
+    font-size: 0.86rem;
+  }
+
+  .mix-lineup {
+    gap: 7px;
+  }
+
+  .mix-step {
+    padding: 9px 10px;
+    gap: 3px;
+  }
+
+  .mix-step-pillar {
+    font-size: 0.68rem;
+  }
+
+  .mix-step-game {
+    font-size: 0.88rem;
+  }
+
+  .daily-actions {
+    gap: 6px;
+  }
+
+  .daily-actions .btn-lg {
+    width: 100%;
+    min-height: 48px;
+    font-size: 1.04rem;
+    padding: 10px 18px;
+  }
+
+  .daily-note {
+    width: 100%;
+    text-align: center;
+    font-size: 0.78rem;
+  }
+
+  .progress-summary-card {
+    margin-bottom: 18px;
+  }
+
+  .progress-summary-toggle {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .progress-preview-art {
+    width: 36px;
+    height: 36px;
+  }
+
+  .progress-preview-art svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .progress-summary-title {
+    font-size: 0.9rem;
+  }
+
+  .progress-summary-sub {
+    font-size: 0.74rem;
+  }
+
+  .progress-toggle-pill {
+    padding: 5px 10px;
+    font-size: 0.72rem;
+  }
+
+  .progress-drawer-body {
+    padding: 0 12px 14px;
+  }
+
   .topbar {
     flex-wrap: wrap;
-    gap: 8px;
-    padding: 0 0 var(--space-3);
+    gap: 6px;
+    padding: 0 0 10px;
   }
 
   .brand {
     padding: 2px 4px 2px 0;
-    gap: 8px;
+    gap: 7px;
   }
 
   .brand-mark {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
   }
 
   .brand-title {
-    font-size: 1.04rem;
+    font-size: 1.02rem;
   }
 
   .brand-sub {
@@ -1295,15 +1517,81 @@ select:focus-visible {
   .btn-icon {
     flex: auto;
     min-width: 0;
-    height: 36px;
+    height: 34px;
     padding: 0 8px;
     font-size: 0.75rem;
     gap: 4px;
     white-space: nowrap;
   }
 
+  .section-header {
+    margin-bottom: 12px;
+  }
+
+  .section-title {
+    font-size: 1.32rem;
+  }
+
+  .section-sub {
+    font-size: 0.84rem;
+  }
+
+  .pillar-filter {
+    gap: 6px;
+  }
+
+  .filter-btn {
+    padding: 5px 10px;
+    font-size: 0.76rem;
+  }
+
   .games-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .game-card {
+    padding: 12px 11px;
+    gap: 8px;
+    border-radius: var(--radius-md);
+  }
+
+  .game-icon-wrap {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+
+  .game-icon-wrap svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .game-card-top .game-pillar-tag {
+    font-size: 0.6rem;
+    padding: 2px 6px;
+  }
+
+  .stage-pill {
+    font-size: 0.62rem;
+    padding: 2px 6px;
+  }
+
+  .game-card-title {
+    font-size: 0.96rem;
+    margin-top: 8px;
+    margin-bottom: 3px;
+  }
+
+  .game-card-desc {
+    font-size: 0.74rem;
+    line-height: 1.32;
+  }
+
+  .game-card-footer {
+    font-size: 0.7rem;
+    padding-top: 6px;
+    gap: 4px;
   }
 
   .shelf-ledge {

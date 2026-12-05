@@ -17,7 +17,7 @@ export const meta = {
   title: 'Cage Math',
   pillar: 'compute',
   pillarLabel: 'Compute',
-  shortDesc: 'Fill 1–N grids where every row, column, and bold math cage adds, subtracts, multiplies, or divides to its target.',
+  shortDesc: 'Fill 1–N squares so every math box matches!',
   scienceNote: 'KenKen-style cage puzzles unify arithmetic decomposition, factoring, and systematic constraint logic.',
   timed: false,
 };
@@ -317,7 +317,10 @@ function makeCageRound(tier, forcedSize = null) {
       cages,
       opsUsed: Object.keys(opCounts).filter(Boolean),
       signature: sig,
-      prompt: `Fill every row & column with 1–${cfg.size} (no repeats) so every bold cage matches its target!`,
+      prompt:
+        tier === 1
+          ? 'Place 1–3 in each row & column so boxes add up!'
+          : `Use 1–${cfg.size} once per row & column to match each cage!`,
       speakPrompt: `Fill each row and column with numbers one through ${cfg.size} without repeats, so every bold math cage equals its clue!`,
       strategyTip:
         tier === 1
@@ -362,7 +365,10 @@ function makeCageRound(tier, forcedSize = null) {
     cages: fbCages,
     opsUsed: ['+'],
     signature: `cm-fb-${tier}-${cfg.size}`,
-    prompt: `Fill every row & column with 1–${fbSol.length} (no repeats) so every bold cage matches its target!`,
+    prompt:
+      tier === 1
+        ? 'Place 1–3 in each row & column so boxes add up!'
+        : `Use 1–${fbSol.length} once per row & column to match each cage!`,
     speakPrompt: `Fill each row and column with numbers one through ${fbSol.length} without repeats!`,
     strategyTip: 'Place the single-box freebie numbers first!',
   };
@@ -411,7 +417,8 @@ export function renderRound(container, round, callbacks) {
   let hadMistake = false;
   const n = round.size;
   const values = Array.from({ length: n }, () => Array(n).fill(0));
-  let selected = [0, 0];
+  const firstFreebie = round.cages.find((cg) => cg.cells.length === 1);
+  let selected = firstFreebie ? firstFreebie.cells[0].slice() : [0, 0];
 
   const cellToCage = Array.from({ length: n }, () => Array(n).fill(0));
   const anchorLabel = Array.from({ length: n }, () => Array(n).fill(''));
@@ -596,7 +603,9 @@ export function renderRound(container, round, callbacks) {
     for (let r = 0; r < n; r++) {
       for (let c = 0; c < n; c++) {
         const cgId = cellToCage[r][c];
+        const cg = round.cages[cgId];
         const cgState = state.cageStates[cgId];
+        const isFreebiePulse = round.tier === 1 && cg.cells.length === 1 && values[r][c] === 0 && !solved;
         const topBold = r === 0 || cellToCage[r - 1][c] !== cgId;
         const bottomBold = r === n - 1 || cellToCage[r + 1][c] !== cgId;
         const leftBold = c === 0 || cellToCage[r][c - 1] !== cgId;
@@ -607,6 +616,7 @@ export function renderRound(container, round, callbacks) {
         btn.className = [
           'cm-cell',
           selected[0] === r && selected[1] === c && !solved ? 'is-selected' : '',
+          isFreebiePulse ? 'is-freebie-hint' : '',
           state.dup[r][c] ? 'is-dup' : '',
           cgState.complete && cgState.valid ? 'is-cage-ok' : '',
           cgState.complete && !cgState.valid ? 'is-cage-err' : '',

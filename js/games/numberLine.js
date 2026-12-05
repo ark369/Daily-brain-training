@@ -17,7 +17,7 @@ export const meta = {
   title: 'Number Line Jumper',
   pillar: 'compute',
   pillarLabel: 'Compute',
-  shortDesc: 'Place numbers, count-on/back hops, fractions, decimals, and percents onto a linear track.',
+  shortDesc: 'Hop the frog to numbers, fractions & percents!',
   scienceNote: 'Linear number-line games with active partitioning measurably boost fraction & algebra readiness.',
   timed: false,
 };
@@ -452,9 +452,12 @@ export function renderRound(container, round, callbacks) {
   const wrap = document.createElement('div');
   wrap.className = 'nl-stage';
 
-  const targetPill = document.createElement('div');
-  targetPill.className = 'nl-target-pill';
-  targetPill.textContent = round.targetLabel;
+  const showTargetPill = round.hopDelta !== 0 || round.displayMode === 'percent';
+  const targetPill = showTargetPill ? document.createElement('div') : null;
+  if (targetPill) {
+    targetPill.className = 'nl-target-pill';
+    targetPill.textContent = round.targetLabel;
+  }
 
   const trackCard = document.createElement('div');
   trackCard.className = 'nl-track-card';
@@ -465,7 +468,8 @@ export function renderRound(container, round, callbacks) {
   const trackLeft = 34;
   const trackRight = 566;
   const trackW = trackRight - trackLeft;
-  const lineY = 76;
+  const lineY = 62;
+  const svgH = round.hopDelta !== 0 ? 116 : 98;
 
   function valToX(v) {
     return trackLeft + ((v - round.min) / (round.max - round.min)) * trackW;
@@ -501,7 +505,7 @@ export function renderRound(container, round, callbacks) {
         );
         if (isLandmark || round.max <= 10) {
           ticks.push(
-            `<text x="${x}" y="${lineY + 30}" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="15" font-weight="600" fill="#232733">${formatVal(v, round.displayMode)}</text>`
+            `<text x="${x}" y="${lineY + 26}" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="15" font-weight="600" fill="#232733">${formatVal(v, round.displayMode)}</text>`
           );
         }
       }
@@ -512,7 +516,7 @@ export function renderRound(container, round, callbacks) {
           `<line x1="${x}" y1="${lineY - 12}" x2="${x}" y2="${lineY + 12}" stroke="#232733" stroke-width="2.8" stroke-linecap="round"/>`
         );
         ticks.push(
-          `<text x="${x}" y="${lineY + 32}" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="16" font-weight="600" fill="#232733">${formatVal(v, round.displayMode)}</text>`
+          `<text x="${x}" y="${lineY + 28}" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="16" font-weight="600" fill="#232733">${formatVal(v, round.displayMode)}</text>`
         );
       }
 
@@ -542,12 +546,12 @@ export function renderRound(container, round, callbacks) {
       const labelText = `START (${round.startPos})`;
       const pillW = Math.max(66, labelText.length * 6.8 + 14);
       const pillX = Math.max(6, Math.min(600 - pillW - 6, sx - pillW / 2));
-      const pillY = lineY + 38;
+      const pillY = lineY + 34;
       startMarker = `
         <line x1="${sx}" y1="${lineY + 7}" x2="${sx}" y2="${pillY}" stroke="#D19A24" stroke-width="1.6" stroke-dasharray="2.5 2.5"/>
         <circle cx="${sx}" cy="${lineY}" r="7" fill="#E9A825" stroke="#232733" stroke-width="2"/>
-        <rect x="${pillX.toFixed(1)}" y="${pillY}" width="${pillW.toFixed(1)}" height="20" rx="10" fill="#FEF4D8" stroke="#E0A432" stroke-width="1.4"/>
-        <text x="${(pillX + pillW / 2).toFixed(1)}" y="${pillY + 13.5}" text-anchor="middle" font-family="Lexend, sans-serif" font-size="10.5" font-weight="700" fill="#8C6208">${labelText}</text>
+        <rect x="${pillX.toFixed(1)}" y="${pillY}" width="${pillW.toFixed(1)}" height="18" rx="9" fill="#FEF4D8" stroke="#E0A432" stroke-width="1.4"/>
+        <text x="${(pillX + pillW / 2).toFixed(1)}" y="${pillY + 12.5}" text-anchor="middle" font-family="Lexend, sans-serif" font-size="10" font-weight="700" fill="#8C6208">${labelText}</text>
       `;
     }
 
@@ -558,12 +562,12 @@ export function renderRound(container, round, callbacks) {
         const x1 = valToX(round.startPos + i * dir);
         const x2 = valToX(round.startPos + (i + 1) * dir);
         const xm = (x1 + x2) / 2;
-        hopArcs += `<path d="M ${x1} ${lineY - 6} Q ${xm} ${lineY - 38} ${x2} ${lineY - 6}" fill="none" stroke="#2E9690" stroke-width="2.4" stroke-dasharray="4 3"/>`;
+        hopArcs += `<path d="M ${x1} ${lineY - 6} Q ${xm} ${lineY - 34} ${x2} ${lineY - 6}" fill="none" stroke="#2E9690" stroke-width="2.4" stroke-dasharray="4 3"/>`;
       }
     } else if (revealTarget && round.hopDelta !== 0) {
       const x1 = valToX(round.startPos);
       const x2 = valToX(round.target);
-      hopArcs = `<path d="M ${x1} ${lineY - 6} Q ${(x1 + x2) / 2} ${lineY - 46} ${x2} ${lineY - 6}" fill="none" stroke="#2E9690" stroke-width="2.6" stroke-dasharray="5 3"/>`;
+      hopArcs = `<path d="M ${x1} ${lineY - 6} Q ${(x1 + x2) / 2} ${lineY - 40} ${x2} ${lineY - 6}" fill="none" stroke="#2E9690" stroke-width="2.6" stroke-dasharray="5 3"/>`;
     }
 
     return `${ticks.join('')}${startMarker}${hopArcs}`;
@@ -580,17 +584,17 @@ export function renderRound(container, round, callbacks) {
           : round.targetLabel;
     const boxW = Math.max(48, flagText.length * 8.5 + 16);
     const boxX = Math.min(592 - boxW, Math.max(8, tx - boxW / 2));
-    const boxY = Math.max(4, lineY - 70);
+    const boxY = 2;
     return `
-      <line x1="${tx}" y1="${boxY + 22}" x2="${tx}" y2="${lineY - 38}" stroke="#2F9E66" stroke-width="2.5" stroke-dasharray="3 2"/>
-      <rect x="${boxX.toFixed(1)}" y="${boxY}" width="${boxW.toFixed(1)}" height="22" rx="7" fill="#2F9E66"/>
-      <text x="${(boxX + boxW / 2).toFixed(1)}" y="${boxY + 15}" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="12" font-weight="700" fill="#FFF">${flagText}</text>
+      <line x1="${tx}" y1="${boxY + 20}" x2="${tx}" y2="${lineY - 36}" stroke="#2F9E66" stroke-width="2.5" stroke-dasharray="3 2"/>
+      <rect x="${boxX.toFixed(1)}" y="${boxY}" width="${boxW.toFixed(1)}" height="20" rx="7" fill="#2F9E66"/>
+      <text x="${(boxX + boxW / 2).toFixed(1)}" y="${boxY + 14}" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="11.5" font-weight="700" fill="#FFF">${flagText}</text>
     `;
   }
 
   // Mount persistent SVG once so pointer capture & keyboard focus stay unbroken during smooth dragging!
   trackCard.innerHTML = `
-    <svg class="nl-svg" viewBox="0 0 600 132" role="slider" tabindex="0"
+    <svg class="nl-svg" viewBox="0 0 600 ${svgH}" role="slider" tabindex="0"
          aria-label="Number line from ${round.min} to ${round.max}"
          aria-valuemin="${round.min}" aria-valuemax="${round.max}" aria-valuenow="${currentVal}">
       <line x1="${trackLeft}" y1="${lineY}" x2="${trackRight}" y2="${lineY}" stroke="#232733" stroke-width="4" stroke-linecap="round"/>
@@ -794,7 +798,7 @@ export function renderRound(container, round, callbacks) {
   });
   actions.appendChild(checkBtn);
 
-  wrap.appendChild(targetPill);
+  if (targetPill) wrap.appendChild(targetPill);
   wrap.appendChild(trackCard);
   if (partBar) wrap.appendChild(partBar);
   wrap.appendChild(readout);

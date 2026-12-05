@@ -14,7 +14,7 @@ export const meta = {
   title: 'Cube Architect',
   pillar: 'visualize',
   pillarLabel: 'Visualize',
-  shortDesc: 'Count 3D block stacks (including hidden support cubes) and match top-down blueprints.',
+  shortDesc: 'Count hidden 3D cubes and build block towers!',
   scienceNote: 'Trains 3D mental visualization & spatial decomposition (Uttal et al., 2013; Hawes et al., 2022).',
   timed: false,
 };

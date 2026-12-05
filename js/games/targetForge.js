@@ -16,7 +16,7 @@ export const meta = {
   title: 'Target Forge',
   pillar: 'compute',
   pillarLabel: 'Compute',
-  shortDesc: 'Combine number cards (+, −, ×) to forge exact target numbers and factor pairs.',
+  shortDesc: 'Combine number cards (+, −, ×) to hit the target!',
   scienceNote: 'Constructive target-number building develops flexible mental arithmetic and factor fluency.',
   timed: false,
 };

@@ -16,7 +16,7 @@ export const meta = {
   title: 'Word Groups',
   pillar: 'wordcraft',
   pillarLabel: 'WordCraft',
-  shortDesc: 'Spot hidden connections and sort word tiles into matching categories.',
+  shortDesc: 'Sort word tiles into hidden matching groups!',
   scienceNote: 'Active semantic grouping and polysemy wordplay deepen vocabulary networks and flexible thinking.',
   timed: false,
 };
@@ -506,7 +506,7 @@ export function renderRound(container, round, callbacks) {
 
   const clearBtn = document.createElement('button');
   clearBtn.type = 'button';
-  clearBtn.className = 'btn btn-ghost';
+  clearBtn.className = 'btn btn-secondary';
   clearBtn.textContent = 'Clear';
 
   controls.appendChild(submitBtn);
@@ -584,8 +584,13 @@ export function renderRound(container, round, callbacks) {
       remainingTiles = remainingTiles.filter((t) => t.groupIdx !== gIdx);
       selectedWords.clear();
 
-      // Auto-complete the final single remaining group? No — let them enjoy clicking the last group OR auto-reveal when 1 left!
-      // Letting the child tap the final group or auto-celebrating when remainingTiles.length === 0:
+      // Auto-reveal the final single remaining group to eliminate tedious last-row clicking!
+      if (remainingTiles.length === round.groupSize) {
+        const lastGIdx = remainingTiles[0].groupIdx;
+        solvedGroupIdxs.push(lastGIdx);
+        remainingTiles = [];
+      }
+
       if (remainingTiles.length === 0) {
         solved = true;
         draw();
