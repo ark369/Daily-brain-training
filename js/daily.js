@@ -17,8 +17,8 @@ function hashDateKey(dateKey) {
 export function getDailyMix(dateKey = getTodayKey()) {
   const dayNum = hashDateKey(dateKey);
 
-  // Staggered periods across 3 games/pillar (periods 3, 9, 18, 27 => 54-day cycle!)
-  // Guarantees every pillar changes game every single day and distributes all 12 games evenly.
+  // Staggered decoupled periods across 4 games/pillar (periods 4, 16, 32, 128 => 128 unique daily mixes!)
+  // Guarantees every pillar changes game every single day and distributes all 16 games uniformly (32/128).
   const picks = PILLARS.map((pillar, pillarIdx) => {
     const pillarGames = GAMES.filter((g) => g.meta.pillar === pillar.id);
     const len = pillarGames.length;
@@ -26,11 +26,11 @@ export function getDailyMix(dateKey = getTodayKey()) {
     if (pillarIdx === 0) {
       raw = dayNum;
     } else if (pillarIdx === 1) {
-      raw = dayNum + Math.floor(dayNum / 3);
+      raw = dayNum + Math.floor(dayNum / 4);
     } else if (pillarIdx === 2) {
-      raw = 2 * dayNum + 2 * Math.floor(dayNum / 6);
+      raw = 3 * dayNum + 2 * Math.floor(dayNum / 16);
     } else {
-      raw = dayNum + Math.floor(dayNum / 9);
+      raw = dayNum + Math.floor(dayNum / 32);
     }
     const idx = ((raw % len) + len) % len;
     return pillarGames[idx];

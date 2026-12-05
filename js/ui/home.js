@@ -3,7 +3,7 @@
  * - Multi-kid profile switcher
  * - Today's 4-pillar Daily Mix Hero Card
  * - Forgiving Monthly Sticker Calendar & Studio Shelf
- * - Free Play Lab (all 12 mini-games with pillar filters & effective tier badges)
+ * - Free Play Lab (all 16 mini-games with pillar filters & effective tier badges)
  */
 
 import { getAvatarSvg, PILLAR_ICONS, STAR_SVG, STUDIO_BADGES, STUDIO_SHELF_ITEMS } from '../avatars.js';

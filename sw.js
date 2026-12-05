@@ -1,11 +1,11 @@
 /**
  * Daily Thinking Studio — Offline-First Service Worker
- * Precaches the full app shell (HTML, CSS, JS, all 12 games & icons) so families
+ * Precaches the full app shell (HTML, CSS, JS, all 16 games & icons) so families
  * can play offline on tablets/phones after one visit, while still pulling fresh
  * updates seamlessly whenever online (network-first with cache fallback).
  */
 
-const CACHE_NAME = 'dts-shell-v2';
+const CACHE_NAME = 'dts-shell-v3';
 
 const APP_SHELL = [
   './',
@@ -30,15 +30,19 @@ const APP_SHELL = [
   './js/games/cubeArchitect.js',
   './js/games/shapeShifter.js',
   './js/games/shapeComposer.js',
+  './js/games/trackBeamLab.js',
   './js/games/numberLine.js',
   './js/games/factStudio.js',
   './js/games/targetForge.js',
+  './js/games/cageMath.js',
   './js/games/balanceLab.js',
-  './js/games/ruleSwitcher.js',
   './js/games/clueGrid.js',
+  './js/games/trafficJam.js',
+  './js/games/codeCracker.js',
   './js/games/wordBuilder.js',
   './js/games/wordConnections.js',
   './js/games/storyDetective.js',
+  './js/games/wordGroups.js',
 ];
 
 self.addEventListener('install', (event) => {

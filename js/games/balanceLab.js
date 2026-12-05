@@ -1,10 +1,10 @@
 /**
- * Balance Lab (Analyze Pillar — Pre-Algebraic Equivalence & Deductive Reasoning)
- * Animated brass & wood pan balance scales:
- * - Tier 1 (Sprout): Compare weights & fill missing blocks (1–10) to level the scale.
- * - Tier 2 (Explorer): Transitive 2-scale comparison ("Which gem is heaviest?") & missing addends.
- * - Tier 3 (Challenger): Visual algebra (2 gems + 3 = 11 -> find 1 gem; teaches cancellation!).
- * - Tier 4 (Trailblazer): Two-scale linear systems (find Star on Scale 1, then Moon on Scale 2).
+ * Balance Lab (Analyze Pillar — Pre-Algebraic Equivalence, Systems & Function Machines)
+ * Animated brass & wood pan balance scales + Round 5 interactive Mystery Function Machine:
+ * - Tier 1 (Sprout): Compare weights, fill missing blocks (1–10), & simple +k/−k/×2 Function Machine.
+ * - Tier 2 (Explorer): Transitive 2-scale comparison, missing addends, & +k/−k/×m Function Machine.
+ * - Tier 3 (Challenger): Visual algebra (cancellation), 2-scale systems, & 2-step Function Machine.
+ * - Tier 4 (Trailblazer): Two-scale linear systems, cancel-both-sides, & quadratic/linear Function Machine.
  */
 
 import { randInt, pickOne, shuffle, makeNumericChoices } from './utils.js';
@@ -15,8 +15,8 @@ export const meta = {
   title: 'Balance Lab',
   pillar: 'analyze',
   pillarLabel: 'Analyze',
-  shortDesc: 'Use tipping balance scales to deduce weights and solve visual algebra puzzles.',
-  scienceNote: 'Pan-balance puzzles build relational equivalence and pre-algebraic reasoning.',
+  shortDesc: 'Deduce weights on tipping scales, solve visual algebra, and crack Function Machines.',
+  scienceNote: 'Pan-balance puzzles and input-output function machines build core algebraic reasoning.',
   timed: false,
 };
 
@@ -427,6 +427,218 @@ function makeTwoScaleSystemRound(tier = 4) {
   };
 }
 
+/**
+ * High-transfer Algebraic Function Machine (IN -> [ ? ] -> OUT)
+ * Includes 3 safe experimental probe inputs so kids can test 1 extra number
+ * (like 0, 1, or 10) to deduce the hidden rule interactively!
+ */
+export function makeFunctionMachineRound(tier, preferredFamily = null) {
+  let fn;
+  let ruleLabel;
+  let sig;
+  let tip;
+  let inputs;
+  let probeCandidates;
+
+  if (tier === 1) {
+    const ops = [
+      () => {
+        const k = randInt(1, 3);
+        return {
+          fn: (x) => x + k,
+          ruleLabel: `+ ${k}`,
+          sig: `fm1:+${k}`,
+          inputs: shuffle([1, 2, 3, 4, 5, 6]).slice(0, 4),
+          probeCandidates: [0, 7, 8, 9, 10],
+          tip: `Every number going in gets +${k} added to it!`,
+        };
+      },
+      () => {
+        const k = randInt(1, 2);
+        return {
+          fn: (x) => x - k,
+          ruleLabel: `− ${k}`,
+          sig: `fm1:-${k}`,
+          inputs: shuffle([3, 4, 5, 6, 7, 8]).slice(0, 4),
+          probeCandidates: [2, 9, 10],
+          tip: `The machine takes away ${k} from every number!`,
+        };
+      },
+      () => ({
+        fn: (x) => x * 2,
+        ruleLabel: 'Double (× 2)',
+        sig: 'fm1:x2',
+        inputs: shuffle([1, 2, 3, 4, 5, 6]).slice(0, 4),
+        probeCandidates: [0, 7, 8, 10],
+        tip: 'The machine DOUBLES every number (adds it to itself)!',
+      }),
+    ];
+    ({ fn, ruleLabel, sig, inputs, probeCandidates, tip } = pickOne(ops)());
+  } else if (tier === 2) {
+    const ops = [
+      () => {
+        const k = randInt(4, 12);
+        return {
+          fn: (x) => x + k,
+          ruleLabel: `+ ${k}`,
+          sig: `fm2:+${k}`,
+          inputs: shuffle([3, 5, 7, 9, 12, 15]).slice(0, 4),
+          probeCandidates: [0, 1, 10, 20],
+          tip: `Compare each IN and OUT: the machine always adds +${k}!`,
+        };
+      },
+      () => {
+        const k = randInt(3, 8);
+        return {
+          fn: (x) => x - k,
+          ruleLabel: `− ${k}`,
+          sig: `fm2:-${k}`,
+          inputs: shuffle([10, 12, 15, 18, 20, 24]).slice(0, 4),
+          probeCandidates: [9, 11, 14, 30],
+          tip: `The output is always ${k} LESS than the input!`,
+        };
+      },
+      () => {
+        const m = pickOne([2, 3, 4, 5, 10]);
+        return {
+          fn: (x) => x * m,
+          ruleLabel: `× ${m}`,
+          sig: `fm2:x${m}`,
+          inputs: shuffle([2, 3, 4, 5, 6, 7, 8]).slice(0, 4),
+          probeCandidates: [0, 1, 9, 10],
+          tip: `Every input gets multiplied by ${m}!`,
+        };
+      },
+    ];
+    ({ fn, ruleLabel, sig, inputs, probeCandidates, tip } = pickOne(ops)());
+  } else if (tier === 3) {
+    const ops = [
+      () => {
+        const m = pickOne([2, 3]);
+        const b = randInt(1, 5);
+        return {
+          fn: (x) => x * m + b,
+          ruleLabel: `× ${m}, then + ${b}`,
+          sig: `fm3:${m}x+${b}`,
+          inputs: shuffle([2, 3, 4, 5, 6, 7, 8]).slice(0, 4),
+          probeCandidates: [0, 1, 10, 12],
+          tip: `Two-step rule! Multiply the input by ${m}, then add ${b}!`,
+        };
+      },
+      () => {
+        const m = pickOne([2, 3, 4]);
+        const b = randInt(1, 3);
+        return {
+          fn: (x) => x * m - b,
+          ruleLabel: `× ${m}, then − ${b}`,
+          sig: `fm3:${m}x-${b}`,
+          inputs: shuffle([2, 3, 4, 5, 6, 7, 8]).slice(0, 4),
+          probeCandidates: [1, 9, 10, 11],
+          tip: `Two-step rule! Multiply the input by ${m}, then subtract ${b}!`,
+        };
+      },
+      () => {
+        const b = randInt(1, 5);
+        return {
+          fn: (x) => x / 2 + b,
+          ruleLabel: `÷ 2, then + ${b}`,
+          sig: `fm3:half+${b}`,
+          inputs: shuffle([4, 6, 8, 10, 12, 14]).slice(0, 4),
+          probeCandidates: [0, 2, 16, 20],
+          tip: `Take half of the input (÷ 2), then add ${b}!`,
+        };
+      },
+    ];
+    ({ fn, ruleLabel, sig, inputs, probeCandidates, tip } = pickOne(ops)());
+  } else {
+    // Tier 4: 5 distinct algebraic families (linear, quadratic +c, quadratic -c, pronic n(n+1), double quadratic)
+    const families = {
+      linear: () => {
+        const m = pickOne([3, 4, 5, 6]);
+        const b = pickOne([-5, -4, -3, 3, 5, 7]);
+        const sign = b >= 0 ? `+ ${b}` : `− ${Math.abs(b)}`;
+        return {
+          fn: (x) => x * m + b,
+          ruleLabel: `${m}n ${sign}`,
+          sig: `fm4:${m}x+${b}`,
+          inputs: shuffle([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4),
+          probeCandidates: [1, 10, 11, 12],
+          tip: `Linear function! Multiply by ${m}, then ${sign}.`,
+        };
+      },
+      sqPlus: () => {
+        const c = randInt(2, 6);
+        return {
+          fn: (x) => x * x + c,
+          ruleLabel: `n² + ${c}`,
+          sig: `fm4:sq+${c}`,
+          inputs: shuffle([2, 3, 4, 5, 6, 7]).slice(0, 4),
+          probeCandidates: [0, 1, 8, 10],
+          tip: `Square the input (n × n), then add ${c}!`,
+        };
+      },
+      sqMinus: () => {
+        const c = randInt(1, 4);
+        return {
+          fn: (x) => x * x - c,
+          ruleLabel: `n² − ${c}`,
+          sig: `fm4:sq-${c}`,
+          inputs: shuffle([3, 4, 5, 6, 7, 8]).slice(0, 4),
+          probeCandidates: [2, 9, 10, 11],
+          tip: `Square the input (n × n), then subtract ${c}!`,
+        };
+      },
+      pronic: () => ({
+        fn: (x) => x * (x + 1),
+        ruleLabel: 'n × (n + 1)',
+        sig: 'fm4:n(n+1)',
+        inputs: shuffle([2, 3, 4, 5, 6, 7, 8]).slice(0, 4),
+        probeCandidates: [0, 1, 9, 10],
+        tip: 'Multiply the input by the very next whole number: n × (n + 1)!',
+      }),
+      doubleSq: () => {
+        const b = pickOne([-1, 1, 2]);
+        const sign = b >= 0 ? `+ ${b}` : `− ${Math.abs(b)}`;
+        return {
+          fn: (x) => 2 * x * x + b,
+          ruleLabel: `2n² ${sign}`,
+          sig: `fm4:2sq+${b}`,
+          inputs: shuffle([2, 3, 4, 5, 6]).slice(0, 4),
+          probeCandidates: [1, 7, 8, 10],
+          tip: `Square the input, double it (2n²), then ${sign}!`,
+        };
+      },
+    };
+    const famKey = preferredFamily && families[preferredFamily] ? preferredFamily : pickOne(Object.keys(families));
+    ({ fn, ruleLabel, sig, inputs, probeCandidates, tip } = families[famKey]());
+  }
+
+  const examples = inputs.slice(0, 3).sort((a, b) => a - b).map((x) => ({ inVal: x, outVal: fn(x) }));
+  const testIn = inputs[3];
+  const answer = fn(testIn);
+  const usedSet = new Set(inputs);
+  const probes = probeCandidates
+    .filter((v) => !usedSet.has(v) && Number.isInteger(fn(v)) && fn(v) >= 0)
+    .slice(0, 3)
+    .map((v) => ({ inVal: v, outVal: fn(v) }));
+  const spread = answer > 30 ? 6 : 4;
+  const choices = makeNumericChoices(answer, 4, 1, spread);
+
+  return {
+    kind: 'function-machine',
+    signature: `${sig}:in=${testIn}`,
+    examples,
+    testIn,
+    probes,
+    answer,
+    ruleLabel,
+    choices,
+    prompt: 'Bonus Lab: Crack the Mystery Function Machine! What comes OUT?',
+    speakPrompt: `Look at how the Mystery Function Machine changes each number going in. If ${testIn} goes in, what number comes out?`,
+    strategyTip: tip,
+  };
+}
+
 function generateUniqueRound(makerFn, sessionSigs, recentSigs) {
   let fallback = null;
   for (let attempt = 0; attempt < 28; attempt++) {
@@ -455,28 +667,28 @@ export function generateSession(tier = 1, profile = null) {
       () => makeCompareRound(1),
       () => makeEqualGroupRound(1, nextShape()),
       () => makeMissingWeightRound(1),
-      () => makeCompareRound(1),
+      () => makeFunctionMachineRound(1),
     ],
     2: [
       () => makeCompareRound(2),
       () => makeMissingWeightRound(2),
       () => makeEqualGroupRound(2, nextShape()),
       () => makeMissingWeightRound(2),
-      () => makeCompareRound(2),
+      () => makeFunctionMachineRound(2),
     ],
     3: [
       () => makeVisualAlgebraRound(3, nextShape()),
       () => makeCancelBothSidesRound(3, nextShape()),
       () => makeVisualAlgebraRound(3, nextShape()),
       () => makeTwoScaleSystemRound(3),
-      () => makeCancelBothSidesRound(3, nextShape()),
+      () => makeFunctionMachineRound(3),
     ],
     4: [
       () => makeTwoScaleSystemRound(4),
       () => makeCancelBothSidesRound(4, nextShape()),
       () => makeTwoScaleSystemRound(4),
       () => makeCancelBothSidesRound(4, nextShape()),
-      () => makeTwoScaleSystemRound(4),
+      () => makeFunctionMachineRound(4),
     ],
   };
 
@@ -491,7 +703,142 @@ export function generateSession(tier = 1, profile = null) {
   return rounds;
 }
 
+function renderFunctionMachineRound(container, round, callbacks) {
+  let solved = false;
+  let hadMistake = false;
+  let probeUsed = false;
+
+  const wrap = document.createElement('div');
+  wrap.style.display = 'flex';
+  wrap.style.flexDirection = 'column';
+  wrap.style.alignItems = 'center';
+  wrap.style.gap = '18px';
+  wrap.style.width = '100%';
+
+  const card = document.createElement('div');
+  card.className = 'fm-card';
+  card.innerHTML = `
+    <div class="fm-header">
+      <span>IN</span>
+      <span class="fm-rule-pill" id="fm-rule-pill">⚙ Mystery Rule</span>
+      <span>OUT</span>
+    </div>
+    <div class="fm-rows" id="fm-rows">
+      ${round.examples
+        .map(
+          (ex) => `
+        <div class="fm-row">
+          <span class="fm-val">${ex.inVal}</span>
+          <span class="fm-pipe">→</span>
+          <span class="fm-box">?</span>
+          <span class="fm-pipe">→</span>
+          <span class="fm-val out">${ex.outVal}</span>
+        </div>
+      `
+        )
+        .join('')}
+      <div class="fm-row challenge" id="fm-challenge-row">
+        <span class="fm-val">${round.testIn}</span>
+        <span class="fm-pipe">→</span>
+        <span class="fm-box" id="fm-active-box">?</span>
+        <span class="fm-pipe">→</span>
+        <span class="fm-val mystery" id="fm-mystery">?</span>
+      </div>
+    </div>
+  `;
+  wrap.appendChild(card);
+
+  // Interactive "Test an Input" experimental probe bar (1 free live experiment!)
+  if (round.probes && round.probes.length > 0) {
+    const probeBar = document.createElement('div');
+    probeBar.className = 'fm-probe-bar';
+    const label = document.createElement('span');
+    label.className = 'fm-probe-label';
+    label.textContent = 'Run 1 test input:';
+    probeBar.appendChild(label);
+
+    const probeBtns = round.probes.map((pr) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-secondary fm-probe-btn';
+      btn.textContent = `Test ${pr.inVal} → ?`;
+      btn.addEventListener('click', () => {
+        if (solved || probeUsed) return;
+        probeUsed = true;
+        callbacks.playClick();
+        const rowsEl = card.querySelector('#fm-rows');
+        const challRow = card.querySelector('#fm-challenge-row');
+        const newRow = document.createElement('div');
+        newRow.className = 'fm-row is-probe animate-pop';
+        newRow.innerHTML = `
+          <span class="fm-val probe-in">${pr.inVal}</span>
+          <span class="fm-pipe">→</span>
+          <span class="fm-box">?</span>
+          <span class="fm-pipe">→</span>
+          <span class="fm-val out probe-out">${pr.outVal}</span>
+        `;
+        if (rowsEl && challRow) rowsEl.insertBefore(newRow, challRow);
+        label.textContent = `✓ Tested ${pr.inVal} → ${pr.outVal}`;
+        probeBtns.forEach((b) => {
+          b.disabled = true;
+          if (b === btn) b.classList.add('is-used');
+        });
+      });
+      probeBar.appendChild(btn);
+      return btn;
+    });
+    wrap.appendChild(probeBar);
+  }
+
+  const grid = document.createElement('div');
+  grid.className = 'choice-grid cols-4';
+  round.choices.forEach((val) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'choice-btn';
+    btn.textContent = String(val);
+    btn.addEventListener('click', () => {
+      if (solved) return;
+      if (val === round.answer) {
+        solved = true;
+        btn.classList.add('is-correct');
+        const m = card.querySelector('#fm-mystery');
+        if (m) {
+          m.textContent = String(val);
+          m.classList.remove('mystery');
+          m.classList.add('solved');
+        }
+        const rp = card.querySelector('#fm-rule-pill');
+        if (rp) {
+          rp.textContent = `✓ Rule: ${round.ruleLabel}`;
+          rp.classList.add('revealed');
+        }
+        card.querySelectorAll('.fm-box').forEach((b) => {
+          b.textContent = round.ruleLabel;
+          b.classList.add('revealed');
+        });
+        wrap.querySelectorAll('.fm-probe-btn').forEach((b) => {
+          b.disabled = true;
+        });
+        callbacks.onCorrect(!hadMistake, `Cracked the Function Machine! Rule: ${round.ruleLabel}.`);
+      } else {
+        hadMistake = true;
+        btn.classList.add('is-wrong');
+        btn.disabled = true;
+        callbacks.onRetry('Test the same rule on every IN → OUT row (or run a test input above) to be sure it matches!');
+      }
+    });
+    grid.appendChild(btn);
+  });
+  wrap.appendChild(grid);
+  container.appendChild(wrap);
+}
+
 export function renderRound(container, round, callbacks) {
+  if (round.kind === 'function-machine') {
+    renderFunctionMachineRound(container, round, callbacks);
+    return;
+  }
   let solved = false;
   let hadMistake = false;
   let simpBtnRef = null;

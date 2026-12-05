@@ -1,8 +1,9 @@
 /**
  * Automated Verification Suite for Daily Thinking Studio
- * Stress-tests all 12 mini-game generators across all 4 tiers,
- * 54-day Daily Mix rotation, exact 3D cube-net folding, logic-grid unique solvability,
- * spaced-retrieval fact & word scheduling, and Milestone 2 mastery/shelf progression.
+ * Stress-tests all 16 mini-game generators across all 4 tiers,
+ * 128-day Daily Mix rotation, exact 3D cube-net folding, logic-grid unique solvability,
+ * Track & Beam raytracer, Cage Math CSP uniqueness, Traffic Jam BFS depths,
+ * Code Cracker Mastermind logic, all 64 Word Groups boards, and spaced-retrieval scheduling.
  */
 
 import assert from 'node:assert/strict';
@@ -27,8 +28,13 @@ import {
 } from '../js/storage.js';
 import { CHIRAL_SHAPES, cellsSignature, rotateCells90CW, flipCellsHorizontal } from '../js/games/shapeShifter.js';
 import { foldNet3D, VALID_CUBE_NETS, INVALID_CUBE_NETS } from '../js/games/shapeComposer.js';
+import { traceTrack, traceBeam } from '../js/games/trackBeamLab.js';
 import { evalOp } from '../js/games/targetForge.js';
+import { countCageSolutions } from '../js/games/cageMath.js';
 import { countValidAssignments } from '../js/games/clueGrid.js';
+import { solveTrafficJam, DEEP_RUSH_BANKS } from '../js/games/trafficJam.js';
+import { evaluateCodeGuess, countConsistentCodes } from '../js/games/codeCracker.js';
+import { ALL_WORD_GROUP_BANKS } from '../js/games/wordGroups.js';
 
 let passed = 0;
 function check(name, fn) {
@@ -42,22 +48,24 @@ function check(name, fn) {
 }
 
 // 1. Verify registry structure
-check('Registry has 4 pillars and 12 games (3 per pillar)', () => {
+check('Registry has 4 pillars and 16 games (4 per pillar)', () => {
   assert.equal(PILLARS.length, 4);
-  assert.equal(GAMES.length, 12);
+  assert.equal(GAMES.length, 16);
   for (const pil of PILLARS) {
     const count = GAMES.filter((g) => g.meta.pillar === pil.id).length;
-    assert.equal(count, 3, `Expected 3 games in ${pil.id}`);
+    assert.equal(count, 4, `Expected 4 games in ${pil.id}`);
   }
+  assert.ok(!GAMES.some((g) => g.meta.id === 'rule-switcher'), 'Retired rule-switcher must not be registered');
 });
 
-// 2. Verify Daily Mix 54-day staggered rotation & uniformity
-check('Daily Mix picks 1 game per pillar, avoids consecutive repeats, and hits all 12 games uniformly over 54 days', () => {
+// 2. Verify Daily Mix 128-day decoupled staggered rotation & uniformity
+check('Daily Mix picks 1 game per pillar, avoids consecutive repeats, yields 128 unique combos, and hits all 16 games uniformly over 128 days', () => {
   const counts = Object.fromEntries(GAMES.map((g) => [g.meta.id, 0]));
+  const combos = new Set();
   let prevByPillar = null;
   const baseMs = Date.UTC(2026, 10, 1);
 
-  for (let offset = 0; offset < 54; offset++) {
+  for (let offset = 0; offset < 128; offset++) {
     const d = new Date(baseMs + offset * 86400000);
     const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
     const mix = getDailyMix(key);
@@ -69,6 +77,7 @@ check('Daily Mix picks 1 game per pillar, avoids consecutive repeats, and hits a
       counts[g.meta.id] += 1;
     }
     assert.equal(Object.keys(byPillar).length, 4, `All 4 pillars must appear on ${key}`);
+    combos.add(PILLARS.map((p) => byPillar[p.id]).join('|'));
 
     if (prevByPillar) {
       for (const pil of PILLARS) {
@@ -82,8 +91,9 @@ check('Daily Mix picks 1 game per pillar, avoids consecutive repeats, and hits a
     prevByPillar = byPillar;
   }
 
+  assert.equal(combos.size, 128, `Expected 128 unique 4-game mixes over 128 days, got ${combos.size}`);
   for (const g of GAMES) {
-    assert.equal(counts[g.meta.id], 18, `Expected ${g.meta.id} to appear exactly 18/54 days, got ${counts[g.meta.id]}`);
+    assert.equal(counts[g.meta.id], 32, `Expected ${g.meta.id} to appear exactly 32/128 days, got ${counts[g.meta.id]}`);
   }
 });
 
@@ -323,54 +333,106 @@ for (const game of GAMES) {
             }
           }
 
-          if (game.meta.id === 'balance-lab') {
-            assert.ok(r.scales.length >= 1);
-            assert.ok(typeof r.signature === 'string' && r.signature.length > 0, 'Balance Lab round needs signature');
-            assert.ok(!r.strategyTip.includes('Berrys') && !r.speakPrompt.includes('Berrys'), 'Must pluralize Berries properly');
-            if (tier === 3) {
-              assert.notEqual(r.kind, 'compare', 'Tier 3 Balance Lab must not serve Tier 1 compare rounds');
-            }
-            if (tier === 4) {
-              assert.ok(!r.signature.startsWith('alg:'), 'Tier 4 Balance Lab must not serve 1-step visualAlgebra rounds');
-            }
-            for (const sc of r.scales) {
-              assert.ok(sc.left.length >= 1 && sc.left.length <= 4, `Left pan overflow: ${sc.left.length}`);
-              assert.ok(sc.right.length >= 1 && sc.right.length <= 4, `Right pan overflow: ${sc.right.length}`);
-            }
-            if (r.kind === 'numeric') {
-              assert.equal(new Set(r.choices).size, 4);
-              assert.ok(r.choices.includes(r.answer));
-              assert.ok(r.answer >= 1);
+          if (game.meta.id === 'track-beam-lab') {
+            if (tier <= 2) {
+              assert.equal(r.kind, 'track');
+              assert.equal(traceTrack(r.solutionGrid).solved, true, `Track solution T${tier} must solve`);
+              assert.equal(traceTrack(r.initialGrid).solved, false, `Track initial T${tier} must not start solved`);
             } else {
-              assert.equal(r.options.length, 3);
-              assert.ok(r.options.some((o) => o.key === r.answerKey));
+              assert.equal(r.kind, 'beam');
+              const solT = traceBeam(r.solutionGrid);
+              const initT = traceBeam(r.initialGrid);
+              assert.equal(solT.solved, true, `Beam solution T${tier} must solve`);
+              assert.equal(initT.solved, false, `Beam initial T${tier} must not start solved`);
+              if (tier === 4) {
+                assert.equal(solT.totalTargets, 2, 'Tier 4 Beam Lab must split laser to hit 2 Crystal Targets');
+              }
             }
           }
 
-          if (game.meta.id === 'rule-switcher') {
-            if (r.kind === 'sort-switch' || r.kind === 'sort-bool') {
-              assert.equal(r.cards.length, 4);
-              assert.ok(r.cards.some((c) => c.switched), 'Must switch rule mid-round');
-              if (tier === 4 && r.kind === 'sort-bool') {
-                assert.ok(r.signature.startsWith('bool4:'), `T4 Rule Switcher Boolean must be bool4, got ${r.signature}`);
-              }
-              for (const c of r.cards) {
-                assert.ok(c.color && c.shape && c.count >= 1, 'Every sort card must have color, shape & count');
-              }
-            } else if (r.kind === 'pattern-number' || r.kind === 'function-machine') {
-              assert.ok(r.choices.includes(r.answer));
+          if (game.meta.id === 'cage-math') {
+            assert.equal(
+              countCageSolutions(r.size, r.cages, 2),
+              1,
+              `Cage Math T${tier} (${r.size}x${r.size}) must have EXACTLY 1 unique solution`
+            );
+            if (tier === 1) {
+              assert.equal(r.size, 3);
+              assert.ok(r.cages.every((c) => c.op === '' || c.op === '+'), 'T1 Cage Math must be + only');
+            }
+            if (tier === 3) {
+              assert.equal(r.size, 4);
+              assert.ok(r.cages.filter((c) => c.op === '×').length >= 2, 'T3 Cage Math must have >= 2 multiplication cages');
+            }
+            if (tier === 4 && r.size === 5) {
+              assert.ok(r.cages.some((c) => c.op === '×') && r.cages.some((c) => c.op === '÷'), 'T4 5x5 Cage Math must include × and ÷');
+            }
+          }
+
+          if (game.meta.id === 'balance-lab') {
+            assert.ok(typeof r.signature === 'string' && r.signature.length > 0, 'Balance Lab round needs signature');
+            assert.ok(!r.strategyTip.includes('Berrys') && !r.speakPrompt.includes('Berrys'), 'Must pluralize Berries properly');
+            if (r.kind === 'function-machine') {
+              assert.equal(r.examples.length, 3, 'Function Machine must show 3 examples');
+              assert.ok(typeof r.ruleLabel === 'string' && r.ruleLabel.length > 0);
               assert.equal(new Set(r.choices).size, 4);
-              if (tier === 4 && r.kind === 'pattern-number') {
-                assert.ok(r.signature.startsWith('pn4:'), `T4 Rule Switcher number sequence must be pn4, got ${r.signature}`);
-              }
-              if (r.kind === 'function-machine') {
-                assert.equal(r.examples.length, 3);
-                assert.ok(typeof r.ruleLabel === 'string' && r.ruleLabel.length > 0);
+              assert.ok(r.choices.includes(r.answer));
+              assert.ok(Array.isArray(r.probes) && r.probes.length >= 2, 'Function Machine must provide experimental probes');
+              const shownIns = new Set([...r.examples.map((e) => e.inVal), r.testIn]);
+              for (const pr of r.probes) {
+                assert.ok(!shownIns.has(pr.inVal), `Probe ${pr.inVal} must not duplicate shown inputs`);
+                assert.ok(Number.isInteger(pr.outVal) && pr.outVal >= 0, 'Probe output must be clean non-negative integer');
               }
             } else {
-              assert.equal(r.options.length, 4);
-              assert.ok(r.correctIdx >= 0 && r.correctIdx < 4);
+              assert.ok(r.scales.length >= 1);
+              if (tier === 3) {
+                assert.notEqual(r.kind, 'compare', 'Tier 3 Balance Lab must not serve Tier 1 compare rounds');
+              }
+              if (tier === 4) {
+                assert.ok(!r.signature.startsWith('alg:'), 'Tier 4 Balance Lab must not serve 1-step visualAlgebra rounds');
+              }
+              for (const sc of r.scales) {
+                assert.ok(sc.left.length >= 1 && sc.left.length <= 4, `Left pan overflow: ${sc.left.length}`);
+                assert.ok(sc.right.length >= 1 && sc.right.length <= 4, `Right pan overflow: ${sc.right.length}`);
+              }
+              if (r.kind === 'numeric') {
+                assert.equal(new Set(r.choices).size, 4);
+                assert.ok(r.choices.includes(r.answer));
+                assert.ok(r.answer >= 1);
+              } else {
+                assert.equal(r.options.length, 3);
+                assert.ok(r.options.some((o) => o.key === r.answerKey));
+              }
             }
+          }
+
+          if (game.meta.id === 'traffic-jam') {
+            const expectedRanges = { 1: [2, 4], 2: [4, 6], 3: [7, 10], 4: [11, 17] };
+            const [lo, hi] = expectedRanges[tier];
+            assert.ok(r.minMoves >= lo && r.minMoves <= hi, `Traffic Jam T${tier} minMoves ${r.minMoves} outside [${lo}..${hi}]`);
+            if (run < 6) {
+              const check = solveTrafficJam(r.size, r.vehicles, r.initialPos, 10000);
+              assert.equal(check.solvable, true, `Traffic Jam T${tier} must be solvable`);
+              assert.equal(check.minMoves, r.minMoves, `Traffic Jam BFS mismatch on ${r.signature}`);
+            }
+          }
+
+          if (game.meta.id === 'code-cracker') {
+            assert.equal(r.secret.length, r.slots);
+            if (tier === 1) {
+              assert.equal(r.feedbackMode, 'per-slot');
+              assert.equal(r.allowDuplicates, false);
+            } else {
+              assert.equal(r.feedbackMode, 'summary');
+            }
+            if (tier <= 3) {
+              assert.equal(new Set(r.secret).size, r.slots, `T${tier} Code Cracker secret must have unique icons`);
+            } else {
+              assert.equal(r.allowDuplicates, true, 'T4 Code Cracker must allow duplicate icons');
+            }
+            const winEval = evaluateCodeGuess(r.secret, r.secret);
+            assert.equal(winEval.solved, true);
+            assert.equal(winEval.exact, r.slots);
           }
 
           if (game.meta.id === 'clue-grid') {
@@ -433,17 +495,20 @@ for (const game of GAMES) {
             assert.ok(typeof r.before === 'string' && r.before.length > 5);
             assert.ok(typeof r.wordKey === 'string' && r.wordKey.startsWith('sd:'));
           }
+
+          if (game.meta.id === 'word-groups') {
+            assert.equal(r.tiles.length, r.groups.length * r.groupSize);
+            assert.equal(new Set(r.tiles.map((t) => t.word.toLowerCase())).size, r.tiles.length, 'Word Groups tiles must be unique');
+          }
         }
 
         if (game.meta.id === 'balance-lab') {
           const sigs = new Set(rounds.map((r) => r.signature));
           assert.equal(sigs.size, rounds.length, 'Balance Lab must never repeat a puzzle inside a session');
+          assert.equal(rounds[4].kind, 'function-machine', 'Balance Lab Round 5 must be Mystery Function Machine');
         }
-        if (game.meta.id === 'rule-switcher' && tier === 4) {
-          const fmRounds = rounds.filter((r) => r.kind === 'function-machine');
-          assert.equal(fmRounds.length, 2, 'Rule Switcher T4 must include 2 Function Machine rounds');
-          const families = new Set(fmRounds.map((r) => r.signature.split(':')[1]));
-          assert.equal(families.size, 2, `Rule Switcher T4 Function Machines must use 2 distinct families, got ${fmRounds.map((r) => r.signature)}`);
+        if (game.meta.id === 'cage-math' && tier === 4) {
+          assert.ok(rounds.some((r) => r.size === 5), 'Tier 4 Cage Math session must include a 5x5 grid');
         }
       }
     });
@@ -798,6 +863,103 @@ check('PWA manifest, PNG icons, CI workflow, and all Service Worker APP_SHELL pa
     if (rel === './') continue;
     const diskPath = path.join(root, rel.replace(/^\.\//, ''));
     assert.ok(fs.existsSync(diskPath), `sw.js APP_SHELL path missing on disk: ${rel}`);
+  }
+});
+
+// 13. Exhaustively audit ALL 64 curated Word Groups boards across Tiers 1–4
+check('All 64 curated Word Groups boards have unique IDs, zero duplicate words, exact group sizes, and T1 picture cues', () => {
+  let total = 0;
+  const seenIds = new Set();
+  for (let tier = 1; tier <= 4; tier++) {
+    const bank = ALL_WORD_GROUP_BANKS[tier];
+    assert.equal(bank.length, 16, `Expected 16 Word Groups boards on Tier ${tier}`);
+    for (const b of bank) {
+      total += 1;
+      assert.ok(b.id && !seenIds.has(b.id), `Duplicate Word Groups id ${b.id}`);
+      seenIds.add(b.id);
+      const words = new Set();
+      const titles = new Set();
+      for (const g of b.groups) {
+        assert.ok(!titles.has(g.title), `Duplicate category title in ${b.id}`);
+        titles.add(g.title);
+        assert.equal(g.words.length, b.groupSize, `Group size mismatch in ${b.id}`);
+        for (const w of g.words) {
+          const norm = w.toLowerCase().trim();
+          assert.ok(!words.has(norm), `Duplicate word "${w}" in ${b.id}`);
+          words.add(norm);
+          if (tier === 1) {
+            assert.ok(/[^\x00-\x7F]/.test(w), `Tier 1 Word Groups tile "${w}" should include picture cue`);
+          }
+        }
+      }
+    }
+  }
+  assert.equal(total, 64);
+});
+
+// 14. Exhaustively verify ALL 42×2=84 deep 6×6 Traffic Jam boards + Code Cracker duplicate scoring & space counter
+check('All 84 deep 6x6 Traffic Jam boards match exact BFS optimal depths and Code Cracker handles duplicate pegs accurately', () => {
+  for (const [tierKey, lo, hi] of [[3, 7, 10], [4, 11, 17]]) {
+    const bank = DEEP_RUSH_BANKS[tierKey];
+    assert.ok(bank.length >= 18, `Expected rich Traffic Jam bank for T${tierKey}`);
+    for (const entry of bank) {
+      for (const mirror of [false, true]) {
+        const cars = mirror
+          ? entry.cars.map(([d, l, f, p]) => (d === 'H' ? ['H', l, 5 - f, p] : ['V', l, f, 6 - l - p]))
+          : entry.cars;
+        const vehicles = cars.map(([dir, len, fixed], id) => ({ id, dir, len, fixed }));
+        const pos = cars.map(([, , , p]) => p);
+        const res = solveTrafficJam(6, vehicles, pos, 10000);
+        assert.equal(res.solvable, true, `${entry.id} mirror=${mirror} must be solvable`);
+        assert.equal(res.minMoves, entry.minMoves, `${entry.id} mirror=${mirror} exact BFS mismatch`);
+        assert.ok(res.minMoves >= lo && res.minMoves <= hi);
+      }
+    }
+  }
+
+  // Mastermind duplicate-peg scoring edge cases
+  const eDup = evaluateCodeGuess(['star', 'star', 'drop', 'sun'], ['star', 'drop', 'star', 'star']);
+  assert.equal(eDup.exact, 1);
+  assert.equal(eDup.misplaced, 2);
+  assert.equal(eDup.solved, false);
+  const eSwap = evaluateCodeGuess(['star', 'drop', 'sun', 'moon'], ['sun', 'star', 'moon', 'drop']);
+  assert.equal(eSwap.exact, 0);
+  assert.equal(eSwap.misplaced, 4);
+
+  // Consistent code counter narrows search space cleanly down to 1
+  const pal4 = ['star', 'drop', 'sun', 'moon'];
+  assert.equal(countConsistentCodes(pal4, 3, false, [], 'per-slot'), 24);
+  const exactRow = [{ guess: ['star', 'drop', 'sun'], eval: evaluateCodeGuess(['star', 'drop', 'sun'], ['star', 'drop', 'sun']) }];
+  assert.equal(countConsistentCodes(pal4, 3, false, exactRow, 'per-slot'), 1);
+  const pal6 = ['star', 'drop', 'sun', 'moon', 'leaf', 'gem'];
+  assert.equal(countConsistentCodes(pal6, 4, true, [], 'summary'), 1296);
+});
+
+// 15. Multi-month longevity & replay freshness check across all 5 new games
+check('All 5 new games avoid back-to-back repeats and sustain high multi-week unique puzzle variety', () => {
+  const targetIds = ['track-beam-lab', 'cage-math', 'traffic-jam', 'code-cracker', 'word-groups'];
+  const profile = { id: 'longevity-kid', recentPuzzles: {}, wordHistory: {}, factHistory: {}, gameStats: {} };
+
+  for (const id of targetIds) {
+    const mod = GAMES.find((g) => g.meta.id === id);
+    for (let tier = 1; tier <= 4; tier++) {
+      const s1 = mod.generateSession(tier, profile);
+      const s2 = mod.generateSession(tier, profile);
+      const sig1 = new Set(s1.map((r) => r.signature));
+      const overlap = s2.filter((r) => sig1.has(r.signature)).length;
+      assert.equal(overlap, 0, `${id} T${tier} repeated a puzzle immediately on back-to-back play`);
+
+      // Simulate 6 more sessions (~1 month of Daily Mix appearances) and verify rich diversity
+      const seen = new Set([...s1.map((r) => r.signature), ...s2.map((r) => r.signature)]);
+      for (let k = 0; k < 6; k++) {
+        for (const r of mod.generateSession(tier, profile)) seen.add(r.signature);
+      }
+      const minExpectedUnique = id === 'word-groups' ? 12 : 14;
+      assert.ok(
+        seen.size >= minExpectedUnique,
+        `${id} T${tier} longevity too narrow: only ${seen.size} unique puzzles over 8 plays`
+      );
+    }
   }
 });
 

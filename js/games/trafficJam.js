@@ -1,0 +1,748 @@
+/**
+ * Traffic Jam (Analyze Pillar — Sequential Multi-Step Lookahead Planning / Rush Hour)
+ * Every puzzle is generated and verified by an exact Breadth-First Search (BFS) solver
+ * for guaranteed solvability and exact minimum-move tier calibration:
+ * - Tier 1 (Sprout): 4×4 parking lot, 2–4 optimal moves (zero reading required!).
+ * - Tier 2 (Explorer): 5×5 lot with cars & trucks, 4–6 optimal moves.
+ * - Tier 3 (Challenger): 6×6 lot with multi-step unblocking chains, 7–10 optimal moves.
+ * - Tier 4 (Trailblazer): 6×6 deep lookahead puzzles, 11–16 optimal moves!
+ */
+
+import { randInt, pickOne, shuffle } from './utils.js';
+import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+
+export const meta = {
+  id: 'traffic-jam',
+  title: 'Traffic Jam',
+  pillar: 'analyze',
+  pillarLabel: 'Analyze',
+  shortDesc: 'Slide cars and trucks forward or back to clear a path for the Red Car to reach the Exit.',
+  scienceNote: 'Multi-step sliding-block puzzles train forward lookahead planning and sub-goal decomposition.',
+  timed: false,
+};
+
+const VEHICLE_PALETTE = [
+  { name: 'Teal Van', bg: '#2E9690', border: '#1A5E5A', roof: '#5BC2BB' },
+  { name: 'Gold Taxi', bg: '#E8A825', border: '#9E6D08', roof: '#F7CE68' },
+  { name: 'Sage Bus', bg: '#489A63', border: '#27633B', roof: '#7BC893' },
+  { name: 'Cobalt Coupe', bg: '#4A7BC7', border: '#294D88', roof: '#7EA8E5' },
+  { name: 'Plum Truck', bg: '#845FA8', border: '#543870', roof: '#AF8CD1' },
+  { name: 'Apricot Jeep', bg: '#E68443', border: '#9E4D19', roof: '#F5AE7C' },
+  { name: 'Slate Camper', bg: '#5B6A82', border: '#333E52', roof: '#8B9BB5' },
+  { name: 'Mint Mini', bg: '#3BA88C', border: '#1F6D59', roof: '#76D4BC' },
+  { name: 'Berry Van', bg: '#C65A7D', border: '#82304C', roof: '#E58DAA' },
+  { name: 'Ochre Truck', bg: '#C28A32', border: '#7D5514', roof: '#E2B466' },
+  { name: 'Sky Sedan', bg: '#4E9EC2', border: '#2B6885', roof: '#87C8E6' },
+];
+
+export function buildOccupancyGrid(size, vehicles, pos) {
+  const occ = Array.from({ length: size }, () => Array(size).fill(-1));
+  for (let i = 0; i < vehicles.length; i++) {
+    const v = vehicles[i];
+    const p = pos[i];
+    for (let k = 0; k < v.len; k++) {
+      const r = v.dir === 'H' ? v.fixed : p + k;
+      const c = v.dir === 'H' ? p + k : v.fixed;
+      if (r >= 0 && r < size && c >= 0 && c < size) {
+        occ[r][c] = i;
+      }
+    }
+  }
+  return occ;
+}
+
+export function getSlideBounds(size, vehicles, pos, idx) {
+  const occ = buildOccupancyGrid(size, vehicles, pos);
+  const v = vehicles[idx];
+  const p = pos[idx];
+  let minP = p;
+  while (minP > 0) {
+    const checkR = v.dir === 'H' ? v.fixed : minP - 1;
+    const checkC = v.dir === 'H' ? minP - 1 : v.fixed;
+    if (occ[checkR][checkC] !== -1) break;
+    minP -= 1;
+  }
+  let maxP = p;
+  while (maxP + v.len < size) {
+    const checkR = v.dir === 'H' ? v.fixed : maxP + v.len;
+    const checkC = v.dir === 'H' ? maxP + v.len : v.fixed;
+    if (occ[checkR][checkC] !== -1) break;
+    maxP += 1;
+  }
+  return { minP, maxP };
+}
+
+/**
+ * Exact BFS solver: 1 move = sliding any single vehicle by 1..k empty cells.
+ * Returns { solvable, minMoves, firstMove } where firstMove = { idx, from, to }.
+ */
+export function solveTrafficJam(size, vehicles, startPos, maxStates = 8000) {
+  const goalCol = size - 2;
+  if (startPos[0] === goalCol) {
+    return { solvable: true, minMoves: 0, firstMove: null };
+  }
+
+  const visited = new Set([startPos.join(',')]);
+  const queue = [{ pos: startPos, dist: 0, firstMove: null }];
+  let head = 0;
+
+  while (head < queue.length && visited.size < maxStates) {
+    const { pos, dist, firstMove } = queue[head++];
+    const occ = buildOccupancyGrid(size, vehicles, pos);
+
+    for (let i = 0; i < vehicles.length; i++) {
+      const v = vehicles[i];
+      const p = pos[i];
+
+      // Slide backward
+      for (let np = p - 1; np >= 0; np--) {
+        const cr = v.dir === 'H' ? v.fixed : np;
+        const cc = v.dir === 'H' ? np : v.fixed;
+        if (occ[cr][cc] !== -1) break;
+        const nextPos = pos.slice();
+        nextPos[i] = np;
+        const key = nextPos.join(',');
+        if (!visited.has(key)) {
+          visited.add(key);
+          const fm = firstMove || { idx: i, from: p, to: np };
+          queue.push({ pos: nextPos, dist: dist + 1, firstMove: fm });
+        }
+      }
+
+      // Slide forward
+      for (let np = p + 1; np + v.len <= size; np++) {
+        const cr = v.dir === 'H' ? v.fixed : np + v.len - 1;
+        const cc = v.dir === 'H' ? np + v.len - 1 : v.fixed;
+        if (occ[cr][cc] !== -1) break;
+        const nextPos = pos.slice();
+        nextPos[i] = np;
+        const fm = firstMove || { idx: i, from: p, to: np };
+        if (i === 0 && np === goalCol) {
+          return { solvable: true, minMoves: dist + 1, firstMove: fm };
+        }
+        const key = nextPos.join(',');
+        if (!visited.has(key)) {
+          visited.add(key);
+          queue.push({ pos: nextPos, dist: dist + 1, firstMove: fm });
+        }
+      }
+    }
+  }
+
+  return { solvable: false, minMoves: -1, firstMove: null };
+}
+
+// 42 BFS-verified deep 6×6 Rush Hour puzzles (×2 vertical reflection = 84 unique deep boards!)
+// Guarantees instant <1ms load times on phones + strict 7–10 (T3) and 11–17 (T4) optimal move calibration!
+const DEEP_RUSH_T3 = [
+  { id: 't3-01', minMoves: 7, cars: [['H', 2, 2, 2], ['V', 3, 1, 2], ['V', 2, 5, 4], ['V', 2, 2, 0], ['H', 2, 0, 3], ['V', 2, 2, 3], ['V', 3, 4, 3], ['V', 2, 4, 1]] },
+  { id: 't3-02', minMoves: 8, cars: [['H', 2, 2, 1], ['V', 2, 4, 3], ['H', 3, 0, 2], ['V', 2, 4, 1], ['H', 2, 4, 0], ['V', 2, 2, 4], ['H', 3, 5, 3], ['V', 3, 3, 2], ['V', 2, 1, 0]] },
+  { id: 't3-03', minMoves: 9, cars: [['H', 2, 2, 0], ['V', 2, 4, 4], ['H', 3, 3, 2], ['H', 3, 5, 1], ['V', 2, 3, 1], ['H', 2, 1, 0], ['H', 2, 0, 3], ['V', 3, 2, 0]] },
+  { id: 't3-04', minMoves: 7, cars: [['H', 2, 2, 0], ['H', 3, 3, 1], ['V', 2, 0, 3], ['V', 2, 4, 2], ['H', 2, 5, 0], ['V', 2, 1, 0], ['V', 3, 3, 0], ['H', 2, 1, 4], ['H', 2, 5, 3]] },
+  { id: 't3-05', minMoves: 8, cars: [['H', 2, 2, 0], ['H', 3, 4, 1], ['V', 3, 5, 2], ['V', 2, 0, 3], ['V', 2, 2, 1], ['H', 3, 1, 3], ['V', 2, 4, 2], ['V', 2, 3, 2]] },
+  { id: 't3-06', minMoves: 10, cars: [['H', 2, 2, 1], ['H', 2, 0, 4], ['H', 3, 4, 0], ['V', 2, 5, 1], ['V', 2, 2, 0], ['H', 2, 3, 4], ['V', 3, 3, 2], ['V', 2, 3, 0], ['H', 3, 5, 1], ['H', 2, 1, 0]] },
+  { id: 't3-07', minMoves: 9, cars: [['H', 2, 2, 1], ['H', 2, 5, 4], ['V', 2, 3, 1], ['V', 3, 4, 2], ['V', 2, 0, 4], ['V', 2, 2, 0], ['V', 3, 2, 3], ['H', 2, 1, 0], ['V', 2, 3, 4]] },
+  { id: 't3-08', minMoves: 9, cars: [['H', 2, 2, 1], ['H', 3, 3, 2], ['V', 2, 2, 4], ['H', 2, 5, 3], ['V', 3, 4, 0], ['V', 2, 5, 1], ['V', 3, 3, 0], ['H', 2, 4, 0], ['V', 2, 2, 0]] },
+  { id: 't3-09', minMoves: 8, cars: [['H', 2, 2, 0], ['V', 2, 2, 0], ['V', 3, 2, 2], ['H', 2, 1, 0], ['V', 2, 1, 3], ['V', 2, 4, 1], ['H', 2, 4, 3], ['H', 2, 0, 3], ['V', 2, 3, 2], ['H', 3, 5, 2]] },
+  { id: 't3-10', minMoves: 10, cars: [['H', 2, 2, 0], ['H', 3, 0, 2], ['V', 2, 0, 4], ['V', 3, 3, 2], ['V', 3, 5, 2], ['V', 2, 0, 0], ['V', 2, 5, 0], ['V', 2, 2, 1], ['H', 3, 3, 0]] },
+  { id: 't3-11', minMoves: 8, cars: [['H', 2, 2, 0], ['V', 2, 1, 0], ['V', 2, 4, 3], ['H', 2, 4, 1], ['H', 3, 0, 2], ['V', 2, 2, 1], ['H', 3, 5, 0], ['H', 2, 3, 1], ['V', 2, 4, 1], ['H', 2, 5, 3]] },
+  { id: 't3-12', minMoves: 7, cars: [['H', 2, 2, 0], ['V', 3, 1, 3], ['V', 2, 2, 2], ['V', 3, 5, 0], ['V', 2, 2, 4], ['H', 2, 1, 3], ['H', 2, 3, 4], ['H', 2, 1, 1], ['V', 2, 3, 3], ['H', 3, 0, 2]] },
+  { id: 't3-13', minMoves: 8, cars: [['H', 2, 2, 1], ['V', 2, 3, 2], ['V', 2, 5, 3], ['V', 3, 1, 3], ['V', 2, 3, 4], ['H', 2, 1, 3], ['V', 2, 2, 3], ['V', 2, 5, 1], ['V', 2, 2, 0]] },
+  { id: 't3-14', minMoves: 7, cars: [['H', 2, 2, 1], ['V', 2, 0, 0], ['H', 2, 1, 3], ['V', 3, 3, 2], ['H', 2, 5, 0], ['V', 2, 4, 4], ['H', 2, 5, 2], ['V', 2, 1, 0], ['H', 2, 3, 4], ['V', 3, 0, 2]] },
+  { id: 't3-15', minMoves: 7, cars: [['H', 2, 2, 0], ['H', 3, 0, 2], ['V', 2, 4, 3], ['V', 3, 3, 2], ['H', 2, 1, 4], ['V', 2, 2, 4], ['H', 3, 5, 3], ['H', 2, 3, 1], ['V', 2, 2, 1]] },
+  { id: 't3-16', minMoves: 8, cars: [['H', 2, 2, 1], ['V', 2, 4, 1], ['V', 3, 5, 2], ['V', 2, 2, 3], ['V', 3, 3, 0], ['H', 2, 3, 3], ['V', 2, 2, 0], ['V', 2, 0, 0], ['V', 3, 0, 3], ['H', 2, 5, 1]] },
+  { id: 't3-17', minMoves: 7, cars: [['H', 2, 2, 1], ['V', 3, 3, 1], ['V', 2, 0, 2], ['H', 2, 1, 1], ['H', 2, 4, 2], ['V', 3, 1, 3], ['V', 2, 4, 4], ['H', 2, 3, 4]] },
+  { id: 't3-18', minMoves: 7, cars: [['H', 2, 2, 2], ['H', 2, 3, 0], ['V', 2, 5, 0], ['V', 2, 3, 0], ['V', 3, 3, 3], ['H', 2, 5, 4], ['H', 2, 4, 0], ['V', 3, 5, 2], ['V', 2, 1, 1]] },
+  { id: 't3-19', minMoves: 8, cars: [['H', 2, 2, 0], ['V', 3, 1, 3], ['V', 3, 2, 1], ['H', 3, 5, 2], ['V', 2, 4, 3], ['H', 3, 1, 3], ['H', 2, 4, 2], ['V', 2, 5, 2]] },
+  { id: 't3-20', minMoves: 7, cars: [['H', 2, 2, 0], ['V', 2, 0, 3], ['V', 2, 4, 1], ['V', 3, 3, 2], ['H', 3, 0, 2], ['V', 2, 0, 0], ['V', 3, 2, 1], ['H', 2, 4, 1]] },
+  { id: 't3-21', minMoves: 8, cars: [['H', 2, 2, 1], ['H', 2, 4, 3], ['H', 3, 3, 1], ['V', 2, 0, 2], ['H', 3, 0, 0], ['H', 3, 1, 0], ['V', 3, 3, 0], ['H', 2, 5, 3], ['H', 2, 4, 0], ['H', 2, 5, 0]] },
+  { id: 't3-22', minMoves: 8, cars: [['H', 2, 2, 1], ['V', 2, 3, 1], ['H', 2, 1, 0], ['V', 2, 2, 0], ['H', 3, 0, 3], ['H', 2, 1, 4], ['H', 2, 3, 1], ['V', 3, 3, 3], ['V', 2, 4, 2], ['H', 2, 4, 1]] },
+  { id: 't3-23', minMoves: 10, cars: [['H', 2, 2, 1], ['H', 2, 4, 2], ['V', 3, 3, 1], ['V', 3, 1, 3], ['V', 2, 4, 4], ['H', 2, 0, 3], ['V', 2, 1, 0], ['H', 2, 3, 4]] },
+  { id: 't3-24', minMoves: 7, cars: [['H', 2, 2, 1], ['H', 2, 5, 1], ['H', 2, 3, 1], ['H', 2, 5, 3], ['H', 3, 0, 3], ['V', 3, 3, 2], ['H', 2, 3, 4], ['V', 3, 0, 1], ['V', 2, 5, 1], ['V', 2, 2, 0]] },
+];
+
+const DEEP_RUSH_T4 = [
+  { id: 't4-01', minMoves: 17, cars: [['H', 2, 2, 0], ['H', 3, 1, 1], ['V', 2, 4, 1], ['V', 2, 2, 4], ['V', 2, 1, 4], ['H', 2, 3, 0], ['V', 2, 2, 2], ['V', 2, 3, 2], ['H', 2, 4, 3]] },
+  { id: 't4-02', minMoves: 13, cars: [['H', 2, 2, 2], ['H', 2, 1, 1], ['H', 2, 3, 1], ['H', 2, 5, 1], ['H', 3, 0, 0], ['V', 2, 3, 0], ['V', 3, 0, 1], ['H', 2, 4, 0], ['H', 3, 3, 3], ['V', 2, 5, 1], ['H', 2, 4, 3], ['H', 2, 0, 4]] },
+  { id: 't4-03', minMoves: 12, cars: [['H', 2, 2, 0], ['H', 3, 5, 2], ['V', 3, 2, 2], ['H', 2, 1, 1], ['V', 2, 0, 0], ['H', 3, 1, 3], ['H', 2, 4, 3], ['V', 2, 3, 2], ['H', 2, 0, 1], ['V', 2, 5, 4], ['V', 2, 0, 3]] },
+  { id: 't4-04', minMoves: 15, cars: [['H', 2, 2, 0], ['V', 2, 1, 3], ['H', 2, 3, 4], ['H', 3, 0, 1], ['V', 2, 0, 3], ['H', 2, 3, 2], ['V', 2, 0, 0], ['V', 2, 4, 4], ['V', 2, 2, 1], ['V', 2, 4, 0], ['H', 3, 5, 0]] },
+  { id: 't4-05', minMoves: 11, cars: [['H', 2, 2, 1], ['V', 2, 3, 1], ['H', 3, 1, 0], ['V', 3, 4, 2], ['H', 2, 0, 3], ['H', 2, 1, 4], ['H', 2, 0, 1], ['V', 3, 5, 2], ['V', 3, 2, 3], ['H', 2, 3, 0], ['V', 3, 3, 3], ['H', 2, 5, 4]] },
+  { id: 't4-06', minMoves: 12, cars: [['H', 2, 2, 0], ['H', 3, 5, 3], ['H', 2, 0, 0], ['V', 2, 1, 3], ['H', 2, 5, 1], ['V', 3, 5, 2], ['H', 2, 1, 2], ['H', 3, 4, 2], ['H', 2, 0, 2], ['H', 2, 1, 4], ['V', 2, 2, 2], ['H', 2, 0, 4]] },
+  { id: 't4-07', minMoves: 13, cars: [['H', 2, 2, 0], ['H', 3, 3, 3], ['V', 3, 0, 3], ['H', 2, 5, 2], ['H', 2, 4, 4], ['V', 3, 5, 0], ['H', 3, 0, 1], ['V', 2, 0, 0], ['V', 2, 3, 1], ['H', 2, 5, 4], ['V', 2, 1, 3], ['V', 2, 2, 2]] },
+  { id: 't4-08', minMoves: 11, cars: [['H', 2, 2, 2], ['H', 3, 5, 1], ['V', 2, 3, 3], ['H', 2, 5, 4], ['V', 3, 0, 3], ['V', 2, 4, 2], ['V', 2, 0, 1], ['H', 2, 1, 4], ['H', 2, 0, 4], ['H', 2, 4, 4], ['H', 2, 4, 1], ['V', 2, 3, 0]] },
+  { id: 't4-09', minMoves: 12, cars: [['H', 2, 2, 1], ['V', 2, 0, 2], ['H', 3, 3, 1], ['V', 2, 0, 4], ['H', 2, 0, 4], ['V', 2, 4, 3], ['H', 2, 4, 1], ['V', 2, 0, 0], ['V', 2, 1, 0], ['H', 2, 5, 3], ['V', 2, 3, 0], ['V', 2, 4, 1]] },
+  { id: 't4-10', minMoves: 11, cars: [['H', 2, 2, 0], ['V', 2, 2, 2], ['H', 2, 3, 0], ['H', 3, 1, 1], ['V', 3, 4, 1], ['V', 2, 2, 4], ['H', 3, 0, 2], ['V', 3, 5, 1], ['H', 2, 0, 0], ['V', 2, 3, 2], ['H', 3, 5, 3]] },
+  { id: 't4-11', minMoves: 13, cars: [['H', 2, 2, 1], ['V', 3, 2, 3], ['H', 3, 4, 3], ['V', 2, 3, 2], ['V', 2, 0, 1], ['H', 3, 0, 0], ['H', 2, 1, 4], ['H', 3, 1, 1], ['H', 2, 5, 0], ['V', 2, 0, 3]] },
+  { id: 't4-12', minMoves: 11, cars: [['H', 2, 2, 0], ['V', 3, 1, 3], ['H', 2, 1, 1], ['V', 2, 2, 2], ['H', 2, 0, 0], ['H', 2, 1, 3], ['V', 3, 5, 2], ['H', 3, 4, 2], ['H', 3, 0, 2], ['H', 3, 5, 3], ['V', 2, 5, 0]] },
+  { id: 't4-13', minMoves: 11, cars: [['H', 2, 2, 1], ['H', 3, 1, 0], ['V', 3, 4, 2], ['H', 2, 5, 4], ['V', 2, 5, 3], ['V', 3, 3, 3], ['V', 2, 3, 1], ['V', 3, 2, 3], ['H', 2, 3, 0], ['V', 2, 5, 1], ['H', 3, 0, 1]] },
+  { id: 't4-14', minMoves: 11, cars: [['H', 2, 2, 0], ['H', 3, 0, 1], ['V', 3, 3, 2], ['H', 3, 1, 1], ['V', 2, 0, 3], ['H', 2, 5, 2], ['H', 2, 1, 4], ['H', 2, 3, 1], ['H', 2, 5, 4], ['V', 2, 0, 0], ['V', 2, 1, 4]] },
+  { id: 't4-15', minMoves: 11, cars: [['H', 2, 2, 2], ['H', 3, 5, 1], ['H', 3, 0, 0], ['V', 2, 0, 4], ['H', 2, 1, 0], ['H', 3, 4, 3], ['H', 2, 5, 4], ['V', 2, 2, 3], ['V', 3, 5, 1], ['V', 2, 3, 0], ['V', 2, 0, 2], ['V', 2, 4, 1]] },
+  { id: 't4-16', minMoves: 17, cars: [['H', 2, 2, 0], ['V', 2, 5, 2], ['H', 2, 4, 4], ['V', 3, 3, 2], ['H', 2, 0, 4], ['H', 2, 0, 2], ['H', 3, 5, 2], ['H', 2, 3, 1], ['V', 2, 2, 1], ['H', 3, 1, 3], ['V', 2, 0, 4], ['V', 2, 1, 0]] },
+  { id: 't4-17', minMoves: 13, cars: [['H', 2, 2, 1], ['V', 3, 0, 3], ['V', 3, 0, 0], ['H', 2, 3, 1], ['V', 2, 3, 3], ['V', 2, 1, 4], ['H', 2, 0, 3], ['V', 2, 2, 0], ['H', 2, 4, 4], ['V', 2, 4, 2], ['V', 2, 3, 1]] },
+  { id: 't4-18', minMoves: 13, cars: [['H', 2, 2, 0], ['H', 3, 4, 1], ['H', 2, 0, 3], ['V', 3, 3, 1], ['V', 2, 5, 0], ['H', 3, 3, 0], ['V', 2, 2, 1], ['V', 2, 1, 0], ['V', 2, 0, 4], ['H', 2, 4, 4]] },
+];
+
+export const DEEP_RUSH_BANKS = { 3: DEEP_RUSH_T3, 4: DEEP_RUSH_T4 };
+
+function materializeDeepBoard(entry, tier, mirror = false) {
+  const palette = shuffle(VEHICLE_PALETTE);
+  const redColor = { name: 'Red Car', bg: '#E45238', border: '#942815', roof: '#FF8D78' };
+  const cars = mirror
+    ? entry.cars.map(([dir, len, fixed, p]) =>
+        dir === 'H' ? ['H', len, 5 - fixed, p] : ['V', len, fixed, 6 - len - p]
+      )
+    : entry.cars;
+  const vehicles = cars.map(([dir, len, fixed], id) => ({
+    id,
+    dir,
+    len,
+    fixed,
+    color: id === 0 ? redColor : palette[(id - 1) % palette.length],
+  }));
+  const initialPos = cars.map(([, , , p]) => p);
+  const exitRow = vehicles[0].fixed;
+  return {
+    kind: 'traffic-jam',
+    tier,
+    size: 6,
+    exitRow,
+    vehicles,
+    initialPos,
+    minMoves: entry.minMoves,
+    signature: `tj${tier}:${entry.id}:${mirror ? 'm' : 'n'}`,
+    prompt: 'Slide vehicles out of the way to drive the Red Car to the EXIT!',
+    speakPrompt: 'Slide the cars and trucks forward or backward until the red car has a clear path out the exit!',
+    strategyTip:
+      'Work backward from the EXIT! Ask: "Which truck blocks the Red Car? What blocks that truck? Clear that first!"',
+  };
+}
+
+/**
+ * Tier 1–2: Live procedural Reverse-BFS generator (< 3ms per puzzle!).
+ * Tier 3–4: Instant selection from 84 BFS-verified deep 6×6 boards (42 base × 2 vertical mirrors).
+ */
+function makeTrafficRound(tier, excludeSigs = new Set()) {
+  if (tier >= 3) {
+    const bank = DEEP_RUSH_BANKS[tier] || DEEP_RUSH_T4;
+    const expanded = [];
+    for (const entry of bank) {
+      expanded.push({ entry, mirror: false, sig: `tj${tier}:${entry.id}:n` });
+      expanded.push({ entry, mirror: true, sig: `tj${tier}:${entry.id}:m` });
+    }
+    const fresh = expanded.filter((item) => !excludeSigs.has(item.sig));
+    const chosen = pickOne(fresh.length > 0 ? fresh : expanded);
+    return materializeDeepBoard(chosen.entry, tier, chosen.mirror);
+  }
+
+  const cfg = {
+    1: { size: 4, exitRow: 1, minCars: 4, maxCars: 5, minMoves: 2, maxMoves: 4, reverseCap: 220 },
+    2: { size: 5, exitRow: 2, minCars: 6, maxCars: 7, minMoves: 4, maxMoves: 6, reverseCap: 450 },
+  }[tier];
+
+  const { size, exitRow } = cfg;
+
+  for (let attempt = 0; attempt < 90; attempt++) {
+    const targetCount = randInt(cfg.minCars, cfg.maxCars);
+    const vehicles = [
+      {
+        id: 0,
+        dir: 'H',
+        len: 2,
+        fixed: exitRow,
+        color: { name: 'Red Car', bg: '#E45238', border: '#942815', roof: '#FF8D78' },
+      },
+    ];
+    const goalPos = [size - 2];
+    const occ = Array.from({ length: size }, () => Array(size).fill(-1));
+    occ[exitRow][size - 2] = 0;
+    occ[exitRow][size - 1] = 0;
+
+    let packGuard = 0;
+    const palette = shuffle(VEHICLE_PALETTE);
+    while (vehicles.length < targetCount && packGuard < 140) {
+      packGuard += 1;
+      const dir = vehicles.length <= 3 ? (Math.random() < 0.65 ? 'V' : 'H') : Math.random() < 0.5 ? 'V' : 'H';
+      const len = size >= 5 && Math.random() < 0.25 ? 3 : 2;
+      let fixed;
+      if (dir === 'H') {
+        const rows = [];
+        for (let r = 0; r < size; r++) {
+          if (r !== exitRow) rows.push(r);
+        }
+        fixed = pickOne(rows);
+      } else {
+        fixed = randInt(0, size - 1);
+      }
+      const p = randInt(0, size - len);
+
+      let free = true;
+      for (let k = 0; k < len; k++) {
+        const r = dir === 'H' ? fixed : p + k;
+        const c = dir === 'H' ? p + k : fixed;
+        if (occ[r][c] !== -1) {
+          free = false;
+          break;
+        }
+      }
+      if (!free) continue;
+
+      const idx = vehicles.length;
+      for (let k = 0; k < len; k++) {
+        const r = dir === 'H' ? fixed : p + k;
+        const c = dir === 'H' ? p + k : fixed;
+        occ[r][c] = idx;
+      }
+      vehicles.push({
+        id: idx,
+        dir,
+        len,
+        fixed,
+        color: palette[(idx - 1) % palette.length],
+      });
+      goalPos.push(p);
+    }
+
+    if (vehicles.length < cfg.minCars) continue;
+
+    const visited = new Set([goalPos.join(',')]);
+    const queue = [{ pos: goalPos, dist: 0 }];
+    const candidates = [];
+    let head = 0;
+
+    while (head < queue.length && visited.size < cfg.reverseCap) {
+      const { pos, dist } = queue[head++];
+      if (dist >= cfg.minMoves && dist <= cfg.maxMoves + 2 && pos[0] <= Math.max(1, size - 4)) {
+        candidates.push({ pos, approxDist: dist });
+      }
+      if (dist >= cfg.maxMoves + 2) continue;
+
+      const curOcc = buildOccupancyGrid(size, vehicles, pos);
+      for (let i = 0; i < vehicles.length; i++) {
+        const v = vehicles[i];
+        const p = pos[i];
+        for (let np = p - 1; np >= 0; np--) {
+          const cr = v.dir === 'H' ? v.fixed : np;
+          const cc = v.dir === 'H' ? np : v.fixed;
+          if (curOcc[cr][cc] !== -1) break;
+          const nextPos = pos.slice();
+          nextPos[i] = np;
+          const key = nextPos.join(',');
+          if (!visited.has(key)) {
+            visited.add(key);
+            queue.push({ pos: nextPos, dist: dist + 1 });
+          }
+        }
+        for (let np = p + 1; np + v.len <= size; np++) {
+          const cr = v.dir === 'H' ? v.fixed : np + v.len - 1;
+          const cc = v.dir === 'H' ? np + v.len - 1 : v.fixed;
+          if (curOcc[cr][cc] !== -1) break;
+          const nextPos = pos.slice();
+          nextPos[i] = np;
+          const key = nextPos.join(',');
+          if (!visited.has(key)) {
+            visited.add(key);
+            queue.push({ pos: nextPos, dist: dist + 1 });
+          }
+        }
+      }
+    }
+
+    if (candidates.length === 0) continue;
+    candidates.sort((a, b) => b.approxDist - a.approxDist);
+    const pool = candidates.slice(0, 10);
+    for (const cand of shuffle(pool).slice(0, 4)) {
+      const check = solveTrafficJam(size, vehicles, cand.pos, 4000);
+      if (check.solvable && check.minMoves >= cfg.minMoves && check.minMoves <= cfg.maxMoves) {
+        const sig = `tj${tier}:${size}:${vehicles.map((v, i) => `${v.dir}${v.len}@${v.fixed},${cand.pos[i]}`).join('|')}`;
+        return {
+          kind: 'traffic-jam',
+          tier,
+          size,
+          exitRow,
+          vehicles,
+          initialPos: cand.pos,
+          minMoves: check.minMoves,
+          signature: sig,
+          prompt: 'Slide vehicles out of the way to drive the Red Car to the EXIT!',
+          speakPrompt: 'Slide the cars and trucks forward or backward until the red car has a clear path out the exit!',
+          strategyTip:
+            'Look at which car is blocking the Red Car first — then check what is blocking THAT car!',
+        };
+      }
+    }
+  }
+
+  // Deterministic BFS-verified fallback for T1/T2
+  const fbSpecs = {
+    1: {
+      size: 4,
+      exitRow: 1,
+      vehicles: [
+        { id: 0, dir: 'H', len: 2, fixed: 1, color: { name: 'Red Car', bg: '#E45238', border: '#942815', roof: '#FF8D78' } },
+        { id: 1, dir: 'V', len: 2, fixed: 2, color: VEHICLE_PALETTE[0] },
+        { id: 2, dir: 'H', len: 2, fixed: 2, color: VEHICLE_PALETTE[1] },
+        { id: 3, dir: 'V', len: 2, fixed: 3, color: VEHICLE_PALETTE[2] },
+      ],
+      initialPos: [0, 0, 2, 0],
+    },
+    2: {
+      size: 5,
+      exitRow: 2,
+      vehicles: [
+        { id: 0, dir: 'H', len: 2, fixed: 2, color: { name: 'Red Car', bg: '#E45238', border: '#942815', roof: '#FF8D78' } },
+        { id: 1, dir: 'V', len: 3, fixed: 2, color: VEHICLE_PALETTE[0] },
+        { id: 2, dir: 'H', len: 2, fixed: 4, color: VEHICLE_PALETTE[1] },
+        { id: 3, dir: 'V', len: 2, fixed: 4, color: VEHICLE_PALETTE[2] },
+        { id: 4, dir: 'H', len: 2, fixed: 0, color: VEHICLE_PALETTE[3] },
+        { id: 5, dir: 'V', len: 2, fixed: 3, color: VEHICLE_PALETTE[4] },
+      ],
+      initialPos: [0, 1, 1, 2, 1, 1],
+    },
+  };
+  const fb = fbSpecs[tier] || fbSpecs[1];
+  const check = solveTrafficJam(fb.size, fb.vehicles, fb.initialPos, 4000);
+  return {
+    kind: 'traffic-jam',
+    tier,
+    size: fb.size,
+    exitRow: fb.exitRow,
+    vehicles: fb.vehicles,
+    initialPos: fb.initialPos,
+    minMoves: Math.max(2, check.minMoves),
+    signature: `tj-fb-${tier}`,
+    prompt: 'Slide vehicles out of the way to drive the Red Car to the EXIT!',
+    speakPrompt: 'Slide the cars and trucks until the red car reaches the exit!',
+    strategyTip: 'Clear the vehicle blocking the Red Car first!',
+  };
+}
+
+export function generateSession(tier = 1, profile = null) {
+  const scopeKey = `traffic-jam:${tier}`;
+  const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
+  const sessionSigs = new Set();
+  const rounds = [];
+
+  for (let i = 0; i < 3; i++) {
+    const exclude = new Set([...recentSigs, ...sessionSigs]);
+    let chosen = null;
+    let fallback = null;
+    for (let a = 0; a < 10; a++) {
+      const cand = makeTrafficRound(tier, exclude);
+      if (!sessionSigs.has(cand.signature)) {
+        fallback = cand;
+        if (!recentSigs.includes(cand.signature)) {
+          chosen = cand;
+          break;
+        }
+      }
+    }
+    const r = chosen || fallback || makeTrafficRound(tier, sessionSigs);
+    sessionSigs.add(r.signature);
+    rounds.push(r);
+  }
+
+  recordRecentPuzzleSigs(profile, scopeKey, Array.from(sessionSigs), 24);
+  return rounds;
+}
+
+export function renderRound(container, round, callbacks) {
+  let solved = false;
+  let usedHint = false;
+  const n = round.size;
+  let pos = round.initialPos.slice();
+  const history = [];
+  let selectedIdx = 0;
+  let hintMove = null;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'tj-wrap';
+
+  const statsBar = document.createElement('div');
+  statsBar.className = 'tj-stats';
+  wrap.appendChild(statsBar);
+
+  const stageRow = document.createElement('div');
+  stageRow.className = 'tj-stage-row';
+
+  const board = document.createElement('div');
+  board.className = `tj-board size-${n}`;
+  board.style.setProperty('--tj-n', String(n));
+  stageRow.appendChild(board);
+
+  // Exit Gate aligned cleanly with exitRow!
+  const exitGate = document.createElement('div');
+  exitGate.className = 'tj-exit-gate';
+  exitGate.style.top = `${((round.exitRow + 0.5) / n) * 100}%`;
+  exitGate.innerHTML = `<span class="tj-exit-arrow">EXIT →</span>`;
+  board.appendChild(exitGate);
+
+  wrap.appendChild(stageRow);
+
+  const controls = document.createElement('div');
+  controls.className = 'tj-controls';
+
+  const undoBtn = document.createElement('button');
+  undoBtn.type = 'button';
+  undoBtn.className = 'btn btn-secondary';
+  undoBtn.textContent = '↩ Undo';
+
+  const resetBtn = document.createElement('button');
+  resetBtn.type = 'button';
+  resetBtn.className = 'btn btn-secondary';
+  resetBtn.textContent = 'Reset';
+
+  const hintBtn = document.createElement('button');
+  hintBtn.type = 'button';
+  hintBtn.className = 'btn btn-ghost';
+  hintBtn.id = 'tj-hint-btn';
+  hintBtn.textContent = 'Next-Step Hint 💡';
+
+  controls.appendChild(undoBtn);
+  controls.appendChild(resetBtn);
+  controls.appendChild(hintBtn);
+  wrap.appendChild(controls);
+
+  const hintNote = document.createElement('div');
+  hintNote.className = 'tj-hint-note';
+  hintNote.hidden = true;
+  wrap.appendChild(hintNote);
+
+  function commitMove(idx, newP) {
+    if (solved || newP === pos[idx]) return;
+    history.push(pos.slice());
+    pos[idx] = newP;
+    selectedIdx = idx;
+    hintMove = null;
+    hintNote.hidden = true;
+    callbacks.playClick();
+
+    if (pos[0] === n - 2) {
+      solved = true;
+      undoBtn.disabled = true;
+      resetBtn.disabled = true;
+      hintBtn.disabled = true;
+      draw();
+      const moveCount = history.length;
+      const bonus = moveCount <= round.minMoves ? ' Perfect minimum moves!' : ` (Best possible: ${round.minMoves})`;
+      callbacks.onCorrect(!usedHint, `Clear road! Red Car escaped in ${moveCount} moves.${bonus}`);
+      return;
+    }
+    draw();
+  }
+
+  undoBtn.addEventListener('click', () => {
+    if (solved || history.length === 0) return;
+    callbacks.playClick();
+    pos = history.pop();
+    hintMove = null;
+    hintNote.hidden = true;
+    draw();
+  });
+
+  resetBtn.addEventListener('click', () => {
+    if (solved || history.length === 0) return;
+    callbacks.playClick();
+    pos = round.initialPos.slice();
+    history.length = 0;
+    hintMove = null;
+    hintNote.hidden = true;
+    draw();
+  });
+
+  hintBtn.addEventListener('click', () => {
+    if (solved) return;
+    callbacks.playClick();
+    const res = solveTrafficJam(n, round.vehicles, pos, 8000);
+    if (res.solvable && res.firstMove) {
+      usedHint = true;
+      hintMove = res.firstMove;
+      selectedIdx = res.firstMove.idx;
+      const v = round.vehicles[res.firstMove.idx];
+      const delta = res.firstMove.to - res.firstMove.from;
+      const dirWord = v.dir === 'H' ? (delta > 0 ? 'RIGHT' : 'LEFT') : delta > 0 ? 'DOWN' : 'UP';
+      const steps = Math.abs(delta);
+      hintNote.textContent = `💡 Hint: Slide the ${v.color.name} ${dirWord} ${steps} ${steps === 1 ? 'space' : 'spaces'}!`;
+      hintNote.hidden = false;
+      draw();
+    }
+  });
+
+  function draw() {
+    statsBar.innerHTML = `
+      <span class="tj-stat-pill">Moves: <strong>${history.length}</strong></span>
+      <span class="tj-stat-pill">Best possible: <strong>${round.minMoves}</strong></span>
+      <span class="tj-stat-pill subtle">Drag any car or tap a glowing lane square</span>
+    `;
+    undoBtn.disabled = solved || history.length === 0;
+    resetBtn.disabled = solved || history.length === 0;
+
+    // Remove prior cells & vehicles (keep exitGate)
+    board.querySelectorAll('.tj-cell, .tj-car').forEach((el) => el.remove());
+
+    // Compute reachable lane squares for currently selected vehicle so tap-to-slide works in 1 click!
+    const selBounds = !solved ? getSlideBounds(n, round.vehicles, pos, selectedIdx) : null;
+    const selV = round.vehicles[selectedIdx];
+    const selP = pos[selectedIdx];
+
+    // Background grid squares
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'tj-cell';
+        if (r === round.exitRow) cell.classList.add('is-exit-lane');
+
+        // Check if clicking this empty cell slides the selected vehicle here!
+        let targetPosForCell = null;
+        if (selBounds && !solved) {
+          if (selV.dir === 'H' && r === selV.fixed) {
+            if (c < selP && c >= selBounds.minP) targetPosForCell = c;
+            else if (c >= selP + selV.len && c <= selBounds.maxP + selV.len - 1) targetPosForCell = c - selV.len + 1;
+          } else if (selV.dir === 'V' && c === selV.fixed) {
+            if (r < selP && r >= selBounds.minP) targetPosForCell = r;
+            else if (r >= selP + selV.len && r <= selBounds.maxP + selV.len - 1) targetPosForCell = r - selV.len + 1;
+          }
+        }
+
+        if (targetPosForCell !== null) {
+          cell.classList.add('is-reachable');
+          if (hintMove && hintMove.idx === selectedIdx && targetPosForCell === hintMove.to) {
+            cell.classList.add('is-hint-target');
+          }
+          cell.setAttribute('aria-label', `Slide ${selV.color.name} to row ${r + 1} col ${c + 1}`);
+          const dest = targetPosForCell;
+          cell.addEventListener('click', () => commitMove(selectedIdx, dest));
+        } else {
+          cell.tabIndex = -1;
+          cell.disabled = true;
+        }
+        cell.style.left = `${(c / n) * 100}%`;
+        cell.style.top = `${(r / n) * 100}%`;
+        cell.style.width = `${100 / n}%`;
+        cell.style.height = `${100 / n}%`;
+        board.appendChild(cell);
+      }
+    }
+
+    // Vehicles
+    round.vehicles.forEach((v, idx) => {
+      const p = pos[idx];
+      const car = document.createElement('div');
+      car.className = [
+        'tj-car',
+        v.dir === 'H' ? 'dir-h' : 'dir-v',
+        idx === 0 ? 'is-target-car' : '',
+        idx === selectedIdx && !solved ? 'is-selected' : '',
+        hintMove && hintMove.idx === idx ? 'is-hint-car' : '',
+        solved && idx === 0 ? 'is-escaped' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      car.dataset.carIdx = String(idx);
+      car.setAttribute('role', 'button');
+      car.setAttribute('tabindex', solved ? '-1' : '0');
+      car.setAttribute(
+        'aria-label',
+        `${v.color.name}, ${v.dir === 'H' ? 'horizontal' : 'vertical'}, length ${v.len}`
+      );
+
+      const leftPct = ((v.dir === 'H' ? p : v.fixed) / n) * 100;
+      const topPct = ((v.dir === 'H' ? v.fixed : p) / n) * 100;
+      const widthPct = ((v.dir === 'H' ? v.len : 1) / n) * 100;
+      const heightPct = ((v.dir === 'H' ? 1 : v.len) / n) * 100;
+
+      car.style.left = `${leftPct}%`;
+      car.style.top = `${topPct}%`;
+      car.style.width = `${widthPct}%`;
+      car.style.height = `${heightPct}%`;
+
+      car.innerHTML = `
+        <div class="tj-car-body" style="background:${v.color.bg};border-color:${v.color.border};">
+          <div class="tj-car-roof" style="background:${v.color.roof};">
+            ${idx === 0 ? '<span class="tj-car-star">★</span>' : ''}
+          </div>
+          <span class="tj-car-axis">${v.dir === 'H' ? '↔' : '↕'}</span>
+        </div>
+      `;
+
+      // Smooth pointer drag along vehicle's constrained lane + click-to-select!
+      car.addEventListener('pointerdown', (e) => {
+        if (solved) return;
+        e.preventDefault();
+        selectedIdx = idx;
+        const rect = board.getBoundingClientRect();
+        const cellPx = rect.width / n;
+        const bounds = getSlideBounds(n, round.vehicles, pos, idx);
+        const startClient = v.dir === 'H' ? e.clientX : e.clientY;
+        const origP = pos[idx];
+        let dragged = false;
+        let currentFloatP = origP;
+
+        car.setPointerCapture(e.pointerId);
+        car.classList.add('is-dragging');
+
+        const onMove = (ev) => {
+          const curClient = v.dir === 'H' ? ev.clientX : ev.clientY;
+          const deltaPx = curClient - startClient;
+          if (Math.abs(deltaPx) > 6) dragged = true;
+          const rawP = origP + deltaPx / cellPx;
+          currentFloatP = Math.max(bounds.minP, Math.min(bounds.maxP, rawP));
+          if (v.dir === 'H') {
+            car.style.left = `${(currentFloatP / n) * 100}%`;
+          } else {
+            car.style.top = `${(currentFloatP / n) * 100}%`;
+          }
+        };
+
+        const onUp = () => {
+          car.removeEventListener('pointermove', onMove);
+          car.removeEventListener('pointerup', onUp);
+          car.removeEventListener('pointercancel', onUp);
+          car.classList.remove('is-dragging');
+          const snapped = Math.round(currentFloatP);
+          if (dragged && snapped !== origP) {
+            commitMove(idx, snapped);
+          } else {
+            callbacks.playClick();
+            draw();
+          }
+        };
+
+        car.addEventListener('pointermove', onMove);
+        car.addEventListener('pointerup', onUp);
+        car.addEventListener('pointercancel', onUp);
+      });
+
+      board.appendChild(car);
+    });
+  }
+
+  // Keyboard arrow nudge for selected vehicle
+  const onKey = (e) => {
+    if (solved) return;
+    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    if (document.getElementById('modal-root')?.childElementCount) return;
+    const v = round.vehicles[selectedIdx];
+    const bounds = getSlideBounds(n, round.vehicles, pos, selectedIdx);
+    if (v.dir === 'H' && e.key === 'ArrowRight' && pos[selectedIdx] < bounds.maxP) {
+      e.preventDefault();
+      commitMove(selectedIdx, pos[selectedIdx] + 1);
+    } else if (v.dir === 'H' && e.key === 'ArrowLeft' && pos[selectedIdx] > bounds.minP) {
+      e.preventDefault();
+      commitMove(selectedIdx, pos[selectedIdx] - 1);
+    } else if (v.dir === 'V' && e.key === 'ArrowDown' && pos[selectedIdx] < bounds.maxP) {
+      e.preventDefault();
+      commitMove(selectedIdx, pos[selectedIdx] + 1);
+    } else if (v.dir === 'V' && e.key === 'ArrowUp' && pos[selectedIdx] > bounds.minP) {
+      e.preventDefault();
+      commitMove(selectedIdx, pos[selectedIdx] - 1);
+    }
+  };
+  window.addEventListener('keydown', onKey);
+  if (callbacks.registerCleanup) {
+    callbacks.registerCleanup(() => window.removeEventListener('keydown', onKey));
+  }
+
+  draw();
+  container.appendChild(wrap);
+}

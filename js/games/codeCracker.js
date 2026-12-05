@@ -1,0 +1,502 @@
+/**
+ * Code Cracker (Analyze Pillar — Active Hypothesis Testing / Mastermind & Zoombinis Style)
+ * Trains scientific experimentation and combinatorial elimination using colorblind-safe
+ * Color + Icon studio tokens, plus a live "Possible Codes Left" information meter!
+ * - Tier 1 (Sprout): 3 slots, 4 icons, no duplicates, direct per-slot ✓/↔/· feedback.
+ * - Tier 2 (Explorer): 3 slots, 5 icons, no duplicates, classic summary pegs (● Exact, ○ Moved).
+ * - Tier 3 (Challenger): 4 slots, 6 icons, no duplicates, classic summary pegs.
+ * - Tier 4 (Trailblazer): 4 slots, 6 icons, DUPLICATES ALLOWED (1,296 codes!), classic summary pegs!
+ */
+
+import { pickOne, shuffle } from './utils.js';
+import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+
+export const meta = {
+  id: 'code-cracker',
+  title: 'Code Cracker',
+  pillar: 'analyze',
+  pillarLabel: 'Analyze',
+  shortDesc: 'Test symbol codes and use clue pegs to crack the hidden vault sequence.',
+  scienceNote: 'Mastermind-style deduction uniquely trains active hypothesis testing and information gathering.',
+  timed: false,
+};
+
+export const TOKENS = [
+  {
+    id: 'star',
+    label: 'Coral Star',
+    short: 'Star',
+    bg: '#E46B49',
+    border: '#9C3B1F',
+    svg: `<path d="M24 7L28.5 17.5L40 18.8L31.2 26.2L33.8 37.5L24 31.5L14.2 37.5L16.8 26.2L8 18.8L19.5 17.5Z" fill="#FFFDF8" stroke="#7A2A12" stroke-width="1.8" stroke-linejoin="round"/>`,
+  },
+  {
+    id: 'drop',
+    label: 'Teal Drop',
+    short: 'Drop',
+    bg: '#2E9690',
+    border: '#195E5A',
+    svg: `<path d="M24 8C24 8 36 21 36 29A12 12 0 1 1 12 29C12 21 24 8 24 8Z" fill="#FFFDF8" stroke="#144E4A" stroke-width="1.8" stroke-linejoin="round"/>`,
+  },
+  {
+    id: 'sun',
+    label: 'Gold Sun',
+    short: 'Sun',
+    bg: '#E9A825',
+    border: '#9E6D08',
+    svg: `<circle cx="24" cy="24" r="9" fill="#FFFDF8" stroke="#855804" stroke-width="1.8"/><g stroke="#FFFDF8" stroke-width="2.6" stroke-linecap="round"><line x1="24" y1="6" x2="24" y2="11"/><line x1="24" y1="37" x2="24" y2="42"/><line x1="6" y1="24" x2="11" y2="24"/><line x1="37" y1="24" x2="42" y2="24"/><line x1="11.5" y1="11.5" x2="15" y2="15"/><line x1="33" y1="33" x2="36.5" y2="36.5"/><line x1="36.5" y1="11.5" x2="33" y2="15"/><line x1="15" y1="33" x2="11.5" y2="36.5"/></g>`,
+  },
+  {
+    id: 'moon',
+    label: 'Plum Moon',
+    short: 'Moon',
+    bg: '#7D5BA6',
+    border: '#4E3470',
+    svg: `<path d="M29 10A14 14 0 1 0 36 33A11 11 0 1 1 29 10Z" fill="#FFFDF8" stroke="#422961" stroke-width="1.8" stroke-linejoin="round"/>`,
+  },
+  {
+    id: 'leaf',
+    label: 'Sage Clover',
+    short: 'Clover',
+    bg: '#3F9B5F',
+    border: '#216338',
+    svg: `<circle cx="24" cy="15" r="6.5" fill="#FFFDF8"/><circle cx="15.5" cy="24" r="6.5" fill="#FFFDF8"/><circle cx="32.5" cy="24" r="6.5" fill="#FFFDF8"/><path d="M24 25V39" stroke="#FFFDF8" stroke-width="3.4" stroke-linecap="round"/>`,
+  },
+  {
+    id: 'gem',
+    label: 'Sky Diamond',
+    short: 'Diamond',
+    bg: '#3B82C4',
+    border: '#205182',
+    svg: `<polygon points="24,7 39,24 24,41 9,24" fill="#FFFDF8" stroke="#18436E" stroke-width="1.8" stroke-linejoin="round"/>`,
+  },
+];
+
+const TOKEN_MAP = Object.fromEntries(TOKENS.map((t) => [t.id, t]));
+
+export function evaluateCodeGuess(secret, guess) {
+  const n = secret.length;
+  const slotStatus = Array(n).fill('absent');
+  const remSecret = {};
+  let exact = 0;
+
+  for (let i = 0; i < n; i++) {
+    if (guess[i] === secret[i]) {
+      exact += 1;
+      slotStatus[i] = 'exact';
+    } else {
+      remSecret[secret[i]] = (remSecret[secret[i]] || 0) + 1;
+    }
+  }
+
+  let misplaced = 0;
+  for (let i = 0; i < n; i++) {
+    if (slotStatus[i] === 'exact') continue;
+    const tok = guess[i];
+    if (remSecret[tok] > 0) {
+      misplaced += 1;
+      remSecret[tok] -= 1;
+      slotStatus[i] = 'misplaced';
+    }
+  }
+
+  return { exact, misplaced, slotStatus, solved: exact === n };
+}
+
+/**
+ * Counts how many codes from the tier's valid search space remain 100% consistent
+ * with every guess + feedback observed so far! (At most 6^4 = 1,296 checks -> < 0.4ms!)
+ */
+export function countConsistentCodes(paletteIds, slots, allowDuplicates, history, feedbackMode = 'summary') {
+  let count = 0;
+  const cur = [];
+  const used = new Set();
+
+  function matchesAll(candidate) {
+    for (const h of history) {
+      const ev = evaluateCodeGuess(candidate, h.guess);
+      if (feedbackMode === 'per-slot') {
+        for (let i = 0; i < slots; i++) {
+          if (ev.slotStatus[i] !== h.eval.slotStatus[i]) return false;
+        }
+      } else if (ev.exact !== h.eval.exact || ev.misplaced !== h.eval.misplaced) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function dfs() {
+    if (cur.length === slots) {
+      if (matchesAll(cur)) count += 1;
+      return;
+    }
+    for (const id of paletteIds) {
+      if (!allowDuplicates && used.has(id)) continue;
+      cur.push(id);
+      if (!allowDuplicates) used.add(id);
+      dfs();
+      cur.pop();
+      if (!allowDuplicates) used.delete(id);
+    }
+  }
+
+  dfs();
+  return count;
+}
+
+function makeCodeRound(tier) {
+  const cfg = {
+    1: { slots: 3, paletteSize: 4, allowDuplicates: false, maxTries: 6, feedbackMode: 'per-slot' },
+    2: { slots: 3, paletteSize: 5, allowDuplicates: false, maxTries: 6, feedbackMode: 'summary' },
+    3: { slots: 4, paletteSize: 6, allowDuplicates: false, maxTries: 7, feedbackMode: 'summary' },
+    4: { slots: 4, paletteSize: 6, allowDuplicates: true, maxTries: 8, feedbackMode: 'summary' },
+  }[tier];
+
+  const palette = TOKENS.slice(0, cfg.paletteSize);
+  const paletteIds = palette.map((t) => t.id);
+
+  let secret;
+  if (!cfg.allowDuplicates) {
+    secret = shuffle(paletteIds).slice(0, cfg.slots);
+  } else {
+    // Tier 4: ensure ~60% of codes actually use at least 1 repeated icon so duplicates truly matter!
+    const wantDup = Math.random() < 0.65;
+    for (let guard = 0; guard < 20; guard++) {
+      const cand = Array.from({ length: cfg.slots }, () => pickOne(paletteIds));
+      const uniqueCount = new Set(cand).size;
+      if (!wantDup || (uniqueCount >= 2 && uniqueCount <= 3)) {
+        secret = cand;
+        break;
+      }
+    }
+    if (!secret) secret = Array.from({ length: cfg.slots }, () => pickOne(paletteIds));
+  }
+
+  const totalSpace = cfg.allowDuplicates
+    ? Math.pow(cfg.paletteSize, cfg.slots)
+    : Array.from({ length: cfg.slots }, (_, i) => cfg.paletteSize - i).reduce((a, b) => a * b, 1);
+
+  return {
+    kind: 'code-cracker',
+    tier,
+    slots: cfg.slots,
+    palette,
+    paletteIds,
+    allowDuplicates: cfg.allowDuplicates,
+    maxTries: cfg.maxTries,
+    feedbackMode: cfg.feedbackMode,
+    totalSpace,
+    secret,
+    signature: `cc${tier}:${secret.join('-')}`,
+    prompt:
+      tier === 1
+        ? 'Crack the 3-symbol Vault Code! Green ✓ = right spot, Gold ↔ = move it!'
+        : tier === 4
+          ? 'Crack the 4-symbol Master Code! (Watch out — icons CAN repeat!)'
+          : `Crack the ${cfg.slots}-symbol Vault Code using the Clue Pegs!`,
+    speakPrompt:
+      tier === 1
+        ? 'Pick three symbols to test the vault code. A green check means right symbol and right spot. A gold arrow means right symbol in a different spot!'
+        : `Build a ${cfg.slots}-symbol code and press Test Code! Solid green pegs mean right symbol in the right spot. Gold rings mean right symbol in the wrong spot.`,
+    strategyTip:
+      tier === 1
+        ? 'Keep any symbol with a green ✓ in the exact same slot! Move any gold ↔ symbol to a different slot, and swap out gray symbols.'
+        : tier === 4
+          ? 'Test pairs like A-A-B-B first! That rapidly tells you how many of each symbol exist — even when duplicates are hiding in the code.'
+          : 'Try 4 different symbols on Guess 1, then test the remaining symbols on Guess 2! Once you know WHICH symbols are in the code, focus on swapping their order.',
+  };
+}
+
+export function generateSession(tier = 1, profile = null) {
+  const scopeKey = `code-cracker:${tier}`;
+  const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
+  const sessionSigs = new Set();
+  const rounds = [];
+
+  for (let i = 0; i < 3; i++) {
+    let chosen = null;
+    let fallback = null;
+    for (let a = 0; a < 20; a++) {
+      const cand = makeCodeRound(tier);
+      if (!sessionSigs.has(cand.signature)) {
+        fallback = cand;
+        if (!recentSigs.includes(cand.signature)) {
+          chosen = cand;
+          break;
+        }
+      }
+    }
+    const r = chosen || fallback || makeCodeRound(tier);
+    sessionSigs.add(r.signature);
+    rounds.push(r);
+  }
+
+  recordRecentPuzzleSigs(profile, scopeKey, Array.from(sessionSigs), 28);
+  return rounds;
+}
+
+function renderTokenChip(tokId, size = 34) {
+  const t = TOKEN_MAP[tokId];
+  if (!t) return '';
+  return `
+    <span class="cc-tok-disc" style="background:${t.bg};border-color:${t.border};width:${size}px;height:${size}px;" title="${t.label}">
+      <svg viewBox="0 0 48 48" width="${Math.round(size * 0.72)}" height="${Math.round(size * 0.72)}" aria-hidden="true">${t.svg}</svg>
+    </span>
+  `;
+}
+
+export function renderRound(container, round, callbacks) {
+  let solved = false;
+  let hadFailLimit = false;
+  let tryLimit = round.maxTries;
+  const history = [];
+  let draft = Array(round.slots).fill(null);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'cc-wrap';
+
+  // Top Vault & Legend
+  const vaultBar = document.createElement('div');
+  vaultBar.className = 'cc-vault-bar';
+  wrap.appendChild(vaultBar);
+
+  const legend = document.createElement('div');
+  legend.className = 'cc-legend';
+  legend.innerHTML =
+    round.feedbackMode === 'per-slot'
+      ? `<span><strong class="cc-tag exact">✓</strong> Right spot</span>
+         <span><strong class="cc-tag moved">↔</strong> Right icon, move it</span>
+         <span><strong class="cc-tag miss">·</strong> Not in code</span>`
+      : `<span><span class="cc-peg exact"></span> Exact spot</span>
+         <span><span class="cc-peg moved"></span> Right icon, wrong spot</span>
+         <span>${round.allowDuplicates ? '<strong>Repeats allowed</strong>' : 'All icons unique'}</span>`;
+  wrap.appendChild(legend);
+
+  const infoPill = document.createElement('div');
+  infoPill.className = 'cc-info-pill';
+  wrap.appendChild(infoPill);
+
+  const historyList = document.createElement('div');
+  historyList.className = 'cc-history';
+  wrap.appendChild(historyList);
+
+  const composer = document.createElement('div');
+  composer.className = 'cc-composer';
+  wrap.appendChild(composer);
+
+  const limitBanner = document.createElement('div');
+  limitBanner.className = 'cc-limit-banner';
+  limitBanner.hidden = true;
+  wrap.appendChild(limitBanner);
+
+  function addTokenToDraft(tokId) {
+    if (solved) return;
+    if (!round.allowDuplicates && draft.includes(tokId)) {
+      callbacks.onRetry('Each icon can only appear ONCE in this tier — pick a different icon!');
+      return;
+    }
+    const emptyIdx = draft.indexOf(null);
+    if (emptyIdx === -1) return;
+    callbacks.playClick();
+    draft[emptyIdx] = tokId;
+    draw();
+  }
+
+  function submitDraft() {
+    if (solved || draft.includes(null)) return;
+    const ev = evaluateCodeGuess(round.secret, draft);
+    history.push({ guess: draft.slice(), eval: ev });
+    draft = Array(round.slots).fill(null);
+
+    if (ev.solved) {
+      solved = true;
+      limitBanner.hidden = true;
+      draw();
+      callbacks.onCorrect(
+        !hadFailLimit,
+        `Vault cracked in ${history.length} ${history.length === 1 ? 'try' : 'tries'}! Brilliant deduction!`
+      );
+      return;
+    }
+
+    callbacks.playClick();
+    if (history.length >= tryLimit) {
+      hadFailLimit = true;
+      limitBanner.hidden = false;
+      limitBanner.innerHTML = `
+        <p>Out of ${tryLimit} tries — want 2 bonus tries to keep cracking, or peek at the secret code?</p>
+        <div class="cc-limit-actions">
+          <button type="button" class="btn btn-primary" id="cc-bonus-btn">+2 Bonus Tries</button>
+          <button type="button" class="btn btn-secondary" id="cc-reveal-btn">Reveal &amp; Continue</button>
+        </div>
+      `;
+      limitBanner.querySelector('#cc-bonus-btn').addEventListener('click', () => {
+        callbacks.playClick();
+        tryLimit += 2;
+        limitBanner.hidden = true;
+        draw();
+      });
+      limitBanner.querySelector('#cc-reveal-btn').addEventListener('click', () => {
+        solved = true;
+        limitBanner.hidden = true;
+        draw();
+        const names = round.secret.map((id) => TOKEN_MAP[id].short).join(' · ');
+        callbacks.onCorrect(false, `The secret code was ${names}! Great experimenting — ready for the next vault!`);
+      });
+    }
+    draw();
+  }
+
+  function draw() {
+    // Vault Header
+    vaultBar.innerHTML = `
+      <span class="cc-vault-label">${solved ? '🔓 Vault Open!' : '🔒 Secret Code'}</span>
+      <div class="cc-vault-slots">
+        ${round.secret
+          .map((id) =>
+            solved
+              ? `<div class="cc-vault-slot is-open animate-pop">${renderTokenChip(id, 38)}</div>`
+              : `<div class="cc-vault-slot">?</div>`
+          )
+          .join('')}
+      </div>
+      <span class="cc-tries-badge">Try ${Math.min(history.length + (solved ? 0 : 1), tryLimit)}/${tryLimit}</span>
+    `;
+
+    // Information-Theory Meter!
+    const remaining =
+      history.length === 0
+        ? round.totalSpace
+        : countConsistentCodes(
+            round.paletteIds,
+            round.slots,
+            round.allowDuplicates,
+            history,
+            round.feedbackMode
+          );
+    if (solved) {
+      infoPill.innerHTML = `🎯 Cracked out of <strong>${round.totalSpace.toLocaleString()}</strong> possible codes!`;
+    } else if (history.length === 0) {
+      infoPill.innerHTML = `🔍 <strong>${round.totalSpace.toLocaleString()}</strong> possible codes — make your first test guess!`;
+    } else if (remaining === 1) {
+      infoPill.innerHTML = `🎯 Only <strong>1</strong> possible code fits every clue — crack it now!`;
+    } else {
+      infoPill.innerHTML = `🔍 <strong>${remaining.toLocaleString()}</strong> possible codes still match all your clues`;
+    }
+
+    // Guess History
+    historyList.innerHTML = '';
+    if (history.length === 0) {
+      historyList.innerHTML = `<div class="cc-empty-hint">Your tested codes and clues will stack up here!</div>`;
+    } else {
+      history.forEach((row, rIdx) => {
+        const rowEl = document.createElement('div');
+        rowEl.className = `cc-row ${row.eval.solved ? 'is-solved' : ''}`;
+
+        const slotsHtml = row.guess
+          .map((tokId, i) => {
+            const st = row.eval.slotStatus[i];
+            const badge =
+              round.feedbackMode === 'per-slot'
+                ? `<span class="cc-slot-mark ${st}">${st === 'exact' ? '✓' : st === 'misplaced' ? '↔' : '·'}</span>`
+                : '';
+            return `<div class="cc-hist-cell">${renderTokenChip(tokId, 34)}${badge}</div>`;
+          })
+          .join('');
+
+        let fbHtml = '';
+        if (round.feedbackMode === 'summary') {
+          const pegs = [];
+          for (let i = 0; i < row.eval.exact; i++) pegs.push('<span class="cc-peg exact" title="Exact spot"></span>');
+          for (let i = 0; i < row.eval.misplaced; i++) pegs.push('<span class="cc-peg moved" title="Right icon, wrong spot"></span>');
+          while (pegs.length < round.slots) pegs.push('<span class="cc-peg empty"></span>');
+          fbHtml = `
+            <div class="cc-peg-box" aria-label="${row.eval.exact} exact, ${row.eval.misplaced} right icon wrong spot">
+              <div class="cc-peg-grid">${pegs.join('')}</div>
+              <span class="cc-peg-text">${row.eval.exact}✓ ${row.eval.misplaced}↔</span>
+            </div>
+          `;
+        } else {
+          fbHtml = `<div class="cc-peg-text-only">${row.eval.exact}✓ ${row.eval.misplaced}↔</div>`;
+        }
+
+        rowEl.innerHTML = `
+          <span class="cc-row-num">#${rIdx + 1}</span>
+          <div class="cc-hist-slots">${slotsHtml}</div>
+          ${fbHtml}
+        `;
+        historyList.appendChild(rowEl);
+      });
+    }
+
+    // Active Composer (hidden when solved or waiting at try limit)
+    composer.hidden = solved || !limitBanner.hidden;
+    if (!composer.hidden) {
+      composer.innerHTML = '';
+
+      const draftRow = document.createElement('div');
+      draftRow.className = 'cc-draft-row';
+      draft.forEach((tokId, i) => {
+        const slotBtn = document.createElement('button');
+        slotBtn.type = 'button';
+        slotBtn.className = `cc-draft-slot ${tokId ? 'filled' : ''}`;
+        slotBtn.setAttribute('aria-label', tokId ? `Remove ${TOKEN_MAP[tokId].label} from slot ${i + 1}` : `Empty slot ${i + 1}`);
+        slotBtn.innerHTML = tokId ? renderTokenChip(tokId, 38) : `<span class="cc-slot-idx">${i + 1}</span>`;
+        slotBtn.addEventListener('click', () => {
+          if (!tokId) return;
+          callbacks.playClick();
+          draft[i] = null;
+          draw();
+        });
+        draftRow.appendChild(slotBtn);
+      });
+      composer.appendChild(draftRow);
+
+      const paletteRow = document.createElement('div');
+      paletteRow.className = 'cc-palette';
+      round.palette.forEach((tok) => {
+        const usedUnique = !round.allowDuplicates && draft.includes(tok.id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `cc-pal-btn ${usedUnique ? 'is-used' : ''}`;
+        btn.dataset.tokId = tok.id;
+        btn.disabled = usedUnique || !draft.includes(null);
+        btn.setAttribute('aria-label', `Add ${tok.label}`);
+        btn.innerHTML = `${renderTokenChip(tok.id, 34)}<span class="cc-pal-name">${tok.short}</span>`;
+        btn.addEventListener('click', () => addTokenToDraft(tok.id));
+        paletteRow.appendChild(btn);
+      });
+      composer.appendChild(paletteRow);
+
+      const actionRow = document.createElement('div');
+      actionRow.className = 'cc-actions';
+
+      const submitBtn = document.createElement('button');
+      submitBtn.type = 'button';
+      submitBtn.className = 'btn btn-primary';
+      submitBtn.id = 'cc-submit-btn';
+      submitBtn.disabled = draft.includes(null);
+      submitBtn.textContent = 'Test Code →';
+      submitBtn.addEventListener('click', submitDraft);
+
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'btn btn-secondary';
+      clearBtn.disabled = draft.every((x) => x === null);
+      clearBtn.textContent = 'Clear';
+      clearBtn.addEventListener('click', () => {
+        callbacks.playClick();
+        draft = Array(round.slots).fill(null);
+        draw();
+      });
+
+      actionRow.appendChild(submitBtn);
+      actionRow.appendChild(clearBtn);
+      composer.appendChild(actionRow);
+    }
+  }
+
+  draw();
+  container.appendChild(wrap);
+}

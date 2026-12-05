@@ -212,15 +212,19 @@ const GAME_TO_BADGE = {
   'cube-architect': 'spatial-builder',
   'shape-shifter': 'spatial-builder',
   'shape-composer': 'spatial-builder',
+  'track-beam-lab': 'spatial-builder',
   'number-line': 'number-navigator',
   'fact-studio': 'number-navigator',
   'target-forge': 'number-navigator',
+  'cage-math': 'number-navigator',
   'balance-lab': 'logic-detective',
-  'rule-switcher': 'logic-detective',
   'clue-grid': 'logic-detective',
+  'traffic-jam': 'logic-detective',
+  'code-cracker': 'logic-detective',
   'word-builder': 'word-wizard',
   'word-connections': 'word-wizard',
   'story-detective': 'word-wizard',
+  'word-groups': 'word-wizard',
 };
 
 const SHELF_THRESHOLDS = [1, 2, 4, 6, 9, 12, 16, 20, 25, 32, 40, 50];
