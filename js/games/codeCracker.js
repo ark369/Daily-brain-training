@@ -236,12 +236,12 @@ export function generateSession(tier = 1, profile = null) {
   return rounds;
 }
 
-function renderTokenChip(tokId, size = 34) {
+function renderTokenChip(tokId, size = 32) {
   const t = TOKEN_MAP[tokId];
   if (!t) return '';
   return `
-    <span class="cc-tok-disc" style="background:${t.bg};border-color:${t.border};width:${size}px;height:${size}px;" title="${t.label}">
-      <svg viewBox="0 0 48 48" width="${Math.round(size * 0.72)}" height="${Math.round(size * 0.72)}" aria-hidden="true">${t.svg}</svg>
+    <span class="cc-tok-disc" style="background:${t.bg};border-color:${t.border};--tok-sz:${size}px;" title="${t.label}">
+      <svg viewBox="0 0 48 48" aria-hidden="true">${t.svg}</svg>
     </span>
   `;
 }
@@ -252,14 +252,26 @@ export function renderRound(container, round, callbacks) {
   let tryLimit = round.maxTries;
   const history = [];
   let draft = Array(round.slots).fill(null);
+  let activeSlot = 0;
+  let lastSubmittedIdx = -1;
 
   const wrap = document.createElement('div');
   wrap.className = 'cc-wrap';
+  wrap.style.setProperty('--cc-slots', String(round.slots));
+  wrap.style.setProperty('--cc-pal-n', String(round.palette.length));
 
-  // Compact single-row Vault + Tries + Possible Codes meter
+  const layout = document.createElement('div');
+  layout.className = 'cc-layout';
+  wrap.appendChild(layout);
+
+  // Left / Primary Column: Vault Header + Legend + Column-Aligned Guess Board (History + Live Draft!)
+  const boardCol = document.createElement('div');
+  boardCol.className = 'cc-board-col';
+  layout.appendChild(boardCol);
+
   const vaultBar = document.createElement('div');
   vaultBar.className = 'cc-vault-bar';
-  wrap.appendChild(vaultBar);
+  boardCol.appendChild(vaultBar);
 
   const legend = document.createElement('div');
   legend.className = 'cc-legend';
@@ -270,40 +282,90 @@ export function renderRound(container, round, callbacks) {
          <span><strong class="cc-tag miss">·</strong> Miss</span>`
       : `<span><span class="cc-peg exact"></span> Exact</span>
          <span><span class="cc-peg moved"></span> Move</span>
-         <span>${round.allowDuplicates ? '<strong>Repeats OK</strong>' : 'All unique'}</span>`;
-  wrap.appendChild(legend);
+         <span class="cc-rule-tag">${round.allowDuplicates ? 'Repeats OK' : 'All unique'}</span>`;
+  boardCol.appendChild(legend);
 
-  const historyList = document.createElement('div');
-  historyList.className = 'cc-history';
-  wrap.appendChild(historyList);
-
-  const composer = document.createElement('div');
-  composer.className = 'cc-composer';
-  wrap.appendChild(composer);
+  const boardList = document.createElement('div');
+  boardList.className = 'cc-board';
+  boardCol.appendChild(boardList);
 
   const limitBanner = document.createElement('div');
   limitBanner.className = 'cc-limit-banner';
   limitBanner.hidden = true;
-  wrap.appendChild(limitBanner);
+  boardCol.appendChild(limitBanner);
+
+  // Right / Bottom Dock: Symbol Picker + Actions
+  const dock = document.createElement('div');
+  dock.className = 'cc-dock';
+  layout.appendChild(dock);
+
+  function findNextEmptySlot(startFrom = 0) {
+    for (let offset = 0; offset < round.slots; offset++) {
+      const idx = (startFrom + offset) % round.slots;
+      if (draft[idx] === null) return idx;
+    }
+    return -1;
+  }
 
   function addTokenToDraft(tokId) {
-    if (solved) return;
+    if (solved || !limitBanner.hidden) return;
+    const targetIdx = draft[activeSlot] === null ? activeSlot : findNextEmptySlot(activeSlot);
+    if (targetIdx === -1) return;
+
     if (!round.allowDuplicates && draft.includes(tokId)) {
       callbacks.onRetry('Each icon can only appear ONCE in this tier — pick a different icon!');
       return;
     }
-    const emptyIdx = draft.indexOf(null);
-    if (emptyIdx === -1) return;
+
     callbacks.playClick();
-    draft[emptyIdx] = tokId;
+    draft[targetIdx] = tokId;
+    const nextEmpty = findNextEmptySlot(targetIdx + 1);
+    activeSlot = nextEmpty !== -1 ? nextEmpty : targetIdx;
     draw();
   }
 
+  function copyLastGuess() {
+    if (solved || !limitBanner.hidden || history.length === 0) return;
+    callbacks.playClick();
+    draft = history[history.length - 1].guess.slice();
+    activeSlot = round.slots - 1;
+    draw();
+  }
+
+  function clearDraft() {
+    if (solved || !limitBanner.hidden || draft.every((x) => x === null)) return;
+    callbacks.playClick();
+    draft = Array(round.slots).fill(null);
+    activeSlot = 0;
+    draw();
+  }
+
+  function backspaceDraft() {
+    if (solved || !limitBanner.hidden) return;
+    if (draft[activeSlot] !== null) {
+      callbacks.playClick();
+      draft[activeSlot] = null;
+      draw();
+      return;
+    }
+    for (let i = round.slots - 1; i >= 0; i--) {
+      if (draft[i] !== null) {
+        callbacks.playClick();
+        draft[i] = null;
+        activeSlot = i;
+        draw();
+        return;
+      }
+    }
+  }
+
   function submitDraft() {
-    if (solved || draft.includes(null)) return;
+    if (solved || !limitBanner.hidden || draft.includes(null)) return;
     const ev = evaluateCodeGuess(round.secret, draft);
     history.push({ guess: draft.slice(), eval: ev });
+    lastSubmittedIdx = history.length - 1;
     draft = Array(round.slots).fill(null);
+    activeSlot = 0;
 
     if (ev.solved) {
       solved = true;
@@ -367,7 +429,7 @@ export function renderRound(container, round, callbacks) {
         ${round.secret
           .map((id) =>
             solved
-              ? `<div class="cc-vault-slot is-open animate-pop">${renderTokenChip(id, 34)}</div>`
+              ? `<div class="cc-vault-slot is-open animate-pop">${renderTokenChip(id, 30)}</div>`
               : `<div class="cc-vault-slot">?</div>`
           )
           .join('')}
@@ -378,117 +440,186 @@ export function renderRound(container, round, callbacks) {
       </div>
     `;
 
-    // Guess History (compact & auto-scrolling so composer stays pinned!)
-    historyList.innerHTML = '';
-    if (history.length === 0) {
-      historyList.innerHTML = `<div class="cc-empty-hint">Pick symbols below and tap Test Code!</div>`;
-    } else {
-      history.forEach((row, rIdx) => {
-        const rowEl = document.createElement('div');
-        rowEl.className = `cc-row ${row.eval.solved ? 'is-solved' : ''}`;
+    // Unified Column-Aligned Board: ALL Previous Guesses + Live Active Draft Row directly beneath!
+    const animateIdx = lastSubmittedIdx;
+    lastSubmittedIdx = -1;
+    boardList.innerHTML = '';
 
-        const slotsHtml = row.guess
-          .map((tokId, i) => {
-            const st = row.eval.slotStatus[i];
-            const badge =
-              round.feedbackMode === 'per-slot'
-                ? `<span class="cc-slot-mark ${st}">${st === 'exact' ? '✓' : st === 'misplaced' ? '↔' : '·'}</span>`
-                : '';
-            return `<div class="cc-hist-cell">${renderTokenChip(tokId, 32)}${badge}</div>`;
-          })
-          .join('');
+    history.forEach((row, rIdx) => {
+      const rowEl = document.createElement('div');
+      rowEl.className = `cc-row ${row.eval.solved ? 'is-solved' : ''} ${rIdx === animateIdx ? 'is-new-row' : ''}`;
 
-        let fbHtml = '';
-        if (round.feedbackMode === 'summary') {
-          const pegs = [];
-          for (let i = 0; i < row.eval.exact; i++) pegs.push('<span class="cc-peg exact" title="Exact spot"></span>');
-          for (let i = 0; i < row.eval.misplaced; i++) pegs.push('<span class="cc-peg moved" title="Right icon, wrong spot"></span>');
-          while (pegs.length < round.slots) pegs.push('<span class="cc-peg empty"></span>');
-          fbHtml = `
-            <div class="cc-peg-box" aria-label="${row.eval.exact} exact, ${row.eval.misplaced} right icon wrong spot">
-              <div class="cc-peg-grid">${pegs.join('')}</div>
-              <span class="cc-peg-text">${row.eval.exact}✓ ${row.eval.misplaced}↔</span>
-            </div>
-          `;
-        } else {
-          fbHtml = `<div class="cc-peg-text-only">${row.eval.exact}✓ ${row.eval.misplaced}↔</div>`;
-        }
+      const slotsHtml = row.guess
+        .map((tokId, i) => {
+          const st = row.eval.slotStatus[i];
+          const badge =
+            round.feedbackMode === 'per-slot'
+              ? `<span class="cc-slot-mark ${st}">${st === 'exact' ? '✓' : st === 'misplaced' ? '↔' : '·'}</span>`
+              : '';
+          return `<div class="cc-hist-cell">${renderTokenChip(tokId, 30)}${badge}</div>`;
+        })
+        .join('');
 
-        rowEl.innerHTML = `
-          <span class="cc-row-num">#${rIdx + 1}</span>
-          <div class="cc-hist-slots">${slotsHtml}</div>
-          ${fbHtml}
+      let fbHtml = '';
+      if (round.feedbackMode === 'summary') {
+        const pegs = [];
+        for (let i = 0; i < row.eval.exact; i++) pegs.push('<span class="cc-peg exact" title="Exact spot"></span>');
+        for (let i = 0; i < row.eval.misplaced; i++) pegs.push('<span class="cc-peg moved" title="Right icon, wrong spot"></span>');
+        while (pegs.length < round.slots) pegs.push('<span class="cc-peg empty"></span>');
+        fbHtml = `
+          <div class="cc-peg-box" aria-label="${row.eval.exact} exact, ${row.eval.misplaced} right icon wrong spot">
+            <div class="cc-peg-grid">${pegs.join('')}</div>
+            <span class="cc-peg-text">${row.eval.exact}✓ ${row.eval.misplaced}↔</span>
+          </div>
         `;
-        historyList.appendChild(rowEl);
-      });
-      historyList.scrollTop = historyList.scrollHeight;
-    }
+      } else {
+        fbHtml = `<div class="cc-peg-text-only">${row.eval.exact}✓ ${row.eval.misplaced}↔</div>`;
+      }
 
-    // Active Composer (hidden when solved or waiting at try limit)
-    composer.hidden = solved || !limitBanner.hidden;
-    if (!composer.hidden) {
-      composer.innerHTML = '';
+      rowEl.innerHTML = `
+        <span class="cc-row-num">#${rIdx + 1}</span>
+        <div class="cc-hist-slots">${slotsHtml}</div>
+        ${fbHtml}
+      `;
+      boardList.appendChild(rowEl);
+    });
 
-      const draftRow = document.createElement('div');
-      draftRow.className = 'cc-draft-row';
+    // Live Active Draft Row directly aligned underneath every previous guess!
+    const showComposer = !solved && limitBanner.hidden;
+    if (showComposer) {
+      const draftRowEl = document.createElement('div');
+      draftRowEl.className = 'cc-row is-draft';
+
+      const numSpan = document.createElement('span');
+      numSpan.className = 'cc-row-num is-active-num';
+      numSpan.textContent = `#${history.length + 1}`;
+      draftRowEl.appendChild(numSpan);
+
+      const draftSlotsWrap = document.createElement('div');
+      draftSlotsWrap.className = 'cc-hist-slots cc-draft-slots';
+
       draft.forEach((tokId, i) => {
+        const isCursor = i === activeSlot;
         const slotBtn = document.createElement('button');
         slotBtn.type = 'button';
-        slotBtn.className = `cc-draft-slot ${tokId ? 'filled' : ''}`;
-        slotBtn.setAttribute('aria-label', tokId ? `Remove ${TOKEN_MAP[tokId].label} from slot ${i + 1}` : `Empty slot ${i + 1}`);
-        slotBtn.innerHTML = tokId ? renderTokenChip(tokId, 38) : `<span class="cc-slot-idx">${i + 1}</span>`;
+        slotBtn.className = `cc-draft-slot ${tokId ? 'filled' : ''} ${isCursor ? 'is-cursor' : ''}`;
+        slotBtn.dataset.slotIdx = String(i);
+        slotBtn.setAttribute(
+          'aria-label',
+          tokId
+            ? `Remove ${TOKEN_MAP[tokId].label} from slot ${i + 1}`
+            : `Select empty slot ${i + 1}`
+        );
+        slotBtn.innerHTML = tokId
+          ? renderTokenChip(tokId, 32)
+          : `<span class="cc-slot-idx">${i + 1}</span>`;
         slotBtn.addEventListener('click', () => {
-          if (!tokId) return;
           callbacks.playClick();
-          draft[i] = null;
+          if (tokId) {
+            draft[i] = null;
+          }
+          activeSlot = i;
           draw();
         });
-        draftRow.appendChild(slotBtn);
+        draftSlotsWrap.appendChild(slotBtn);
       });
-      composer.appendChild(draftRow);
+      draftRowEl.appendChild(draftSlotsWrap);
+
+      const remainingSlots = draft.filter((x) => x === null).length;
+      const statusBadge = document.createElement('div');
+      statusBadge.className = `cc-draft-status ${remainingSlots === 0 ? 'is-ready' : ''}`;
+      statusBadge.textContent = remainingSlots === 0 ? 'Ready!' : `Pick ${remainingSlots}`;
+      draftRowEl.appendChild(statusBadge);
+
+      boardList.appendChild(draftRowEl);
+    }
+
+    // Symbol Picker & Action Dock
+    dock.hidden = !showComposer;
+    layout.classList.toggle('is-dock-hidden', !showComposer);
+    if (showComposer) {
+      dock.innerHTML = '';
+
+      const dockHeading = document.createElement('div');
+      dockHeading.className = 'cc-dock-heading';
+      dockHeading.textContent =
+        history.length === 0
+          ? 'Tap symbols to build your first code'
+          : `Pick symbols for Try #${history.length + 1}`;
+      dock.appendChild(dockHeading);
 
       const paletteRow = document.createElement('div');
       paletteRow.className = 'cc-palette';
+      const draftFull = !draft.includes(null);
+
       round.palette.forEach((tok) => {
         const usedUnique = !round.allowDuplicates && draft.includes(tok.id);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `cc-pal-btn ${usedUnique ? 'is-used' : ''}`;
         btn.dataset.tokId = tok.id;
-        btn.disabled = usedUnique || !draft.includes(null);
+        btn.disabled = usedUnique || draftFull;
         btn.setAttribute('aria-label', `Add ${tok.label}`);
         btn.innerHTML = `${renderTokenChip(tok.id, 34)}<span class="cc-pal-name">${tok.short}</span>`;
         btn.addEventListener('click', () => addTokenToDraft(tok.id));
         paletteRow.appendChild(btn);
       });
-      composer.appendChild(paletteRow);
+      dock.appendChild(paletteRow);
 
       const actionRow = document.createElement('div');
       actionRow.className = 'cc-actions';
 
+      const draftEmpty = draft.every((x) => x === null);
+      const secondaryBtn = document.createElement('button');
+      secondaryBtn.type = 'button';
+      secondaryBtn.className = 'btn btn-secondary cc-secondary-btn';
+      if (draftEmpty && history.length > 0) {
+        secondaryBtn.id = 'cc-copy-last-btn';
+        secondaryBtn.textContent = '↺ Copy Last';
+        secondaryBtn.addEventListener('click', copyLastGuess);
+      } else {
+        secondaryBtn.id = 'cc-clear-btn';
+        secondaryBtn.disabled = draftEmpty;
+        secondaryBtn.textContent = 'Clear';
+        secondaryBtn.addEventListener('click', clearDraft);
+      }
+
       const submitBtn = document.createElement('button');
       submitBtn.type = 'button';
-      submitBtn.className = 'btn btn-primary';
+      submitBtn.className = 'btn btn-primary cc-submit-btn';
       submitBtn.id = 'cc-submit-btn';
       submitBtn.disabled = draft.includes(null);
       submitBtn.textContent = 'Test Code →';
       submitBtn.addEventListener('click', submitDraft);
 
-      const clearBtn = document.createElement('button');
-      clearBtn.type = 'button';
-      clearBtn.className = 'btn btn-secondary';
-      clearBtn.disabled = draft.every((x) => x === null);
-      clearBtn.textContent = 'Clear';
-      clearBtn.addEventListener('click', () => {
-        callbacks.playClick();
-        draft = Array(round.slots).fill(null);
-        draw();
-      });
-
+      actionRow.appendChild(secondaryBtn);
       actionRow.appendChild(submitBtn);
-      actionRow.appendChild(clearBtn);
-      composer.appendChild(actionRow);
+      dock.appendChild(actionRow);
     }
+  }
+
+  // Keyboard support (1..paletteSize, Backspace, Enter to test)
+  const onKey = (e) => {
+    if (solved || !limitBanner.hidden) return;
+    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    if (document.getElementById('modal-root')?.childElementCount) return;
+
+    const d = Number(e.key);
+    if (d >= 1 && d <= round.palette.length) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      addTokenToDraft(round.palette[d - 1].id);
+    } else if (e.key === 'Backspace') {
+      e.preventDefault();
+      backspaceDraft();
+    } else if (e.key === 'Enter' && !draft.includes(null)) {
+      e.preventDefault();
+      submitDraft();
+    }
+  };
+  window.addEventListener('keydown', onKey, true);
+  if (callbacks.registerCleanup) {
+    callbacks.registerCleanup(() => window.removeEventListener('keydown', onKey, true));
   }
 
   draw();
