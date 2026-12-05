@@ -419,6 +419,9 @@ export function renderRound(container, round, callbacks) {
   const values = Array.from({ length: n }, () => Array(n).fill(0));
   const firstFreebie = round.cages.find((cg) => cg.cells.length === 1);
   let selected = firstFreebie ? firstFreebie.cells[0].slice() : [0, 0];
+  let lastPlacedKey = '';
+  let suppressClickUntil = 0;
+  let activeDragCleanup = null;
 
   const cellToCage = Array.from({ length: n }, () => Array(n).fill(0));
   const anchorLabel = Array.from({ length: n }, () => Array(n).fill(''));
@@ -437,25 +440,47 @@ export function renderRound(container, round, callbacks) {
   board.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
   wrap.appendChild(board);
 
+  // Tactile Montessori Wooden Tile Tray
+  const trayWrap = document.createElement('div');
+  trayWrap.className = 'cm-tray-wrap';
+
+  const trayHint = document.createElement('div');
+  trayHint.className = 'cm-tray-hint';
+  trayHint.textContent = 'Tap or drag a wooden tile';
+  trayWrap.appendChild(trayHint);
+
   const pad = document.createElement('div');
   pad.className = 'cm-numpad';
+  const tileButtons = [];
+
   for (let d = 1; d <= n; d++) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'cm-key';
+    b.className = 'cm-key cm-wood-tile';
     b.dataset.digit = String(d);
-    b.textContent = String(d);
-    b.addEventListener('click', () => enterDigit(d));
+    b.setAttribute('aria-label', `Place or drag wooden tile ${d}`);
+    b.innerHTML = `<span class="cm-tile-num">${d}</span>`;
+    b.addEventListener('click', () => {
+      if (Date.now() < suppressClickUntil) return;
+      enterDigit(d);
+    });
+    b.addEventListener('pointerdown', (e) => {
+      startTileDrag(e, { digit: d, sourceCell: null, originEl: b });
+    });
+    tileButtons.push(b);
     pad.appendChild(b);
   }
+
   const eraseBtn = document.createElement('button');
   eraseBtn.type = 'button';
   eraseBtn.className = 'cm-key cm-erase';
   eraseBtn.textContent = '⌫';
-  eraseBtn.setAttribute('aria-label', 'Erase selected cell');
+  eraseBtn.setAttribute('aria-label', 'Erase selected square');
   eraseBtn.addEventListener('click', () => enterDigit(0));
   pad.appendChild(eraseBtn);
-  wrap.appendChild(pad);
+
+  trayWrap.appendChild(pad);
+  wrap.appendChild(trayWrap);
 
   const actions = document.createElement('div');
   actions.className = 'cm-actions';
@@ -473,6 +498,7 @@ export function renderRound(container, round, callbacks) {
     if (solved) return;
     callbacks.playClick();
     for (let r = 0; r < n; r++) values[r].fill(0);
+    lastPlacedKey = '';
     draw();
   });
 
@@ -538,16 +564,25 @@ export function renderRound(container, round, callbacks) {
     };
   }
 
-  function enterDigit(d) {
+  function lockSolvedUi() {
+    solved = true;
+    checkBtn.disabled = true;
+    clearBtn.disabled = true;
+    eraseBtn.disabled = true;
+    tileButtons.forEach((b) => {
+      b.disabled = true;
+    });
+    if (activeDragCleanup) activeDragCleanup();
+  }
+
+  function placeDigitAt(r, c, d, { advanceSelection = false } = {}) {
     if (solved) return;
     callbacks.playClick();
-    const [sr, sc] = selected;
-    values[sr][sc] = d;
+    values[r][c] = d;
+    lastPlacedKey = d > 0 ? `${r},${c}` : '';
     const state = evaluateBoardState();
     if (state.isSolved) {
-      solved = true;
-      checkBtn.disabled = true;
-      clearBtn.disabled = true;
+      lockSolvedUi();
       draw();
       callbacks.onCorrect(
         !hadMistake,
@@ -555,37 +590,177 @@ export function renderRound(container, round, callbacks) {
       );
       return;
     }
-    // Auto-advance selection to next empty cell when typing a digit
-    if (d > 0) {
+
+    if (advanceSelection && d > 0) {
+      let advanced = false;
       for (let offset = 1; offset <= n * n; offset++) {
-        const idx = (sr * n + sc + offset) % (n * n);
+        const idx = (r * n + c + offset) % (n * n);
         const nr = Math.floor(idx / n);
         const nc = idx % n;
         if (values[nr][nc] === 0) {
           selected = [nr, nc];
+          advanced = true;
           break;
         }
       }
+      if (!advanced) selected = [r, c];
+    } else {
+      selected = [r, c];
     }
     draw();
+  }
+
+  function moveOrSwapTile(fromR, fromC, toR, toC) {
+    if (solved) return;
+    callbacks.playClick();
+    if (fromR === toR && fromC === toC) {
+      selected = [toR, toC];
+      lastPlacedKey = '';
+      draw();
+      return;
+    }
+    const movingVal = values[fromR][fromC];
+    const targetVal = values[toR][toC];
+    values[toR][toC] = movingVal;
+    values[fromR][fromC] = targetVal;
+    lastPlacedKey = `${toR},${toC}`;
+    selected = [toR, toC];
+
+    const state = evaluateBoardState();
+    if (state.isSolved) {
+      lockSolvedUi();
+      draw();
+      callbacks.onCorrect(
+        !hadMistake,
+        `Spotless ${n}×${n} Cage Math! Every row, column, and math cage balanced cleanly.`
+      );
+      return;
+    }
+    draw();
+  }
+
+  function enterDigit(d) {
+    if (solved) return;
+    const [sr, sc] = selected;
+    placeDigitAt(sr, sc, d, { advanceSelection: d > 0 });
+  }
+
+  function startTileDrag(e, { digit, sourceCell, originEl }) {
+    if (solved) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    const pointerId = e.pointerId;
+    const isTouch = e.pointerType === 'touch';
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let dragging = false;
+    let ghost = null;
+    let hoveredCell = null;
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      if (ghost) {
+        ghost.remove();
+        ghost = null;
+      }
+      if (hoveredCell) {
+        hoveredCell.classList.remove('is-drop-hover');
+        hoveredCell = null;
+      }
+      if (originEl) {
+        originEl.classList.remove('is-drag-source', 'is-dragging-source');
+      }
+      if (activeDragCleanup === cleanup) activeDragCleanup = null;
+    };
+
+    const updateHover = (clientX, clientY) => {
+      const hitY = isTouch ? clientY - 18 : clientY;
+      const el = document.elementFromPoint(clientX, hitY);
+      const cell = el ? el.closest('.cm-cell') : null;
+      const validCell = cell && board.contains(cell) ? cell : null;
+      if (hoveredCell !== validCell) {
+        if (hoveredCell) hoveredCell.classList.remove('is-drop-hover');
+        hoveredCell = validCell;
+        if (hoveredCell) hoveredCell.classList.add('is-drop-hover');
+      }
+      if (ghost && sourceCell) {
+        ghost.classList.toggle('is-off-board', !hoveredCell);
+      }
+    };
+
+    const positionGhost = (clientX, clientY) => {
+      if (!ghost) return;
+      ghost.style.left = `${clientX}px`;
+      ghost.style.top = `${isTouch ? clientY - 22 : clientY}px`;
+    };
+
+    const onMove = (ev) => {
+      if (ev.pointerId !== pointerId) return;
+      const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
+      if (!dragging && dist > 7) {
+        dragging = true;
+        ghost = document.createElement('div');
+        ghost.className = 'cm-drag-ghost cm-wood-tile';
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.innerHTML = `<span class="cm-tile-num">${digit}</span>`;
+        document.body.appendChild(ghost);
+        if (originEl) {
+          originEl.classList.add(sourceCell ? 'is-drag-source' : 'is-dragging-source');
+        }
+      }
+      if (dragging) {
+        positionGhost(ev.clientX, ev.clientY);
+        updateHover(ev.clientX, ev.clientY);
+      }
+    };
+
+    const onUp = (ev) => {
+      if (ev.pointerId !== pointerId) return;
+      const dropTarget = hoveredCell;
+      const wasDragging = dragging;
+      cleanup();
+
+      if (wasDragging) {
+        suppressClickUntil = Date.now() + 350;
+        if (ev.type === 'pointerup') {
+          if (dropTarget) {
+            const tr = Number(dropTarget.dataset.r);
+            const tc = Number(dropTarget.dataset.c);
+            if (sourceCell) {
+              moveOrSwapTile(sourceCell[0], sourceCell[1], tr, tc);
+            } else {
+              placeDigitAt(tr, tc, digit, { advanceSelection: false });
+            }
+          } else if (sourceCell) {
+            // Dragging a placed tile off the board returns it cleanly to the tray
+            placeDigitAt(sourceCell[0], sourceCell[1], 0, { advanceSelection: false });
+          }
+        }
+      }
+    };
+
+    activeDragCleanup = cleanup;
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   }
 
   checkBtn.addEventListener('click', () => {
     if (solved) return;
     const state = evaluateBoardState();
     if (state.isSolved) {
-      solved = true;
-      checkBtn.disabled = true;
-      clearBtn.disabled = true;
+      lockSolvedUi();
       draw();
       callbacks.onCorrect(!hadMistake, `Spotless ${n}×${n} Cage Math!`);
       return;
     }
     hadMistake = true;
     if (!state.isFull) {
-      callbacks.onRetry('Fill every square with a number from 1 to ' + n + ' first!');
+      callbacks.onRetry('Fill every square with a wooden tile from 1 to ' + n + ' first!');
     } else if (state.hasDup) {
-      callbacks.onRetry('Watch the orange cells — two matching numbers are in the same row or column!');
+      callbacks.onRetry('Watch the orange tiles — two matching numbers are in the same row or column!');
     } else {
       const badCage = round.cages.find((_, i) => !state.cageStates[i].valid);
       callbacks.onRetry(
@@ -599,23 +774,32 @@ export function renderRound(container, round, callbacks) {
 
   function draw() {
     const state = evaluateBoardState();
+    const snapKey = lastPlacedKey;
+    lastPlacedKey = '';
+
     board.innerHTML = '';
     for (let r = 0; r < n; r++) {
       for (let c = 0; c < n; c++) {
         const cgId = cellToCage[r][c];
         const cg = round.cages[cgId];
         const cgState = state.cageStates[cgId];
+        const isSel = selected[0] === r && selected[1] === c && !solved;
+        const isPeer = !solved && !isSel && (selected[0] === r || selected[1] === c);
         const isFreebiePulse = round.tier === 1 && cg.cells.length === 1 && values[r][c] === 0 && !solved;
         const topBold = r === 0 || cellToCage[r - 1][c] !== cgId;
         const bottomBold = r === n - 1 || cellToCage[r + 1][c] !== cgId;
         const leftBold = c === 0 || cellToCage[r][c - 1] !== cgId;
         const rightBold = c === n - 1 || cellToCage[r][c + 1] !== cgId;
+        const cellVal = values[r][c];
+        const isJustPlaced = cellVal > 0 && snapKey === `${r},${c}`;
 
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = [
           'cm-cell',
-          selected[0] === r && selected[1] === c && !solved ? 'is-selected' : '',
+          isSel ? 'is-selected' : '',
+          isPeer ? 'is-peer' : '',
+          cellVal > 0 ? 'has-tile' : '',
           isFreebiePulse ? 'is-freebie-hint' : '',
           state.dup[r][c] ? 'is-dup' : '',
           cgState.complete && cgState.valid ? 'is-cage-ok' : '',
@@ -637,21 +821,33 @@ export function renderRound(container, round, callbacks) {
         btn.disabled = solved;
         btn.setAttribute(
           'aria-label',
-          `Row ${r + 1} Col ${c + 1}${anchorLabel[r][c] ? `, cage ${anchorLabel[r][c]}` : ''}, value ${values[r][c] || 'empty'}`
+          `Row ${r + 1} Col ${c + 1}${anchorLabel[r][c] ? `, cage ${anchorLabel[r][c]}` : ''}, value ${cellVal || 'empty'}${isSel ? ', selected' : ''}`
         );
 
         const clueHtml = anchorLabel[r][c]
           ? `<span class="cm-clue ${cgState.complete && cgState.valid ? 'ok' : ''}">${anchorLabel[r][c]}</span>`
           : '';
-        const valHtml = `<span class="cm-val">${values[r][c] ? values[r][c] : ''}</span>`;
-        btn.innerHTML = clueHtml + valHtml;
+        const tileHtml = cellVal
+          ? `<span class="cm-placed-tile${isJustPlaced ? ' is-just-placed' : ''}"><span class="cm-val">${cellVal}</span></span>`
+          : isSel
+            ? `<span class="cm-empty-slot" aria-hidden="true"></span>`
+            : '';
+        btn.innerHTML = clueHtml + tileHtml;
 
         btn.addEventListener('click', () => {
-          if (solved) return;
+          if (solved || Date.now() < suppressClickUntil) return;
           callbacks.playClick();
           selected = [r, c];
           draw();
         });
+
+        // Allow dragging placed wooden tiles to another square (or off-board to erase!)
+        if (cellVal > 0 && !solved) {
+          btn.addEventListener('pointerdown', (e) => {
+            startTileDrag(e, { digit: cellVal, sourceCell: [r, c], originEl: btn });
+          });
+        }
+
         board.appendChild(btn);
       }
     }
@@ -690,7 +886,10 @@ export function renderRound(container, round, callbacks) {
   };
   window.addEventListener('keydown', onKey, true);
   if (callbacks.registerCleanup) {
-    callbacks.registerCleanup(() => window.removeEventListener('keydown', onKey, true));
+    callbacks.registerCleanup(() => {
+      window.removeEventListener('keydown', onKey, true);
+      if (activeDragCleanup) activeDragCleanup();
+    });
   }
 
   draw();

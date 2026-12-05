@@ -2685,27 +2685,27 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
 }
 
 .cm-board {
   display: grid;
   width: 100%;
-  max-width: 340px;
+  max-width: 344px;
   border-radius: var(--radius-md);
   overflow: hidden;
-  border: 3px solid var(--ink-primary);
+  border: 3.5px solid #3B2816;
   background: var(--surface-card);
-  box-shadow: 0 6px 0 rgba(35, 39, 51, 0.1);
+  box-shadow: 0 7px 0 rgba(59, 40, 22, 0.16), 0 12px 24px rgba(59, 40, 22, 0.1);
 }
 
 .cm-board.size-3 {
-  max-width: 280px;
+  max-width: 284px;
 }
 
 .cm-board.size-5 {
-  max-width: 370px;
+  max-width: 372px;
 }
 
 .cm-cell {
@@ -2718,18 +2718,32 @@
   align-items: center;
   justify-content: center;
   background: var(--surface-card);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   transition: background 120ms ease, box-shadow 120ms ease;
 }
 
-.cm-cell.b-top { border-top: 3px solid var(--ink-primary); }
-.cm-cell.b-bottom { border-bottom: 3px solid var(--ink-primary); }
-.cm-cell.b-left { border-left: 3px solid var(--ink-primary); }
-.cm-cell.b-right { border-right: 3px solid var(--ink-primary); }
+.cm-cell.has-tile:not(:disabled) {
+  cursor: grab;
+}
 
-.cm-cell.is-selected {
-  box-shadow: inset 0 0 0 3.5px var(--visualize);
-  background: #E4F6F4 !important;
-  z-index: 2;
+.cm-cell.b-top { border-top: 3px solid #3B2816; }
+.cm-cell.b-bottom { border-bottom: 3px solid #3B2816; }
+.cm-cell.b-left { border-left: 3px solid #3B2816; }
+.cm-cell.b-right { border-right: 3px solid #3B2816; }
+
+/* Subtle row/column crosshair spotlight pointing straight to selected cell */
+.cm-cell.is-peer {
+  background-image: linear-gradient(rgba(13, 148, 136, 0.08), rgba(13, 148, 136, 0.08));
+}
+
+.cm-cell.is-cage-ok {
+  background: #EAF8EF !important;
+}
+
+.cm-cell.is-cage-err {
+  background: #FDECE6 !important;
 }
 
 .cm-cell.is-dup {
@@ -2737,40 +2751,213 @@
   box-shadow: inset 0 0 0 3px var(--gentle-retry);
 }
 
-.cm-cell.is-cage-ok {
-  background: #EDF9F1 !important;
+/* Unmistakable active placement square highlight (always sits above cage tints!) */
+.cm-cell.is-selected {
+  background: #CCFBF1 !important;
+  box-shadow:
+    inset 0 0 0 4px #0F766E,
+    inset 0 0 0 6.5px #FFFFFF,
+    0 0 14px rgba(15, 118, 110, 0.28);
+  z-index: 3;
 }
 
-.cm-cell.is-cage-err {
-  background: #FDECE6 !important;
+.cm-cell.is-selected.is-dup,
+.cm-cell.is-selected.is-cage-err {
+  background: #FDE5DC !important;
+}
+
+/* Magnetic amber drop target highlight while dragging a wooden tile */
+.cm-cell.is-drop-hover {
+  background: #FEF3C7 !important;
+  box-shadow:
+    inset 0 0 0 4.5px #D97706,
+    inset 0 0 0 7px #FFFBEB,
+    0 0 16px rgba(217, 119, 6, 0.34);
+  z-index: 5;
+}
+
+.cm-cell.is-drag-source .cm-placed-tile {
+  opacity: 0.25;
+  transform: scale(0.9);
 }
 
 .cm-clue {
   position: absolute;
-  top: 3px;
-  left: 5px;
+  top: 4px;
+  left: 6px;
   font-family: var(--font-display);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  color: var(--ink-primary);
+  color: #2B2118;
   line-height: 1;
   pointer-events: none;
+  z-index: 4;
+}
+
+.cm-board.size-5 .cm-clue {
+  top: 3px;
+  left: 5px;
+  font-size: 0.7rem;
+}
+
+.cm-cell.is-selected .cm-clue,
+.cm-cell.is-drop-hover .cm-clue {
+  top: 6px;
+  left: 8px;
+}
+
+.cm-board.size-5 .cm-cell.is-selected .cm-clue,
+.cm-board.size-5 .cm-cell.is-drop-hover .cm-clue {
+  top: 5px;
+  left: 6.5px;
 }
 
 .cm-clue.ok {
   color: var(--success-dark);
 }
 
+/* Recessed glowing placement socket inside an empty selected square */
+.cm-empty-slot {
+  width: 56%;
+  height: 56%;
+  margin-top: 10px;
+  border-radius: 10px;
+  border: 2.5px dashed #0D9488;
+  background: rgba(255, 255, 255, 0.72);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  animation: cmSlotPulse 1.6s ease-in-out infinite;
+}
+
+.cm-empty-slot::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #0D9488;
+  opacity: 0.65;
+}
+
+.cm-board.size-5 .cm-empty-slot {
+  width: 58%;
+  height: 58%;
+  margin-top: 8px;
+  border-radius: 8px;
+}
+
+@keyframes cmSlotPulse {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.05); opacity: 1; }
+}
+
+/* Snugly seated Montessori wooden tile inside a board cell */
+.cm-placed-tile {
+  width: 66%;
+  height: 66%;
+  margin-top: 11px;
+  border-radius: 10px;
+  border: 2px solid #B57D35;
+  background:
+    repeating-linear-gradient(
+      -8deg,
+      rgba(160, 108, 42, 0.05) 0px,
+      rgba(160, 108, 42, 0.05) 2px,
+      transparent 2px,
+      transparent 6px
+    ),
+    linear-gradient(168deg, #FFF8E6 0%, #F5DFB3 55%, #E6C487 100%);
+  box-shadow:
+    0 3px 0 #8E5C1E,
+    0 4px 8px rgba(74, 46, 12, 0.18),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.82);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition: transform 140ms var(--ease-spring), opacity 120ms ease, border-color 140ms ease;
+}
+
+.cm-board.size-5 .cm-placed-tile {
+  width: 66%;
+  height: 64%;
+  margin-top: 10px;
+  border-radius: 8px;
+  box-shadow:
+    0 2.5px 0 #8E5C1E,
+    0 3px 6px rgba(74, 46, 12, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.cm-placed-tile.is-just-placed {
+  animation: cmTileSnap 210ms var(--ease-spring);
+}
+
+@keyframes cmTileSnap {
+  0% { transform: scale(1.22) translateY(-4px); }
+  65% { transform: scale(0.95) translateY(1px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+.cm-cell.is-cage-ok .cm-placed-tile {
+  border-color: #269B58;
+  box-shadow:
+    0 3px 0 #1B7240,
+    0 4px 10px rgba(38, 155, 88, 0.2),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.88);
+}
+
+.cm-cell.is-dup .cm-placed-tile,
+.cm-cell.is-cage-err .cm-placed-tile {
+  border-color: #EA580C;
+  background: linear-gradient(168deg, #FFF3E8 0%, #FCD3B5 100%);
+  box-shadow:
+    0 3px 0 #C2410C,
+    0 4px 8px rgba(194, 65, 12, 0.2),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.8);
+}
+
+.cm-cell.is-dup .cm-val,
+.cm-cell.is-cage-err .cm-val {
+  color: #9A3412;
+}
+
 .cm-val {
   font-family: var(--font-display);
-  font-size: 1.75rem;
+  font-size: 1.55rem;
   font-weight: 700;
-  color: var(--ink-primary);
-  margin-top: 8px;
+  color: #3D2309;
+  line-height: 1;
+  text-shadow: 0 1px 0 rgba(255, 249, 235, 0.9);
+}
+
+.cm-board.size-3 .cm-val {
+  font-size: 1.7rem;
 }
 
 .cm-board.size-5 .cm-val {
-  font-size: 1.45rem;
+  font-size: 1.28rem;
+}
+
+/* Recessed wooden tile tray */
+.cm-tray-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px 11px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #EFE3CC 0%, #E4D2B0 100%);
+  border: 2px solid #CBB289;
+  box-shadow: inset 0 2px 5px rgba(87, 57, 20, 0.14);
+  max-width: 100%;
+}
+
+.cm-tray-hint {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: #7A5429;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
 }
 
 .cm-numpad {
@@ -2778,35 +2965,145 @@
   gap: 8px;
   flex-wrap: wrap;
   justify-content: center;
+  align-items: center;
 }
 
 .cm-key {
+  position: relative;
   min-width: 52px;
   min-height: 52px;
-  border-radius: var(--radius-md);
+  border-radius: 13px;
   border: 2px solid var(--border-strong);
   background: var(--surface-card);
   font-family: var(--font-display);
-  font-size: 1.35rem;
+  font-size: 1.4rem;
   font-weight: 700;
   color: var(--ink-primary);
-  box-shadow: 0 3px 0 var(--border-soft);
+  box-shadow: 0 4px 0 var(--border-soft);
   cursor: pointer;
-  transition: transform 100ms var(--ease-spring), border-color 120ms ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 110ms var(--ease-spring), border-color 120ms ease, box-shadow 110ms ease, opacity 120ms ease;
 }
 
-.cm-key:hover {
-  transform: translateY(-2px);
-  border-color: var(--compute);
+/* Tactile carved maple wooden tile (tray + floating drag ghost) */
+.cm-wood-tile {
+  border: 2px solid #B57D35;
+  background:
+    repeating-linear-gradient(
+      -8deg,
+      rgba(160, 108, 42, 0.05) 0px,
+      rgba(160, 108, 42, 0.05) 2px,
+      transparent 2px,
+      transparent 7px
+    ),
+    linear-gradient(168deg, #FFF8E6 0%, #F5DFB3 52%, #E6C487 100%);
+  color: #3D2309;
+  text-shadow: 0 1px 0 rgba(255, 249, 235, 0.9);
+  box-shadow:
+    0 5px 0 #8E5C1E,
+    0 7px 12px rgba(74, 46, 12, 0.2),
+    inset 0 2px 0 rgba(255, 255, 255, 0.84),
+    inset 0 -2px 3px rgba(142, 92, 30, 0.16);
+  cursor: grab;
 }
 
-.cm-key:active {
-  transform: translateY(1px);
+/* Subtle top grip pips signaling pick-up / draggable affordance */
+.cm-wood-tile::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(142, 92, 30, 0.28);
+  pointer-events: none;
+}
+
+.cm-tile-num {
+  margin-top: 2px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.cm-key.cm-wood-tile:hover:not(:disabled) {
+  transform: translateY(-3px);
+  border-color: #9A631D;
+  box-shadow:
+    0 7px 0 #8E5C1E,
+    0 10px 16px rgba(74, 46, 12, 0.24),
+    inset 0 2px 0 rgba(255, 255, 255, 0.9);
+}
+
+.cm-key.cm-wood-tile:active:not(:disabled) {
+  transform: translateY(2px);
+  cursor: grabbing;
+  box-shadow:
+    0 2px 0 #8E5C1E,
+    0 3px 6px rgba(74, 46, 12, 0.18),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.78);
+}
+
+.cm-key.is-dragging-source {
+  opacity: 0.48;
+  transform: scale(0.94);
+}
+
+.cm-key:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .cm-key.cm-erase {
-  background: var(--surface-subtle);
-  color: var(--ink-secondary);
+  background: linear-gradient(180deg, #FBF8F3 0%, #ECE4D6 100%);
+  border-color: #B8A994;
+  box-shadow: 0 5px 0 #958672, 0 6px 10px rgba(59, 40, 22, 0.12);
+  color: #5C4B3B;
+}
+
+.cm-key.cm-erase:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #8F7E68;
+}
+
+.cm-key.cm-erase:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #958672;
+}
+
+/* Floating dragged wooden tile riding smoothly under cursor/finger */
+.cm-drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 13px;
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 9999;
+  transform: translate(-50%, -50%) scale(1.12) rotate(-3deg);
+  box-shadow:
+    0 6px 0 #8E5C1E,
+    0 18px 28px rgba(59, 36, 10, 0.34),
+    inset 0 2px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 90ms ease, opacity 90ms ease;
+}
+
+.cm-drag-ghost.is-off-board {
+  opacity: 0.68;
+  transform: translate(-50%, -50%) scale(0.9) rotate(6deg);
 }
 
 .cm-actions {
@@ -2814,6 +3111,13 @@
   gap: 10px;
   flex-wrap: wrap;
   justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-empty-slot,
+  .cm-placed-tile.is-just-placed {
+    animation: none;
+  }
 }
 
 /* ---------- New Game: Traffic Jam (Analyze — Rush Hour) ---------- */
@@ -3696,14 +4000,57 @@
     font-size: 0.84rem;
   }
 
+  .cm-wrap {
+    gap: 8px;
+  }
+
   .cm-board {
-    max-width: 296px;
+    max-width: 286px;
+  }
+
+  .cm-board.size-3 {
+    max-width: 256px;
+  }
+
+  .cm-board.size-5 {
+    max-width: 294px;
+  }
+
+  .cm-board.size-5 .cm-val {
+    font-size: 1.1rem;
+  }
+
+  .cm-tray-wrap {
+    padding: 6px 8px 9px;
+    gap: 5px;
+    border-radius: 15px;
+  }
+
+  .cm-tray-hint {
+    font-size: 0.69rem;
+  }
+
+  .cm-numpad {
+    gap: 6px;
   }
 
   .cm-key {
     min-width: 44px;
     min-height: 44px;
-    font-size: 1.15rem;
+    font-size: 1.18rem;
+    border-radius: 11px;
+  }
+
+  .cm-drag-ghost {
+    width: 50px;
+    height: 50px;
+    font-size: 1.35rem;
+  }
+
+  .cm-actions .btn {
+    min-height: 38px;
+    padding: 6px 14px;
+    font-size: 0.84rem;
   }
 
   .tbl-wrap {
