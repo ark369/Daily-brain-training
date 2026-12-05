@@ -22,17 +22,17 @@ export const meta = {
 };
 
 const VEHICLE_PALETTE = [
-  { name: 'Teal Van', bg: '#2E9690', border: '#1A5E5A', roof: '#5BC2BB' },
-  { name: 'Gold Taxi', bg: '#E8A825', border: '#9E6D08', roof: '#F7CE68' },
-  { name: 'Sage Bus', bg: '#489A63', border: '#27633B', roof: '#7BC893' },
-  { name: 'Cobalt Coupe', bg: '#4A7BC7', border: '#294D88', roof: '#7EA8E5' },
-  { name: 'Plum Truck', bg: '#845FA8', border: '#543870', roof: '#AF8CD1' },
-  { name: 'Apricot Jeep', bg: '#E68443', border: '#9E4D19', roof: '#F5AE7C' },
-  { name: 'Slate Camper', bg: '#5B6A82', border: '#333E52', roof: '#8B9BB5' },
-  { name: 'Mint Mini', bg: '#3BA88C', border: '#1F6D59', roof: '#76D4BC' },
-  { name: 'Berry Van', bg: '#C65A7D', border: '#82304C', roof: '#E58DAA' },
-  { name: 'Ochre Truck', bg: '#C28A32', border: '#7D5514', roof: '#E2B466' },
-  { name: 'Sky Sedan', bg: '#4E9EC2', border: '#2B6885', roof: '#87C8E6' },
+  { name: 'Teal Van', bg: '#2B9A94', border: '#155C58', roof: '#65CFC8', style: 'van' },
+  { name: 'Gold Taxi', bg: '#F0AE24', border: '#9A6806', roof: '#FCD977', style: 'taxi' },
+  { name: 'Sage Bus', bg: '#439E61', border: '#215E35', roof: '#7FD199', style: 'bus' },
+  { name: 'Cobalt Coupe', bg: '#457BD1', border: '#234987', roof: '#85B1F0', style: 'coupe' },
+  { name: 'Plum Truck', bg: '#865EB0', border: '#4E326E', roof: '#B894DE', style: 'truck' },
+  { name: 'Apricot Jeep', bg: '#EA813D', border: '#994713', roof: '#FAB482', style: 'van' },
+  { name: 'Slate Camper', bg: '#5B6C87', border: '#2E3A4F', roof: '#93A5C2', style: 'van' },
+  { name: 'Mint Mini', bg: '#34AD8F', border: '#196955', roof: '#7AE0C7', style: 'coupe' },
+  { name: 'Berry Van', bg: '#CC587F', border: '#802B48', roof: '#EB92B1', style: 'van' },
+  { name: 'Ochre Truck', bg: '#C98C2B', border: '#7A4F0C', roof: '#EBC073', style: 'truck' },
+  { name: 'Sky Sedan', bg: '#459EC7', border: '#216382', roof: '#8AD0EE', style: 'coupe' },
 ];
 
 export function buildOccupancyGrid(size, vehicles, pos) {
@@ -445,6 +445,172 @@ export function generateSession(tier = 1, profile = null) {
   return rounds;
 }
 
+function renderVehicleSvg(v, isTarget) {
+  const { bg, border, roof } = v.color;
+  const style = isTarget ? 'hero' : v.len >= 3 ? (v.color.style === 'bus' ? 'bus' : 'truck') : v.color.style || 'coupe';
+  const lenUnits = v.len * 100;
+
+  let inner = '';
+
+  if (v.len >= 3) {
+    if (style === 'bus') {
+      // Friendly 3-unit streamlined toy city bus
+      inner = `
+        <rect x="34" y="8" width="32" height="12" rx="4" fill="#1E293B"/>
+        <rect x="34" y="80" width="32" height="12" rx="4" fill="#1E293B"/>
+        <rect x="134" y="8" width="32" height="12" rx="4" fill="#1E293B"/>
+        <rect x="134" y="80" width="32" height="12" rx="4" fill="#1E293B"/>
+        <rect x="230" y="8" width="32" height="12" rx="4" fill="#1E293B"/>
+        <rect x="230" y="80" width="32" height="12" rx="4" fill="#1E293B"/>
+        <rect x="12" y="18" width="278" height="72" rx="18" fill="rgba(15,23,42,0.18)"/>
+        <rect x="10" y="14" width="280" height="72" rx="18" fill="${bg}" stroke="${border}" stroke-width="4.5"/>
+        <rect x="16" y="18" width="266" height="11" rx="5.5" fill="rgba(255,255,255,0.22)"/>
+        <rect x="36" y="23" width="214" height="54" rx="10" fill="${roof}" stroke="${border}" stroke-width="2.6"/>
+        <rect x="64" y="34" width="38" height="32" rx="7" fill="rgba(255,253,245,0.52)" stroke="${border}" stroke-width="2"/>
+        <rect x="126" y="34" width="38" height="32" rx="7" fill="rgba(255,253,245,0.52)" stroke="${border}" stroke-width="2"/>
+        <rect x="188" y="34" width="38" height="32" rx="7" fill="rgba(255,253,245,0.52)" stroke="${border}" stroke-width="2"/>
+        <rect x="255" y="22" width="24" height="56" rx="7" fill="#BAE6FD" stroke="#1E293B" stroke-width="2.5"/>
+        <line x1="261" y1="27" x2="273" y2="39" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="0.8"/>
+        <rect x="17" y="26" width="14" height="48" rx="5" fill="#93C5FD" stroke="#1E293B" stroke-width="2.2"/>
+        <rect x="281" y="22" width="8" height="15" rx="3" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.6"/>
+        <rect x="281" y="63" width="8" height="15" rx="3" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.6"/>
+        <rect x="11" y="23" width="6" height="15" rx="2.5" fill="#FCA5A5"/>
+        <rect x="11" y="62" width="6" height="15" rx="2.5" fill="#FCA5A5"/>
+      `;
+    } else {
+      // 3-unit Cargo Delivery Truck (trailer + hitch + cab!)
+      inner = `
+        <rect x="34" y="8" width="30" height="12" rx="4" fill="#1E293B"/>
+        <rect x="34" y="80" width="30" height="12" rx="4" fill="#1E293B"/>
+        <rect x="92" y="8" width="30" height="12" rx="4" fill="#1E293B"/>
+        <rect x="92" y="80" width="30" height="12" rx="4" fill="#1E293B"/>
+        <rect x="234" y="9" width="30" height="12" rx="4" fill="#1E293B"/>
+        <rect x="234" y="79" width="30" height="12" rx="4" fill="#1E293B"/>
+        <rect x="12" y="18" width="194" height="74" rx="12" fill="rgba(15,23,42,0.18)"/>
+        <rect x="212" y="20" width="76" height="68" rx="16" fill="rgba(15,23,42,0.18)"/>
+        <rect x="196" y="34" width="22" height="32" rx="5" fill="#334155" stroke="#1E293B" stroke-width="2.4"/>
+        <rect x="10" y="13" width="192" height="74" rx="11" fill="${bg}" stroke="${border}" stroke-width="4.5"/>
+        <rect x="18" y="20" width="176" height="60" rx="7" fill="#FFFBF2" opacity="0.88" stroke="${border}" stroke-width="2"/>
+        <g stroke="${roof}" stroke-width="3.2" stroke-linecap="round">
+          <line x1="48" y1="26" x2="48" y2="74"/><line x1="84" y1="26" x2="84" y2="74"/>
+          <line x1="120" y1="26" x2="120" y2="74"/><line x1="156" y1="26" x2="156" y2="74"/>
+        </g>
+        <rect x="11" y="21" width="6" height="14" rx="2.5" fill="#FCA5A5"/>
+        <rect x="11" y="65" width="6" height="14" rx="2.5" fill="#FCA5A5"/>
+        <rect x="210" y="16" width="78" height="68" rx="15" fill="${bg}" stroke="${border}" stroke-width="4.5"/>
+        <rect x="217" y="24" width="32" height="52" rx="8" fill="${roof}" stroke="${border}" stroke-width="2"/>
+        <rect x="252" y="22" width="23" height="56" rx="7" fill="#BAE6FD" stroke="#1E293B" stroke-width="2.4"/>
+        <line x1="258" y1="28" x2="269" y2="40" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" opacity="0.85"/>
+        <rect x="246" y="10" width="9" height="7" rx="3" fill="${border}"/>
+        <rect x="246" y="83" width="9" height="7" rx="3" fill="${border}"/>
+        <rect x="280" y="23" width="8" height="14" rx="3" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.6"/>
+        <rect x="280" y="63" width="8" height="14" rx="3" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.6"/>
+      `;
+    }
+  } else if (style === 'hero') {
+    // Hero Crimson Toy Sports Roadster with twin racing stripes & golden star!
+    inner = `
+      <rect x="34" y="8" width="34" height="13" rx="4.5" fill="#1E293B"/>
+      <rect x="34" y="79" width="34" height="13" rx="4.5" fill="#1E293B"/>
+      <rect x="132" y="8" width="34" height="13" rx="4.5" fill="#1E293B"/>
+      <rect x="132" y="79" width="34" height="13" rx="4.5" fill="#1E293B"/>
+      <rect x="12" y="19" width="178" height="70" rx="24" fill="rgba(15,23,42,0.2)"/>
+      <rect x="10" y="14" width="180" height="72" rx="24" fill="#E64430" stroke="#8A1C0F" stroke-width="4.5"/>
+      <rect x="18" y="19" width="162" height="11" rx="5.5" fill="rgba(255,255,255,0.22)"/>
+      <rect x="15" y="40" width="170" height="6.5" rx="3" fill="#FFFDF8" opacity="0.92"/>
+      <rect x="15" y="53.5" width="170" height="6.5" rx="3" fill="#FFFDF8" opacity="0.92"/>
+      <rect x="122" y="9" width="10" height="7" rx="3" fill="#8A1C0F"/>
+      <rect x="122" y="84" width="10" height="7" rx="3" fill="#8A1C0F"/>
+      <rect x="33" y="25" width="22" height="50" rx="8" fill="#7DD3FC" stroke="#1E293B" stroke-width="2.4"/>
+      <path d="M122 22 H142 Q152 22 152 34 V66 Q152 78 142 78 H122 Z" fill="#BAE6FD" stroke="#1E293B" stroke-width="2.6"/>
+      <line x1="130" y1="28" x2="144" y2="43" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" opacity="0.88"/>
+      <rect x="52" y="23" width="74" height="54" rx="14" fill="#FF6F59" stroke="#8A1C0F" stroke-width="2.8"/>
+      <path d="M89 33L93.5 43.2L104.5 44.3L96.2 51.6L98.5 62.5L89 56.8L79.5 62.5L81.8 51.6L73.5 44.3L84.5 43.2Z"
+            fill="#FDE047" stroke="#854D0E" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="179" y="22" width="10" height="16" rx="4" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.8"/>
+      <rect x="179" y="62" width="10" height="16" rx="4" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.8"/>
+      <rect x="11" y="24" width="6" height="15" rx="3" fill="#FCA5A5"/>
+      <rect x="11" y="61" width="6" height="15" rx="3" fill="#FCA5A5"/>
+    `;
+  } else if (style === 'taxi') {
+    // Classic Gold City Taxi with checkered hood stripe & roof sign!
+    inner = `
+      <rect x="34" y="8" width="32" height="12" rx="4" fill="#1E293B"/>
+      <rect x="34" y="80" width="32" height="12" rx="4" fill="#1E293B"/>
+      <rect x="134" y="8" width="32" height="12" rx="4" fill="#1E293B"/>
+      <rect x="134" y="80" width="32" height="12" rx="4" fill="#1E293B"/>
+      <rect x="12" y="18" width="178" height="72" rx="20" fill="rgba(15,23,42,0.18)"/>
+      <rect x="10" y="14" width="180" height="72" rx="20" fill="${bg}" stroke="${border}" stroke-width="4.5"/>
+      <g fill="#1E293B" opacity="0.82">
+        <rect x="155" y="24" width="8" height="9"/><rect x="163" y="33" width="8" height="9"/>
+        <rect x="155" y="42" width="8" height="9"/><rect x="163" y="51" width="8" height="9"/>
+        <rect x="155" y="60" width="8" height="9"/><rect x="163" y="69" width="8" height="7"/>
+      </g>
+      <rect x="32" y="25" width="22" height="50" rx="7" fill="#93C5FD" stroke="#1E293B" stroke-width="2.4"/>
+      <rect x="124" y="23" width="26" height="54" rx="8" fill="#BAE6FD" stroke="#1E293B" stroke-width="2.5"/>
+      <line x1="131" y1="28" x2="143" y2="41" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" opacity="0.85"/>
+      <rect x="52" y="23" width="74" height="54" rx="12" fill="${roof}" stroke="${border}" stroke-width="2.6"/>
+      <rect x="81" y="33" width="16" height="34" rx="5" fill="#FFFDF8" stroke="#1E293B" stroke-width="2.2"/>
+      <rect x="85.5" y="40" width="7" height="20" rx="2.5" fill="#F59E0B"/>
+      <rect x="180" y="22" width="9" height="15" rx="3.5" fill="#FEF9C3" stroke="#CA8A04" stroke-width="1.6"/>
+      <rect x="180" y="63" width="9" height="15" rx="3.5" fill="#FEF9C3" stroke="#CA8A04" stroke-width="1.6"/>
+      <rect x="11" y="24" width="6" height="14" rx="2.5" fill="#FCA5A5"/>
+      <rect x="11" y="62" width="6" height="14" rx="2.5" fill="#FCA5A5"/>
+    `;
+  } else if (style === 'van') {
+    // Playful Adventure Van / Jeep with roof rack & rear spare wheel!
+    inner = `
+      <rect x="34" y="8" width="32" height="12" rx="4" fill="#1E293B"/>
+      <rect x="34" y="80" width="32" height="12" rx="4" fill="#1E293B"/>
+      <rect x="134" y="8" width="32" height="12" rx="4" fill="#1E293B"/>
+      <rect x="134" y="80" width="32" height="12" rx="4" fill="#1E293B"/>
+      <rect x="5" y="34" width="10" height="32" rx="4" fill="#1E293B"/>
+      <rect x="14" y="18" width="176" height="72" rx="16" fill="rgba(15,23,42,0.18)"/>
+      <rect x="12" y="14" width="178" height="72" rx="16" fill="${bg}" stroke="${border}" stroke-width="4.5"/>
+      <rect x="18" y="18" width="164" height="10" rx="5" fill="rgba(255,255,255,0.2)"/>
+      <rect x="136" y="22" width="26" height="56" rx="7" fill="#BAE6FD" stroke="#1E293B" stroke-width="2.5"/>
+      <line x1="143" y1="27" x2="155" y2="40" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" opacity="0.85"/>
+      <rect x="28" y="23" width="106" height="54" rx="10" fill="${roof}" stroke="${border}" stroke-width="2.5"/>
+      <line x1="52" y1="25" x2="52" y2="75" stroke="${border}" stroke-width="4" stroke-linecap="round" opacity="0.72"/>
+      <line x1="104" y1="25" x2="104" y2="75" stroke="${border}" stroke-width="4" stroke-linecap="round" opacity="0.72"/>
+      <rect x="64" y="33" width="28" height="34" rx="6" fill="rgba(255,255,255,0.45)" stroke="${border}" stroke-width="1.8"/>
+      <rect x="130" y="9" width="9" height="7" rx="3" fill="${border}"/>
+      <rect x="130" y="84" width="9" height="7" rx="3" fill="${border}"/>
+      <rect x="181" y="22" width="8" height="15" rx="3" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.6"/>
+      <rect x="181" y="63" width="8" height="15" rx="3" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.6"/>
+      <rect x="13" y="23" width="6" height="14" rx="2.5" fill="#FCA5A5"/>
+      <rect x="13" y="63" width="6" height="14" rx="2.5" fill="#FCA5A5"/>
+    `;
+  } else {
+    // Cozy Rounded Toy Coupe / Sedan
+    inner = `
+      <rect x="34" y="8" width="32" height="12" rx="4" fill="#1E293B"/>
+      <rect x="34" y="80" width="32" height="12" rx="4" fill="#1E293B"/>
+      <rect x="134" y="8" width="32" height="12" rx="4" fill="#1E293B"/>
+      <rect x="134" y="80" width="32" height="12" rx="4" fill="#1E293B"/>
+      <rect x="12" y="18" width="178" height="72" rx="23" fill="rgba(15,23,42,0.18)"/>
+      <rect x="10" y="14" width="180" height="72" rx="23" fill="${bg}" stroke="${border}" stroke-width="4.5"/>
+      <rect x="18" y="19" width="162" height="11" rx="5.5" fill="rgba(255,255,255,0.22)"/>
+      <rect x="122" y="9" width="9" height="7" rx="3" fill="${border}"/>
+      <rect x="122" y="84" width="9" height="7" rx="3" fill="${border}"/>
+      <rect x="34" y="26" width="22" height="48" rx="8" fill="#93C5FD" stroke="#1E293B" stroke-width="2.4"/>
+      <rect x="124" y="23" width="26" height="54" rx="8" fill="#BAE6FD" stroke="#1E293B" stroke-width="2.5"/>
+      <line x1="131" y1="28" x2="143" y2="41" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" opacity="0.85"/>
+      <rect x="54" y="24" width="72" height="52" rx="14" fill="${roof}" stroke="${border}" stroke-width="2.6"/>
+      <rect x="66" y="31" width="46" height="9" rx="4.5" fill="rgba(255,255,255,0.38)"/>
+      <rect x="180" y="22" width="9" height="15" rx="3.5" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.6"/>
+      <rect x="180" y="63" width="9" height="15" rx="3.5" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.6"/>
+      <rect x="11" y="24" width="6" height="14" rx="2.5" fill="#FCA5A5"/>
+      <rect x="11" y="62" width="6" height="14" rx="2.5" fill="#FCA5A5"/>
+    `;
+  }
+
+  if (v.dir === 'V') {
+    return `<svg class="tj-car-svg" viewBox="0 0 100 ${lenUnits}" aria-hidden="true"><g transform="translate(100 0) rotate(90)">${inner}</g></svg>`;
+  }
+  return `<svg class="tj-car-svg" viewBox="0 0 ${lenUnits} 100" aria-hidden="true">${inner}</svg>`;
+}
+
 export function renderRound(container, round, callbacks) {
   let solved = false;
   let usedHint = false;
@@ -453,6 +619,7 @@ export function renderRound(container, round, callbacks) {
   const history = [];
   let selectedIdx = 0;
   let hintMove = null;
+  let victoryTimer = null;
 
   const wrap = document.createElement('div');
   wrap.className = 'tj-wrap';
@@ -468,6 +635,35 @@ export function renderRound(container, round, callbacks) {
   board.className = `tj-board size-${n}`;
   board.style.setProperty('--tj-n', String(n));
   stageRow.appendChild(board);
+
+  // Static parking lot courtyard bays (built once!)
+  const lotBg = document.createElement('div');
+  lotBg.className = 'tj-lot-bg';
+  lotBg.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+  lotBg.style.gridTemplateRows = `repeat(${n}, 1fr)`;
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const bay = document.createElement('div');
+      bay.className = `tj-bay${r === round.exitRow ? ' is-exit-lane' : ''}`;
+      if (r === round.exitRow && c === n - 1) {
+        bay.innerHTML = `<span class="tj-exit-chevrons" aria-hidden="true">››</span>`;
+      }
+      lotBg.appendChild(bay);
+    }
+  }
+  board.appendChild(lotBg);
+
+  // Open curb cutout on the right wall aligned cleanly with exitRow!
+  const exitOpening = document.createElement('div');
+  exitOpening.className = 'tj-exit-opening';
+  exitOpening.style.top = `${(round.exitRow / n) * 100}%`;
+  exitOpening.style.height = `${(1 / n) * 100}%`;
+  board.appendChild(exitOpening);
+
+  // Sleek unified lane slide-track layer (updated cleanly without touching cars)
+  const guidesLayer = document.createElement('div');
+  guidesLayer.className = 'tj-guides-layer';
+  board.appendChild(guidesLayer);
 
   // Exit Gate aligned cleanly with exitRow!
   const exitGate = document.createElement('div');
@@ -507,6 +703,225 @@ export function renderRound(container, round, callbacks) {
   hintNote.hidden = true;
   wrap.appendChild(hintNote);
 
+  function renderLaneGuides() {
+    guidesLayer.innerHTML = '';
+    if (solved) return;
+
+    const selV = round.vehicles[selectedIdx];
+    const selP = pos[selectedIdx];
+    const bounds = getSlideBounds(n, round.vehicles, pos, selectedIdx);
+
+    // Build up to 2 sleek unified pill rails: before the car & after the car
+    const segments = [];
+    if (bounds.minP < selP) {
+      segments.push({
+        kind: 'before',
+        startCell: bounds.minP,
+        endCell: selP - 1,
+        arrow: selV.dir === 'H' ? '‹' : '⌃',
+      });
+    }
+    if (bounds.maxP > selP) {
+      segments.push({
+        kind: 'after',
+        startCell: selP + selV.len,
+        endCell: bounds.maxP + selV.len - 1,
+        arrow: selV.dir === 'H' ? '›' : '⌄',
+      });
+    }
+
+    for (const seg of segments) {
+      const span = seg.endCell - seg.startCell + 1;
+      const rail = document.createElement('div');
+      rail.className = `tj-lane-rail ${selV.dir === 'H' ? 'dir-h' : 'dir-v'}${selectedIdx === 0 && seg.kind === 'after' && bounds.maxP === n - 2 ? ' is-escape-rail' : ''}`;
+
+      if (selV.dir === 'H') {
+        rail.style.left = `${(seg.startCell / n) * 100}%`;
+        rail.style.top = `${(selV.fixed / n) * 100}%`;
+        rail.style.width = `${(span / n) * 100}%`;
+        rail.style.height = `${(1 / n) * 100}%`;
+      } else {
+        rail.style.left = `${(selV.fixed / n) * 100}%`;
+        rail.style.top = `${(seg.startCell / n) * 100}%`;
+        rail.style.width = `${(1 / n) * 100}%`;
+        rail.style.height = `${(span / n) * 100}%`;
+      }
+
+      const trackInner = document.createElement('div');
+      trackInner.className = 'tj-lane-track';
+      rail.appendChild(trackInner);
+
+      for (let i = 0; i < span; i++) {
+        const cellCoord = seg.startCell + i;
+        const dest = seg.kind === 'before' ? cellCoord : cellCoord - selV.len + 1;
+        const stopBtn = document.createElement('button');
+        stopBtn.type = 'button';
+        stopBtn.className = 'tj-lane-stop';
+        if (hintMove && hintMove.idx === selectedIdx && dest === hintMove.to) {
+          stopBtn.classList.add('is-hint-target');
+        }
+        const r = selV.dir === 'H' ? selV.fixed : cellCoord;
+        const c = selV.dir === 'H' ? cellCoord : selV.fixed;
+        stopBtn.dataset.r = String(r);
+        stopBtn.dataset.c = String(c);
+        stopBtn.setAttribute('aria-label', `Slide ${selV.color.name} to row ${r + 1} col ${c + 1}`);
+        stopBtn.innerHTML = `<span class="tj-stop-pip" aria-hidden="true">${seg.arrow}</span>`;
+        stopBtn.addEventListener('click', () => commitMove(selectedIdx, dest));
+        trackInner.appendChild(stopBtn);
+      }
+
+      guidesLayer.appendChild(rail);
+    }
+  }
+
+  function getVehicleLabel(v, isTarget) {
+    if (isTarget) return 'Red Car';
+    const colorWord = (v.color.name || 'Blue').split(' ')[0];
+    if (v.len >= 3) return v.color.style === 'bus' ? `${colorWord} Bus` : `${colorWord} Truck`;
+    if (v.color.style === 'taxi') return `${colorWord} Taxi`;
+    if (v.color.style === 'van') return `${colorWord} Van`;
+    return `${colorWord} Car`;
+  }
+
+  // Persistent vehicle DOM nodes (built ONCE so glides & escapes are 100% silky!)
+  const carEls = round.vehicles.map((v, idx) => {
+    const car = document.createElement('div');
+    car.className = `tj-car ${v.dir === 'H' ? 'dir-h' : 'dir-v'}${idx === 0 ? ' is-target-car' : ''}`;
+    car.dataset.carIdx = String(idx);
+    car.setAttribute('role', 'button');
+    car.setAttribute('tabindex', '0');
+    car.setAttribute(
+      'aria-label',
+      `${getVehicleLabel(v, idx === 0)}, ${v.dir === 'H' ? 'horizontal' : 'vertical'}, length ${v.len}`
+    );
+    car.style.width = `${((v.dir === 'H' ? v.len : 1) / n) * 100}%`;
+    car.style.height = `${((v.dir === 'H' ? 1 : v.len) / n) * 100}%`;
+    car.innerHTML = renderVehicleSvg(v, idx === 0);
+
+    // Butter-smooth pointer drag + instant lane guide update + zero-sticky Red Car escape!
+    car.addEventListener('pointerdown', (e) => {
+      if (solved) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+
+      if (selectedIdx !== idx) {
+        selectedIdx = idx;
+        syncVehicles();
+        renderLaneGuides();
+      }
+
+      const rect = board.getBoundingClientRect();
+      const cellPx = rect.width / n;
+      const bounds = getSlideBounds(n, round.vehicles, pos, idx);
+      const canEscapeNow = idx === 0 && bounds.maxP === n - 2;
+      const maxDragP = canEscapeNow ? bounds.maxP + 0.52 : bounds.maxP;
+      const startClient = v.dir === 'H' ? e.clientX : e.clientY;
+      const origP = pos[idx];
+      let dragged = false;
+      let currentFloatP = origP;
+      let finished = false;
+
+      try {
+        car.setPointerCapture(e.pointerId);
+      } catch {}
+      car.classList.add('is-dragging');
+
+      const detach = () => {
+        if (finished) return;
+        finished = true;
+        car.removeEventListener('pointermove', onMove);
+        car.removeEventListener('pointerup', onUp);
+        car.removeEventListener('pointercancel', onUp);
+        car.classList.remove('is-dragging');
+        try {
+          if (car.hasPointerCapture(e.pointerId)) car.releasePointerCapture(e.pointerId);
+        } catch {}
+      };
+
+      const onMove = (ev) => {
+        if (finished || ev.pointerId !== e.pointerId) return;
+        const curClient = v.dir === 'H' ? ev.clientX : ev.clientY;
+        const deltaPx = curClient - startClient;
+        if (Math.abs(deltaPx) > 5) dragged = true;
+        const rawP = origP + deltaPx / cellPx;
+        currentFloatP = Math.max(bounds.minP, Math.min(maxDragP, rawP));
+        if (v.dir === 'H') {
+          car.style.left = `${(currentFloatP / n) * 100}%`;
+        } else {
+          car.style.top = `${(currentFloatP / n) * 100}%`;
+        }
+
+        // Zero-sticky auto-escape: as soon as the Red Car nose reaches the open exit gateway, launch!
+        if (canEscapeNow && dragged && currentFloatP >= n - 2 - 0.14) {
+          detach();
+          commitMove(0, n - 2);
+        }
+      };
+
+      const onUp = (ev) => {
+        if (finished || ev.pointerId !== e.pointerId) return;
+        detach();
+
+        let snapped = Math.round(currentFloatP);
+        if (canEscapeNow && dragged && currentFloatP >= n - 2 - 0.42) {
+          snapped = n - 2;
+        } else {
+          snapped = Math.max(bounds.minP, Math.min(bounds.maxP, snapped));
+        }
+
+        if (dragged && snapped !== origP) {
+          commitMove(idx, snapped);
+        } else {
+          if (!dragged) callbacks.playClick();
+          syncVehicles();
+          renderLaneGuides();
+        }
+      };
+
+      car.addEventListener('pointermove', onMove);
+      car.addEventListener('pointerup', onUp);
+      car.addEventListener('pointercancel', onUp);
+    });
+
+    board.appendChild(car);
+    return car;
+  });
+
+  function syncVehicles() {
+    round.vehicles.forEach((v, idx) => {
+      const car = carEls[idx];
+      const p = pos[idx];
+      const isEscaped = solved && idx === 0;
+      const drawP = isEscaped ? n - 2 + 0.34 : p;
+
+      car.style.left = `${((v.dir === 'H' ? drawP : v.fixed) / n) * 100}%`;
+      car.style.top = `${((v.dir === 'H' ? v.fixed : drawP) / n) * 100}%`;
+      car.classList.toggle('is-selected', idx === selectedIdx && !solved);
+      car.classList.toggle('is-hint-car', Boolean(hintMove && hintMove.idx === idx && !solved));
+      car.classList.toggle('is-escaped', isEscaped);
+      car.setAttribute('tabindex', solved ? '-1' : '0');
+    });
+  }
+
+  function updateHud() {
+    statsBar.innerHTML = solved
+      ? `<span class="tj-stat-pill">Moves: <strong>${history.length}</strong> · Best: <strong>${round.minMoves}</strong></span>`
+      : `<span class="tj-stat-pill">Moves: <strong>${history.length}</strong></span>`;
+    undoBtn.disabled = solved || history.length === 0;
+    resetBtn.disabled = solved || history.length === 0;
+    hintBtn.disabled = solved;
+    exitGate.classList.toggle('is-solved', solved);
+    exitGate.innerHTML = solved
+      ? `<span class="tj-exit-arrow">EXIT ✓</span>`
+      : `<span class="tj-exit-arrow">EXIT →</span>`;
+  }
+
+  function draw() {
+    updateHud();
+    syncVehicles();
+    renderLaneGuides();
+  }
+
   function commitMove(idx, newP) {
     if (solved || newP === pos[idx]) return;
     history.push(pos.slice());
@@ -518,13 +933,14 @@ export function renderRound(container, round, callbacks) {
 
     if (pos[0] === n - 2) {
       solved = true;
-      undoBtn.disabled = true;
-      resetBtn.disabled = true;
-      hintBtn.disabled = true;
       draw();
       const moveCount = history.length;
       const bonus = moveCount <= round.minMoves ? ' Perfect minimum moves!' : ` (Best possible: ${round.minMoves})`;
-      callbacks.onCorrect(!usedHint, `Clear road! Red Car escaped in ${moveCount} moves.${bonus}`);
+      // Let the Red Car finish its smooth exit glide before mounting the victory banner (zero jolt!)
+      victoryTimer = setTimeout(() => {
+        victoryTimer = null;
+        callbacks.onCorrect(!usedHint, `Clear road! Red Car escaped in ${moveCount} moves.${bonus}`);
+      }, 270);
       return;
     }
     draw();
@@ -561,159 +977,11 @@ export function renderRound(container, round, callbacks) {
       const delta = res.firstMove.to - res.firstMove.from;
       const dirWord = v.dir === 'H' ? (delta > 0 ? 'RIGHT' : 'LEFT') : delta > 0 ? 'DOWN' : 'UP';
       const steps = Math.abs(delta);
-      hintNote.textContent = `💡 Hint: Slide the ${v.color.name} ${dirWord} ${steps} ${steps === 1 ? 'space' : 'spaces'}!`;
+      hintNote.textContent = `💡 Hint: Slide the ${getVehicleLabel(v, res.firstMove.idx === 0)} ${dirWord} ${steps} ${steps === 1 ? 'space' : 'spaces'}!`;
       hintNote.hidden = false;
       draw();
     }
   });
-
-  function draw() {
-    statsBar.innerHTML = solved
-      ? `<span class="tj-stat-pill">Moves: <strong>${history.length}</strong> · Best: <strong>${round.minMoves}</strong></span>`
-      : `<span class="tj-stat-pill">Moves: <strong>${history.length}</strong></span>`;
-    undoBtn.disabled = solved || history.length === 0;
-    resetBtn.disabled = solved || history.length === 0;
-
-    // Remove prior cells & vehicles (keep exitGate)
-    board.querySelectorAll('.tj-cell, .tj-car').forEach((el) => el.remove());
-
-    // Compute reachable lane squares for currently selected vehicle so tap-to-slide works in 1 click!
-    const selBounds = !solved ? getSlideBounds(n, round.vehicles, pos, selectedIdx) : null;
-    const selV = round.vehicles[selectedIdx];
-    const selP = pos[selectedIdx];
-
-    // Background grid squares
-    for (let r = 0; r < n; r++) {
-      for (let c = 0; c < n; c++) {
-        const cell = document.createElement('button');
-        cell.type = 'button';
-        cell.className = 'tj-cell';
-        if (r === round.exitRow) cell.classList.add('is-exit-lane');
-
-        // Check if clicking this empty cell slides the selected vehicle here!
-        let targetPosForCell = null;
-        if (selBounds && !solved) {
-          if (selV.dir === 'H' && r === selV.fixed) {
-            if (c < selP && c >= selBounds.minP) targetPosForCell = c;
-            else if (c >= selP + selV.len && c <= selBounds.maxP + selV.len - 1) targetPosForCell = c - selV.len + 1;
-          } else if (selV.dir === 'V' && c === selV.fixed) {
-            if (r < selP && r >= selBounds.minP) targetPosForCell = r;
-            else if (r >= selP + selV.len && r <= selBounds.maxP + selV.len - 1) targetPosForCell = r - selV.len + 1;
-          }
-        }
-
-        if (targetPosForCell !== null) {
-          cell.classList.add('is-reachable');
-          if (hintMove && hintMove.idx === selectedIdx && targetPosForCell === hintMove.to) {
-            cell.classList.add('is-hint-target');
-          }
-          cell.setAttribute('aria-label', `Slide ${selV.color.name} to row ${r + 1} col ${c + 1}`);
-          const dest = targetPosForCell;
-          cell.addEventListener('click', () => commitMove(selectedIdx, dest));
-        } else {
-          cell.tabIndex = -1;
-          cell.disabled = true;
-        }
-        cell.style.left = `${(c / n) * 100}%`;
-        cell.style.top = `${(r / n) * 100}%`;
-        cell.style.width = `${100 / n}%`;
-        cell.style.height = `${100 / n}%`;
-        board.appendChild(cell);
-      }
-    }
-
-    // Vehicles
-    round.vehicles.forEach((v, idx) => {
-      const p = pos[idx];
-      const car = document.createElement('div');
-      car.className = [
-        'tj-car',
-        v.dir === 'H' ? 'dir-h' : 'dir-v',
-        idx === 0 ? 'is-target-car' : '',
-        idx === selectedIdx && !solved ? 'is-selected' : '',
-        hintMove && hintMove.idx === idx ? 'is-hint-car' : '',
-        solved && idx === 0 ? 'is-escaped' : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-      car.dataset.carIdx = String(idx);
-      car.setAttribute('role', 'button');
-      car.setAttribute('tabindex', solved ? '-1' : '0');
-      car.setAttribute(
-        'aria-label',
-        `${v.color.name}, ${v.dir === 'H' ? 'horizontal' : 'vertical'}, length ${v.len}`
-      );
-
-      const leftPct = ((v.dir === 'H' ? p : v.fixed) / n) * 100;
-      const topPct = ((v.dir === 'H' ? v.fixed : p) / n) * 100;
-      const widthPct = ((v.dir === 'H' ? v.len : 1) / n) * 100;
-      const heightPct = ((v.dir === 'H' ? 1 : v.len) / n) * 100;
-
-      car.style.left = `${leftPct}%`;
-      car.style.top = `${topPct}%`;
-      car.style.width = `${widthPct}%`;
-      car.style.height = `${heightPct}%`;
-
-      car.innerHTML = `
-        <div class="tj-car-body" style="background:${v.color.bg};border-color:${v.color.border};">
-          <div class="tj-car-roof" style="background:${v.color.roof};">
-            ${idx === 0 ? '<span class="tj-car-star">★</span>' : ''}
-          </div>
-          <span class="tj-car-axis">${v.dir === 'H' ? '↔' : '↕'}</span>
-        </div>
-      `;
-
-      // Smooth pointer drag along vehicle's constrained lane + click-to-select!
-      car.addEventListener('pointerdown', (e) => {
-        if (solved) return;
-        e.preventDefault();
-        selectedIdx = idx;
-        const rect = board.getBoundingClientRect();
-        const cellPx = rect.width / n;
-        const bounds = getSlideBounds(n, round.vehicles, pos, idx);
-        const startClient = v.dir === 'H' ? e.clientX : e.clientY;
-        const origP = pos[idx];
-        let dragged = false;
-        let currentFloatP = origP;
-
-        car.setPointerCapture(e.pointerId);
-        car.classList.add('is-dragging');
-
-        const onMove = (ev) => {
-          const curClient = v.dir === 'H' ? ev.clientX : ev.clientY;
-          const deltaPx = curClient - startClient;
-          if (Math.abs(deltaPx) > 6) dragged = true;
-          const rawP = origP + deltaPx / cellPx;
-          currentFloatP = Math.max(bounds.minP, Math.min(bounds.maxP, rawP));
-          if (v.dir === 'H') {
-            car.style.left = `${(currentFloatP / n) * 100}%`;
-          } else {
-            car.style.top = `${(currentFloatP / n) * 100}%`;
-          }
-        };
-
-        const onUp = () => {
-          car.removeEventListener('pointermove', onMove);
-          car.removeEventListener('pointerup', onUp);
-          car.removeEventListener('pointercancel', onUp);
-          car.classList.remove('is-dragging');
-          const snapped = Math.round(currentFloatP);
-          if (dragged && snapped !== origP) {
-            commitMove(idx, snapped);
-          } else {
-            callbacks.playClick();
-            draw();
-          }
-        };
-
-        car.addEventListener('pointermove', onMove);
-        car.addEventListener('pointerup', onUp);
-        car.addEventListener('pointercancel', onUp);
-      });
-
-      board.appendChild(car);
-    });
-  }
 
   // Keyboard arrow nudge for selected vehicle
   const onKey = (e) => {
@@ -738,7 +1006,13 @@ export function renderRound(container, round, callbacks) {
   };
   window.addEventListener('keydown', onKey);
   if (callbacks.registerCleanup) {
-    callbacks.registerCleanup(() => window.removeEventListener('keydown', onKey));
+    callbacks.registerCleanup(() => {
+      window.removeEventListener('keydown', onKey);
+      if (victoryTimer) {
+        clearTimeout(victoryTimer);
+        victoryTimer = null;
+      }
+    });
   }
 
   draw();
