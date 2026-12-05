@@ -390,13 +390,13 @@ function makeTrafficRound(tier, excludeSigs = new Set()) {
       exitRow: 2,
       vehicles: [
         { id: 0, dir: 'H', len: 2, fixed: 2, color: { name: 'Red Car', bg: '#E45238', border: '#942815', roof: '#FF8D78' } },
-        { id: 1, dir: 'V', len: 3, fixed: 2, color: VEHICLE_PALETTE[0] },
-        { id: 2, dir: 'H', len: 2, fixed: 4, color: VEHICLE_PALETTE[1] },
+        { id: 1, dir: 'H', len: 2, fixed: 1, color: VEHICLE_PALETTE[0] },
+        { id: 2, dir: 'H', len: 2, fixed: 0, color: VEHICLE_PALETTE[1] },
         { id: 3, dir: 'V', len: 2, fixed: 4, color: VEHICLE_PALETTE[2] },
-        { id: 4, dir: 'H', len: 2, fixed: 0, color: VEHICLE_PALETTE[3] },
-        { id: 5, dir: 'V', len: 2, fixed: 3, color: VEHICLE_PALETTE[4] },
+        { id: 4, dir: 'H', len: 3, fixed: 4, color: VEHICLE_PALETTE[3] },
+        { id: 5, dir: 'V', len: 2, fixed: 2, color: VEHICLE_PALETTE[4] },
       ],
-      initialPos: [0, 1, 1, 2, 1, 1],
+      initialPos: [0, 1, 0, 1, 1, 2],
     },
   };
   const fb = fbSpecs[tier] || fbSpecs[1];

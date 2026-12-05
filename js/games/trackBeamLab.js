@@ -301,12 +301,13 @@ export function traceBeam(grid) {
   }
 
   const segments = [];
+  const impacts = [];
   const hitTargets = new Set();
   const hitStars = new Set();
   const hitMirrors = new Set();
 
   if (!emitter) {
-    return { solved: false, segments, hitTargets, hitStars, hitMirrors, totalTargets, totalStars };
+    return { solved: false, segments, impacts, emitter, hitTargets, hitStars, hitMirrors, totalTargets, totalStars };
   }
 
   const visited = new Set();
@@ -318,23 +319,33 @@ export function traceBeam(grid) {
     if (visited.has(stateKey)) continue;
     visited.add(stateKey);
 
+    const fromEmitter = r === emitter.r && c === emitter.c;
+    const srcType = grid[r][c].type;
+    const fromMirror = srcType === 'mirror' || srcType === 'splitter';
     const nr = r + DR[dir];
     const nc = c + DC[dir];
 
     if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) {
       // Beam exits edge neatly to cell boundary
-      segments.push({ r1: r, c1: c, r2: r + DR[dir] * 0.48, c2: c + DC[dir] * 0.48 });
+      const endR = r + DR[dir] * 0.49;
+      const endC = c + DC[dir] * 0.49;
+      segments.push({ r1: r, c1: c, r2: endR, c2: endC, dir, fromEmitter, fromMirror });
+      impacts.push({ r: endR, c: endC, dir, kind: 'edge' });
       continue;
     }
 
     const nextCell = grid[nr][nc];
     if (nextCell.type === 'wall' || nextCell.type === 'emitter') {
-      segments.push({ r1: r, c1: c, r2: r + DR[dir] * 0.5, c2: c + DC[dir] * 0.5 });
+      const stopDist = nextCell.type === 'wall' ? 0.57 : 0.5;
+      const endR = r + DR[dir] * stopDist;
+      const endC = c + DC[dir] * stopDist;
+      segments.push({ r1: r, c1: c, r2: endR, c2: endC, dir, fromEmitter, fromMirror });
+      impacts.push({ r: endR, c: endC, dir, kind: 'wall' });
       continue;
     }
 
     // Beam reaches center of (nr, nc)
-    segments.push({ r1: r, c1: c, r2: nr, c2: nc });
+    segments.push({ r1: r, c1: c, r2: nr, c2: nc, dir, fromEmitter, fromMirror });
 
     if (nextCell.type === 'target') {
       hitTargets.add(`${nr},${nc}`);
@@ -364,7 +375,7 @@ export function traceBeam(grid) {
   }
 
   const solved = totalTargets > 0 && hitTargets.size === totalTargets && hitStars.size === totalStars;
-  return { solved, segments, hitTargets, hitStars, hitMirrors, totalTargets, totalStars };
+  return { solved, segments, impacts, emitter, hitTargets, hitStars, hitMirrors, totalTargets, totalStars };
 }
 
 function orientForBounce(inDir, outDir) {
@@ -591,11 +602,11 @@ function makeBeamRound(tier) {
         ? 'Split the Laser to light up BOTH Crystals!'
         : 'Bounce the Laser through the Star to the Crystal!',
       speakPrompt: isT4
-        ? 'Tap mirrors and the beam splitter to flip them, then tap Fire Beam to light up both crystal targets!'
-        : 'Tap mirrors to flip them forty-five degrees, trace the bounce in your head, and tap Fire Beam!',
+        ? 'The laser is live! Tap the glowing cyan mirrors and purple beam splitter to bounce light through the star and light up both crystals!'
+        : 'The laser is live! Tap the glowing cyan mirrors to flip them until the beam shines through the star and lights up the crystal!',
       strategyTip: isT4
-        ? 'Remember: a dashed Beam Splitter sends light BOTH straight through AND 90° sideways! Trace each branch to its Crystal.'
-        : 'A "/" mirror sends a rightward beam UP and a downward beam LEFT. Trace from the emitter one bounce at a time before firing!',
+        ? 'The purple Beam Splitter sends the live laser BOTH straight through AND 90° sideways! Tap any glowing tile to flip it and watch both beams move live.'
+        : 'Follow the live golden laser to the first mirror! Tap any glowing cyan mirror tile to flip its 45° angle and watch the beam bounce in a new direction.',
     };
   }
 
@@ -622,8 +633,8 @@ function makeBeamRound(tier) {
     mirrorCount: 3,
     signature: `beam-fb-${tier}`,
     prompt: 'Bounce the Laser through the Star to the Crystal!',
-    speakPrompt: 'Tap the mirrors to flip them, then tap Fire Beam!',
-    strategyTip: 'Trace one 90° bounce at a time from the laser nozzle!',
+    speakPrompt: 'The laser is live! Tap the glowing cyan mirrors to bounce the beam through the star to the crystal!',
+    strategyTip: 'Follow the live golden laser and tap any glowing cyan mirror tile to flip its 45° bounce!',
   };
 }
 
@@ -660,70 +671,116 @@ export function generateSession(tier = 1, profile = null) {
 // -------------------------------------------------------------------------
 // SVG Renderers & Interactive Stage
 // -------------------------------------------------------------------------
-function renderTrackCellSvg(cell, isLit) {
-  const railColor = isLit ? '#1F8E87' : '#647082';
-  const railHi = isLit ? '#6EE0D6' : '#A9B4C4';
-  const tieColor = isLit ? '#C88D22' : '#B79C7A';
+function renderRotateBadgeSvg(cx, cy, bgFill, _strokeCol, iconCol) {
+  return `<g transform="translate(${cx} ${cy})" class="tbl-rot-badge">
+    <circle cx="0" cy="0" r="7.5" fill="${bgFill}" opacity="0.55"/>
+    <path d="M0.3 4.8 A4.8 4.8 0 1 1 3.7 -3.0" fill="none" stroke="${iconCol}" stroke-width="2.2" stroke-linecap="round"/>
+    <polygon points="5.6,-0.3 5.5,-5.0 1.3,-2.3" fill="${iconCol}"/>
+  </g>`;
+}
+
+function renderTrackCellSvg(cell, isLit, solved) {
+  const railColor = isLit ? '#168A83' : '#4C5A70';
+  const railHi = isLit ? '#80F3EA' : '#CBD5E1';
+  const tieColor = isLit ? '#D69524' : '#B3824B';
 
   if (cell.type === 'empty') {
-    return `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="2.2" fill="#D5CCB9"/></svg>`;
+    return `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="2.2" fill="#C6C0AC"/></svg>`;
   }
   if (cell.type === 'rock') {
     return `<svg viewBox="0 0 64 64" aria-hidden="true">
-      <circle cx="32" cy="36" r="19" fill="#DCE9DD"/>
-      <polygon points="32,12 46,35 18,35" fill="#468C5A" stroke="#285836" stroke-width="2"/>
-      <polygon points="32,21 49,44 15,44" fill="#59A86E" stroke="#285836" stroke-width="2"/>
-      <rect x="28" y="44" width="8" height="10" rx="2" fill="#8B5E3C"/>
+      <ellipse cx="32" cy="52" rx="16" ry="5" fill="#CFCAB5"/>
+      <rect x="28" y="42" width="8" height="11" rx="2" fill="#7F5539"/>
+      <polygon points="32,20 50,44 14,44" fill="#4FA066" stroke="#235130" stroke-width="2.2" stroke-linejoin="round"/>
+      <polygon points="32,10 46,33 18,33" fill="#3D8953" stroke="#235130" stroke-width="2.2" stroke-linejoin="round"/>
     </svg>`;
   }
   if (cell.type === 'start') {
     return `<svg viewBox="0 0 64 64" aria-hidden="true">
-      <line x1="36" y1="32" x2="64" y2="32" stroke="#1F8E87" stroke-width="10"/>
-      <rect x="8" y="16" width="38" height="32" rx="8" fill="#2E9690" stroke="#165652" stroke-width="2.4"/>
-      <rect x="33" y="21" width="9" height="12" rx="2" fill="#FFF7D6"/>
-      <circle cx="19" cy="48" r="5" fill="#232733"/><circle cx="36" cy="48" r="5" fill="#232733"/>
-      <polygon points="48,24 58,32 48,40" fill="#E9A825"/>
+      <line x1="36" y1="32" x2="64" y2="32" stroke="#168A83" stroke-width="12"/>
+      <line x1="38" y1="32" x2="64" y2="32" stroke="#80F3EA" stroke-width="3" stroke-dasharray="5 5"/>
+      <rect x="13" y="10" width="9" height="9" rx="2.5" fill="#E46B49" stroke="#164E4A" stroke-width="1.8"/>
+      <rect x="6" y="17" width="38" height="30" rx="8" fill="#1F8E87" stroke="#104C48" stroke-width="2.4"/>
+      <rect x="29" y="22" width="10" height="12" rx="2.5" fill="#FFF7D6" stroke="#104C48" stroke-width="1.4"/>
+      <rect x="11" y="23" width="12" height="6" rx="2" fill="#63CEC6"/>
+      <circle cx="17" cy="48" r="5.2" fill="#1F2937"/><circle cx="17" cy="48" r="2" fill="#E5E7EB"/>
+      <circle cx="34" cy="48" r="5.2" fill="#1F2937"/><circle cx="34" cy="48" r="2" fill="#E5E7EB"/>
+      <polygon points="46,22 60,32 46,42" fill="#F5B225" stroke="#784C04" stroke-width="1.8" stroke-linejoin="round"/>
     </svg>`;
   }
   if (cell.type === 'goal') {
     return `<svg viewBox="0 0 64 64" aria-hidden="true">
-      <line x1="0" y1="32" x2="28" y2="32" stroke="${railColor}" stroke-width="10"/>
-      <rect x="18" y="20" width="36" height="30" rx="6" fill="${isLit ? '#3FA45E' : '#E46B49'}" stroke="#232733" stroke-width="2.4"/>
-      <polygon points="14,22 36,9 58,22" fill="#E9A825" stroke="#232733" stroke-width="2.2" stroke-linejoin="round"/>
-      <rect x="30" y="32" width="12" height="18" rx="3" fill="#FFF8E7"/>
+      <line x1="0" y1="32" x2="26" y2="32" stroke="${railColor}" stroke-width="12"/>
+      <line x1="0" y1="32" x2="24" y2="32" stroke="${railHi}" stroke-width="3" stroke-dasharray="5 5"/>
+      <rect x="17" y="22" width="38" height="30" rx="6" fill="${isLit ? '#2EA462' : '#E56946'}" stroke="#1F2937" stroke-width="2.4"/>
+      <polygon points="12,24 36,10 60,24" fill="${isLit ? '#F6C228' : '#F2AE2E'}" stroke="#1F2937" stroke-width="2.2" stroke-linejoin="round"/>
+      <rect x="29" y="34" width="14" height="18" rx="3.5" fill="#FFF8E7" stroke="#1F2937" stroke-width="1.6"/>
+      <circle cx="36" cy="27" r="3.6" fill="#FFF8E7" stroke="#1F2937" stroke-width="1.3"/>
+      ${
+        isLit
+          ? '<path d="M51 6L52.6 10.2L57 10.7L53.6 13.6L54.6 18L51 15.6L47.4 18L48.4 13.6L45 10.7L49.4 10.2Z" fill="#FFD426" stroke="#854D0E" stroke-width="1.2"/>'
+          : ''
+      }
     </svg>`;
   }
 
   // Straight or Curve track inside rotatable group
-  const rotDeg = (cell.rot || 0) * 90;
-  const rivet = cell.locked
-    ? `<circle cx="11" cy="11" r="3.2" fill="#C48B1D" stroke="#6B4A08" stroke-width="1.2"/><circle cx="53" cy="53" r="3.2" fill="#C48B1D" stroke="#6B4A08" stroke-width="1.2"/>`
-    : '';
+  const rot = ((cell.rot || 0) % 4 + 4) % 4;
+  const rotDeg = rot * 90;
+
+  // Bolted steel anchor rivets (Tier 2 locked track) vs. crisp corner rotate icon (interactive)
+  const cornerMarker = cell.locked
+    ? `<g class="tbl-rivets">
+         <circle cx="9.5" cy="9.5" r="3.4" fill="#64748B" stroke="#334155" stroke-width="1.3"/><circle cx="8.7" cy="8.7" r="1.1" fill="#CBD5E1"/>
+         <circle cx="54.5" cy="9.5" r="3.4" fill="#64748B" stroke="#334155" stroke-width="1.3"/><circle cx="53.7" cy="8.7" r="1.1" fill="#CBD5E1"/>
+         <circle cx="9.5" cy="54.5" r="3.4" fill="#64748B" stroke="#334155" stroke-width="1.3"/><circle cx="8.7" cy="53.7" r="1.1" fill="#CBD5E1"/>
+         <circle cx="54.5" cy="54.5" r="3.4" fill="#64748B" stroke="#334155" stroke-width="1.3"/><circle cx="53.7" cy="53.7" r="1.1" fill="#CBD5E1"/>
+       </g>`
+    : !solved
+      ? (() => {
+          const pos =
+            cell.type === 'straight'
+              ? [52, 12]
+              : [
+                  [12, 52],
+                  [12, 12],
+                  [52, 12],
+                  [52, 52],
+                ][rot];
+          return renderRotateBadgeSvg(
+            pos[0],
+            pos[1],
+            isLit ? '#CCFBF1' : '#FEF3C7',
+            isLit ? '#0F766E' : '#C27803',
+            isLit ? '#0F766E' : '#92400E'
+          );
+        })()
+      : '';
 
   if (cell.type === 'straight') {
     return `<svg viewBox="0 0 64 64" aria-hidden="true">
       <g transform="rotate(${rotDeg} 32 32)">
-        <g stroke="${tieColor}" stroke-width="4" stroke-linecap="round">
-          <line x1="12" y1="19" x2="12" y2="45"/><line x1="25" y1="19" x2="25" y2="45"/>
-          <line x1="39" y1="19" x2="39" y2="45"/><line x1="52" y1="19" x2="52" y2="45"/>
+        <g stroke="${tieColor}" stroke-width="4.4" stroke-linecap="round">
+          <line x1="11" y1="18" x2="11" y2="46"/><line x1="25" y1="18" x2="25" y2="46"/>
+          <line x1="39" y1="18" x2="39" y2="46"/><line x1="53" y1="18" x2="53" y2="46"/>
         </g>
-        <line x1="0" y1="25" x2="64" y2="25" stroke="${railColor}" stroke-width="5"/>
-        <line x1="0" y1="39" x2="64" y2="39" stroke="${railColor}" stroke-width="5"/>
-        <line x1="0" y1="32" x2="64" y2="32" stroke="${railHi}" stroke-width="2.5" stroke-dasharray="6 6"/>
+        <line x1="0" y1="24.5" x2="64" y2="24.5" stroke="${railColor}" stroke-width="5.4"/>
+        <line x1="0" y1="39.5" x2="64" y2="39.5" stroke="${railColor}" stroke-width="5.4"/>
+        <line x1="0" y1="32" x2="64" y2="32" stroke="${railHi}" stroke-width="2.8" stroke-dasharray="6 6"/>
       </g>
-      ${rivet}
+      ${cornerMarker}
     </svg>`;
   }
 
   // Curve: base rot=0 connects N(32,0) to E(64,32)
   return `<svg viewBox="0 0 64 64" aria-hidden="true">
     <g transform="rotate(${rotDeg} 32 32)">
-      <path d="M32 0 A32 32 0 0 0 64 32" fill="none" stroke="${tieColor}" stroke-width="22" stroke-dasharray="4 9"/>
-      <path d="M25 0 A39 39 0 0 0 64 39" fill="none" stroke="${railColor}" stroke-width="5"/>
-      <path d="M39 0 A25 25 0 0 0 64 25" fill="none" stroke="${railColor}" stroke-width="5"/>
-      <path d="M32 0 A32 32 0 0 0 64 32" fill="none" stroke="${railHi}" stroke-width="2.4" stroke-dasharray="6 6"/>
+      <path d="M32 0 A32 32 0 0 0 64 32" fill="none" stroke="${tieColor}" stroke-width="23" stroke-dasharray="4.5 8.5"/>
+      <path d="M24.5 0 A39.5 39.5 0 0 0 64 39.5" fill="none" stroke="${railColor}" stroke-width="5.4"/>
+      <path d="M39.5 0 A24.5 24.5 0 0 0 64 24.5" fill="none" stroke="${railColor}" stroke-width="5.4"/>
+      <path d="M32 0 A32 32 0 0 0 64 32" fill="none" stroke="${railHi}" stroke-width="2.6" stroke-dasharray="6 6"/>
     </g>
-    ${rivet}
+    ${cornerMarker}
   </svg>`;
 }
 
@@ -764,7 +821,7 @@ function renderTrackRound(container, round, callbacks) {
           'aria-label',
           cell.locked ? `${cell.type} tile` : `Rotate ${cell.type} track at row ${r + 1} col ${c + 1}`
         );
-        btn.innerHTML = renderTrackCellSvg(cell, isLit);
+        btn.innerHTML = renderTrackCellSvg(cell, isLit, solved);
         if (!cell.locked) {
           btn.addEventListener('click', () => {
             if (solved) return;
@@ -789,72 +846,157 @@ function renderTrackRound(container, round, callbacks) {
   container.appendChild(wrap);
 }
 
-function renderBeamCellSvg(cell, isHit) {
+function renderBeamCellSvg(cell, { isHit, isMirrorHit, solved }) {
   if (cell.type === 'empty') {
-    return `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="2" fill="#D5CCB9"/></svg>`;
-  }
-  if (cell.type === 'wall') {
     return `<svg viewBox="0 0 64 64" aria-hidden="true">
-      <rect x="8" y="8" width="48" height="48" rx="9" fill="#3B4559" stroke="#202736" stroke-width="2.4"/>
-      <line x1="16" y1="24" x2="48" y2="24" stroke="#536079" stroke-width="2"/>
-      <line x1="16" y1="40" x2="48" y2="40" stroke="#536079" stroke-width="2"/>
-      <line x1="32" y1="10" x2="32" y2="24" stroke="#536079" stroke-width="2"/>
-      <line x1="24" y1="24" x2="24" y2="40" stroke="#536079" stroke-width="2"/>
-      <line x1="40" y1="40" x2="40" y2="54" stroke="#536079" stroke-width="2"/>
+      <line x1="28.5" y1="32" x2="35.5" y2="32" stroke="rgba(148,184,228,0.22)" stroke-width="1.4" stroke-linecap="round"/>
+      <line x1="32" y1="28.5" x2="32" y2="35.5" stroke="rgba(148,184,228,0.22)" stroke-width="1.4" stroke-linecap="round"/>
     </svg>`;
   }
+
+  if (cell.type === 'wall') {
+    return `<svg viewBox="0 0 64 64" aria-hidden="true">
+      <rect x="5" y="5" width="54" height="54" rx="8" fill="#5D6F8A" stroke="#1E293B" stroke-width="2.4"/>
+      <rect x="7" y="7" width="50" height="4" rx="2" fill="#94A3B8" opacity="0.72"/>
+      <rect x="7" y="53" width="50" height="4" rx="2" fill="#334155" opacity="0.8"/>
+      <line x1="7" y1="23" x2="57" y2="23" stroke="#243044" stroke-width="2.4"/>
+      <line x1="7" y1="41" x2="57" y2="41" stroke="#243044" stroke-width="2.4"/>
+      <line x1="32" y1="7" x2="32" y2="23" stroke="#243044" stroke-width="2.4"/>
+      <line x1="21" y1="23" x2="21" y2="41" stroke="#243044" stroke-width="2.4"/>
+      <line x1="44" y1="23" x2="44" y2="41" stroke="#243044" stroke-width="2.4"/>
+      <line x1="32" y1="41" x2="32" y2="57" stroke="#243044" stroke-width="2.4"/>
+      <rect x="10" y="10" width="19" height="10" rx="2" fill="#7487A4" opacity="0.55"/>
+      <rect x="24" y="26" width="17" height="12" rx="2" fill="#7487A4" opacity="0.55"/>
+      <rect x="35" y="44" width="19" height="9" rx="2" fill="#4A5B75" opacity="0.55"/>
+    </svg>`;
+  }
+
   if (cell.type === 'emitter') {
     // Base points East (dir=1); rotate by (dir - 1) * 90
     const deg = (cell.dir - 1) * 90;
+    const beamTint = solved ? '#34D399' : '#FFB72B';
+    const beamGlow = solved ? 'rgba(52,211,153,0.34)' : 'rgba(255,183,43,0.34)';
     return `<svg viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="26" fill="${beamGlow}"/>
       <g transform="rotate(${deg} 32 32)">
-        <rect x="10" y="18" width="32" height="28" rx="8" fill="#E46B49" stroke="#8C3118" stroke-width="2.4"/>
-        <rect x="40" y="25" width="12" height="14" rx="3" fill="#2A354B"/>
-        <circle cx="24" cy="32" r="6" fill="#FFE8A3"/>
-        <line x1="53" y1="32" x2="63" y2="32" stroke="#F4B41A" stroke-width="3.5" stroke-dasharray="3 3" stroke-linecap="round"/>
+        <rect x="40" y="23" width="17" height="18" rx="4" fill="#CBD5E1" stroke="#0F172A" stroke-width="2.2"/>
+        <rect x="42" y="25.5" width="13" height="4.2" rx="1.5" fill="#F8FAFC"/>
+        <rect x="6" y="11" width="38" height="42" rx="11" fill="#F1F5F9" stroke="#0F172A" stroke-width="2.4"/>
+        <rect x="11" y="16" width="28" height="32" rx="8" fill="#EF5B3B" stroke="#992B14" stroke-width="2"/>
+        <circle cx="24" cy="32" r="9.5" fill="#7C2D12"/>
+        <circle cx="24" cy="32" r="6.8" fill="${beamTint}"/>
+        <circle cx="24" cy="32" r="3.4" fill="#FFFDF0"/>
+        <polygon points="34,26 42,32 34,38" fill="#FFFDF0" stroke="#7C2D12" stroke-width="1.2" stroke-linejoin="round"/>
+        <circle cx="57.5" cy="32" r="5.6" fill="${beamTint}"/>
+        <circle cx="57.5" cy="32" r="2.8" fill="#FFFFFF"/>
       </g>
     </svg>`;
   }
+
   if (cell.type === 'target') {
+    if (isHit) {
+      return `<svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="27" fill="rgba(52,211,153,0.3)"/>
+        <circle cx="32" cy="32" r="22.5" fill="#0E3B2E" stroke="#34D399" stroke-width="2.8"/>
+        <g stroke="#6EE7B7" stroke-width="2.6" stroke-linecap="round" fill="none">
+          <path d="M10 17V10H17"/><path d="M54 17V10H47"/>
+          <path d="M10 47V54H17"/><path d="M54 47V54H47"/>
+        </g>
+        <polygon points="32,10 49,32 32,54 15,32" fill="#10B981" stroke="#ECFDF5" stroke-width="2.2" stroke-linejoin="round"/>
+        <polygon points="32,15 43,32 32,49 21,32" fill="#6EE7B7"/>
+        <polygon points="32,20 38,32 32,44 26,32" fill="#FFFFFF"/>
+        <g fill="#FEF08A">
+          <circle cx="15" cy="15" r="2.2"/><circle cx="49" cy="15" r="2.2"/>
+          <circle cx="15" cy="49" r="2.2"/><circle cx="49" cy="49" r="2.2"/>
+        </g>
+      </svg>`;
+    }
     return `<svg viewBox="0 0 64 64" aria-hidden="true">
-      <circle cx="32" cy="32" r="22" fill="${isHit ? '#D5F4E2' : '#EEF4FA'}" stroke="${isHit ? '#2E8E57' : '#6A83A8'}" stroke-width="2.4"/>
-      <polygon points="32,12 48,32 32,52 16,32" fill="${isHit ? '#39B56A' : '#5EA8DC'}" stroke="#1F2B3D" stroke-width="2.2" stroke-linejoin="round"/>
-      <polygon points="32,19 41,32 32,45 23,32" fill="${isHit ? '#B8F7CF' : '#C7E7FF'}"/>
+      <circle cx="32" cy="32" r="23" fill="#0F1F36" stroke="#38BDF8" stroke-width="2" stroke-dasharray="5 4"/>
+      <g stroke="#7DD3FC" stroke-width="2.8" stroke-linecap="round" fill="none">
+        <path d="M9 17V9H17"/><path d="M55 17V9H47"/>
+        <path d="M9 47V55H17"/><path d="M55 47V55H47"/>
+      </g>
+      <polygon points="32,12 48,32 32,52 16,32" fill="#38BDF8" stroke="#0C4A6E" stroke-width="2.2" stroke-linejoin="round"/>
+      <polygon points="32,12 48,32 32,32" fill="#BAE6FD"/>
+      <polygon points="32,19 41,32 32,45 23,32" fill="#E0F2FE" opacity="0.88"/>
+      <circle cx="32" cy="32" r="3.4" fill="#0284C7"/>
     </svg>`;
   }
+
   if (cell.type === 'star') {
+    if (isHit) {
+      return `<svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="26" fill="rgba(253,224,71,0.28)"/>
+        <circle cx="32" cy="32" r="22" fill="rgba(253,224,71,0.16)" stroke="#FDE047" stroke-width="2.4"/>
+        <path d="M32 10L37.8 23.2L52 24.7L41.2 34.3L44.2 48.5L32 41L19.8 48.5L22.8 34.3L12 24.7L26.2 23.2Z"
+              fill="#FFD426" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M32 19L35.2 26.2L43 27L37.1 32.3L38.8 40L32 35.9L25.2 40L26.9 32.3L21 27L28.8 26.2Z"
+              fill="#FFFBEB"/>
+      </svg>`;
+    }
     return `<svg viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M32 10L37.5 23.5L52 25L41 34.5L44.2 49L32 41.2L19.8 49L23 34.5L12 25L26.5 23.5Z"
-            fill="${isHit ? '#F6C228' : '#FBE7B2'}" stroke="${isHit ? '#A66F00' : '#C9982E'}" stroke-width="2.3" stroke-linejoin="round"/>
+      <circle cx="32" cy="32" r="23" fill="rgba(251,191,36,0.08)" stroke="#FBBF24" stroke-width="2" stroke-dasharray="6 5"/>
+      <g stroke="#FBBF24" stroke-width="2" stroke-linecap="round">
+        <line x1="32" y1="6" x2="32" y2="11"/><line x1="32" y1="53" x2="32" y2="58"/>
+        <line x1="6" y1="32" x2="11" y2="32"/><line x1="53" y1="32" x2="58" y2="32"/>
+      </g>
+      <path d="M32 13L37 24.2L49 25.5L39.8 33.7L42.3 45.8L32 39.4L21.7 45.8L24.2 33.7L15 25.5L27 24.2Z"
+            fill="rgba(253,224,71,0.28)" stroke="#FCD34D" stroke-width="2.4" stroke-linejoin="round"/>
     </svg>`;
   }
+
+  // Interactive rotatable tiles: 45° Mirror & Tier 4 Beam Splitter
+  // orient 0 = '/' (bottom-left to top-right), orient 1 = '\' (top-left to bottom-right)
+  const coords = cell.orient === 0 ? [18, 46, 46, 18] : [18, 18, 46, 46];
+  const badgeX = cell.orient === 0 ? 14 : 50;
+  const badgeY = 14;
+
   if (cell.type === 'mirror') {
-    // orient 0: '/' (bottom-left to top-right), orient 1: '\' (top-left to bottom-right)
-    const coords = cell.orient === 0 ? [14, 50, 50, 14] : [14, 14, 50, 50];
+    const faceFill = isMirrorHit ? '#2E6694' : '#244E75';
+    const rimStroke = isMirrorHit ? '#A5F3FC' : '#5EEAD4';
     return `<svg viewBox="0 0 64 64" aria-hidden="true">
-      <line x1="${coords[0]}" y1="${coords[1]}" x2="${coords[2]}" y2="${coords[3]}" stroke="#1F6D68" stroke-width="10" stroke-linecap="round"/>
-      <line x1="${coords[0]}" y1="${coords[1]}" x2="${coords[2]}" y2="${coords[3]}" stroke="#93F2EB" stroke-width="4.5" stroke-linecap="round"/>
-      <circle cx="${coords[0]}" cy="${coords[1]}" r="3.5" fill="#2A354B"/>
-      <circle cx="${coords[2]}" cy="${coords[3]}" r="3.5" fill="#2A354B"/>
+      <rect x="3.5" y="7.5" width="57" height="53" rx="11" fill="#0B2239"/>
+      <rect x="3.5" y="3.5" width="57" height="53" rx="11" fill="${faceFill}" stroke="${rimStroke}" stroke-width="2.4"/>
+      <line x1="12" y1="6.8" x2="52" y2="6.8" stroke="rgba(255,255,255,0.3)" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="${coords[0]}" y1="${coords[1]}" x2="${coords[2]}" y2="${coords[3]}" stroke="#0B1324" stroke-width="11.5" stroke-linecap="round"/>
+      <line x1="${coords[0]}" y1="${coords[1]}" x2="${coords[2]}" y2="${coords[3]}" stroke="#67E8F9" stroke-width="6.5" stroke-linecap="round"/>
+      <line x1="${coords[0]}" y1="${coords[1]}" x2="${coords[2]}" y2="${coords[3]}" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="${coords[0]}" cy="${coords[1]}" r="3.4" fill="#FBBF24" stroke="#0B1324" stroke-width="1.4"/>
+      <circle cx="${coords[2]}" cy="${coords[3]}" r="3.4" fill="#FBBF24" stroke="#0B1324" stroke-width="1.4"/>
+      ${!solved ? renderRotateBadgeSvg(badgeX, badgeY, '#0E2942', '#67E8F9', '#E0FAFF') : ''}
     </svg>`;
   }
-  // Splitter: half-silvered prism with dashed gold-teal center
-  const coords = cell.orient === 0 ? [14, 50, 50, 14] : [14, 14, 50, 50];
+
+  // Tier 4 Beam Splitter: elevated royal-violet tactile button with translucent gold half-silvered prism
+  const splitFill = isMirrorHit ? '#5D409E' : '#4A3180';
+  const splitRim = isMirrorHit ? '#FEF08A' : '#FBBF24';
   return `<svg viewBox="0 0 64 64" aria-hidden="true">
-    <circle cx="32" cy="32" r="21" fill="#FFF7DF" stroke="#E0A526" stroke-width="1.6" stroke-dasharray="4 3"/>
-    <line x1="${coords[0]}" y1="${coords[1]}" x2="${coords[2]}" y2="${coords[3]}" stroke="#9B6706" stroke-width="9" stroke-linecap="round" stroke-dasharray="10 7"/>
-    <line x1="${coords[0]}" y1="${coords[1]}" x2="${coords[2]}" y2="${coords[3]}" stroke="#FFE58F" stroke-width="4" stroke-linecap="round" stroke-dasharray="10 7"/>
+    <rect x="3.5" y="7.5" width="57" height="53" rx="11" fill="#221242"/>
+    <rect x="3.5" y="3.5" width="57" height="53" rx="11" fill="${splitFill}" stroke="${splitRim}" stroke-width="2.4"/>
+    <line x1="12" y1="6.8" x2="52" y2="6.8" stroke="rgba(255,255,255,0.28)" stroke-width="1.6" stroke-linecap="round"/>
+    <polygon points="32,19 45,32 32,45 19,32" fill="rgba(253,224,71,0.18)" stroke="#FDE047" stroke-width="1.5" stroke-dasharray="3 2.5"/>
+    <line x1="${coords[0]}" y1="${coords[1]}" x2="${coords[2]}" y2="${coords[3]}" stroke="#1E1038" stroke-width="10" stroke-linecap="round" stroke-dasharray="8.5 6.5"/>
+    <line x1="${coords[0]}" y1="${coords[1]}" x2="${coords[2]}" y2="${coords[3]}" stroke="#FDE047" stroke-width="5.2" stroke-linecap="round" stroke-dasharray="8.5 6.5"/>
+    <line x1="${coords[0]}" y1="${coords[1]}" x2="${coords[2]}" y2="${coords[3]}" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="8.5 6.5"/>
+    <circle cx="${coords[0]}" cy="${coords[1]}" r="3.2" fill="#FDE047" stroke="#221242" stroke-width="1.4"/>
+    <circle cx="${coords[2]}" cy="${coords[3]}" r="3.2" fill="#FDE047" stroke="#221242" stroke-width="1.4"/>
+    ${!solved ? renderRotateBadgeSvg(badgeX, badgeY, '#2A1752', '#FCD34D', '#FEF08A') : ''}
   </svg>`;
 }
 
 function renderBeamRound(container, round, callbacks) {
   let solved = false;
-  let hadMistake = false;
-  let lastTrace = null;
+  let flips = 0;
   const grid = cloneGrid(round.initialGrid);
 
   const wrap = document.createElement('div');
   wrap.className = 'tbl-wrap';
+
+  // Live compact goal status strip so kids always know what is lit & what to aim for
+  const goalStrip = document.createElement('div');
+  goalStrip.className = 'tbl-goal-strip';
+  wrap.appendChild(goalStrip);
 
   const stage = document.createElement('div');
   stage.className = 'tbl-beam-stage';
@@ -874,18 +1016,12 @@ function renderBeamRound(container, round, callbacks) {
   const controls = document.createElement('div');
   controls.className = 'tbl-controls';
 
-  const fireBtn = document.createElement('button');
-  fireBtn.type = 'button';
-  fireBtn.className = 'btn btn-primary';
-  fireBtn.id = 'tbl-fire-btn';
-  fireBtn.textContent = 'Fire Beam ⚡';
-
   const resetBtn = document.createElement('button');
   resetBtn.type = 'button';
   resetBtn.className = 'btn btn-secondary';
+  resetBtn.id = 'tbl-reset-btn';
   resetBtn.textContent = 'Reset Mirrors';
 
-  controls.appendChild(fireBtn);
   controls.appendChild(resetBtn);
   wrap.appendChild(controls);
 
@@ -894,36 +1030,119 @@ function renderBeamRound(container, round, callbacks) {
       overlaySvg.innerHTML = '';
       return;
     }
-    const strokeCol = trace.solved ? '#28A964' : '#F49D1A';
-    const glowCol = trace.solved ? 'rgba(40,169,100,0.34)' : 'rgba(244,157,26,0.34)';
-    const pathD = trace.segments
-      .map((s) => {
-        const x1 = s.c1 * 100 + 50;
-        const y1 = s.r1 * 100 + 50;
-        const x2 = s.c2 * 100 + 50;
-        const y2 = s.r2 * 100 + 50;
-        return `M${x1} ${y1}L${x2} ${y2}`;
+    const strokeCol = trace.solved ? '#2BE686' : '#FFB020';
+    const glowCol = trace.solved ? 'rgba(43,230,134,0.38)' : 'rgba(255,176,32,0.38)';
+    const pulseCol = trace.solved ? '#D1FAE5' : '#FFFDE7';
+
+    const pathParts = [];
+    const chevrons = [];
+
+    for (const s of trace.segments) {
+      let x1 = s.c1 * 100 + 50;
+      let y1 = s.r1 * 100 + 50;
+      const x2 = s.c2 * 100 + 50;
+      const y2 = s.r2 * 100 + 50;
+
+      // Start the first segment directly at the Laser Cannon muzzle tip
+      if (s.fromEmitter && s.dir !== undefined) {
+        x1 += DC[s.dir] * 38;
+        y1 += DR[s.dir] * 38;
+      }
+
+      pathParts.push(`M${x1} ${y1}L${x2} ${y2}`);
+
+      // Place sleek directional flow chevrons at tile seams leaving emitter or mirrors
+      const segDist = Math.hypot(s.c2 - s.c1, s.r2 - s.r1);
+      if ((s.fromEmitter || s.fromMirror) && segDist >= 0.85 && s.dir !== undefined) {
+        const mx = ((s.c1 + s.c2) / 2) * 100 + 50;
+        const my = ((s.r1 + s.r2) / 2) * 100 + 50;
+        const deg = (s.dir - 1) * 90;
+        chevrons.push(
+          `<g transform="translate(${mx} ${my}) rotate(${deg})">
+            <polygon points="-6,-6.5 7,0 -6,6.5 -2.5,0" fill="#FFFFFF" stroke="${strokeCol}" stroke-width="1.8" stroke-linejoin="round"/>
+          </g>`
+        );
+      }
+    }
+
+    // Impact sparks where the beam stops at a wall or exits the board
+    const sparkMarkup = (trace.impacts || [])
+      .map((imp) => {
+        const ix = imp.c * 100 + 50;
+        const iy = imp.r * 100 + 50;
+        if (imp.kind === 'wall') {
+          return `<g transform="translate(${ix} ${iy})">
+            <circle cx="0" cy="0" r="14" fill="${glowCol}"/>
+            <circle cx="0" cy="0" r="6.5" fill="${strokeCol}"/>
+            <circle cx="0" cy="0" r="3" fill="#FFFFFF"/>
+            <g stroke="#FFFDE7" stroke-width="2" stroke-linecap="round">
+              <line x1="-11" y1="-7" x2="-6" y2="-4"/><line x1="11" y1="7" x2="6" y2="4"/>
+              <line x1="11" y1="-7" x2="6" y2="-4"/><line x1="-11" y1="7" x2="-6" y2="4"/>
+            </g>
+          </g>`;
+        }
+        return `<circle cx="${ix}" cy="${iy}" r="7" fill="${glowCol}"/>`;
       })
-      .join(' ');
+      .join('');
+
+    const pathD = pathParts.join(' ');
     overlaySvg.innerHTML = `
-      <path d="${pathD}" fill="none" stroke="${glowCol}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="${pathD}" fill="none" stroke="${strokeCol}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="${pathD}" fill="none" stroke="#FFFCE8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${pathD}" fill="none" stroke="${glowCol}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${pathD}" fill="none" stroke="${strokeCol}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${pathD}" fill="none" stroke="#FFFCE8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="tbl-beam-flow" d="${pathD}" fill="none" stroke="${pulseCol}" stroke-width="4.2" stroke-linecap="round" stroke-dasharray="14 26"/>
+      ${chevrons.join('')}
+      ${sparkMarkup}
     `;
   }
 
+  function renderGoalStrip(trace) {
+    const chips = [];
+    const starDone = trace.totalStars > 0 && trace.hitStars.size === trace.totalStars;
+    const targetsDone = trace.totalTargets > 0 && trace.hitTargets.size === trace.totalTargets;
+    const missedStarNudge = targetsDone && !starDone;
+
+    if (trace.totalStars > 0) {
+      chips.push(
+        `<span class="tbl-goal-chip ${starDone ? 'is-done is-star' : missedStarNudge ? 'is-nudge' : ''}">
+          ${starDone ? '✓ ' : ''}★ Star${missedStarNudge ? ' (aim here too!)' : ''}
+        </span>`
+      );
+    }
+
+    const crystalLabel =
+      trace.totalTargets > 1
+        ? `◆ Crystals ${trace.hitTargets.size}/${trace.totalTargets}`
+        : '◆ Crystal';
+    chips.push(
+      `<span class="tbl-goal-chip ${targetsDone ? 'is-done is-crystal' : ''}">
+        ${targetsDone ? '✓ ' : ''}${crystalLabel}
+      </span>`
+    );
+
+    if (trace.solved) {
+      chips.push(`<span class="tbl-goal-chip is-done is-crystal">⚡ All Lit!</span>`);
+    } else if (!missedStarNudge) {
+      chips.push(`<span class="tbl-goal-chip is-hint">↻ Tap tiles to flip</span>`);
+    }
+
+    goalStrip.innerHTML = chips.join('');
+  }
+
   function draw() {
+    const trace = traceBeam(grid);
+    renderGoalStrip(trace);
+
     board.innerHTML = '';
     for (let r = 0; r < round.size; r++) {
       for (let c = 0; c < round.size; c++) {
         const cell = grid[r][c];
         const key = `${r},${c}`;
-        const isHit =
-          Boolean(lastTrace) &&
-          (lastTrace.hitTargets.has(key) || lastTrace.hitStars.has(key));
+        const isHit = trace.hitTargets.has(key) || trace.hitStars.has(key);
+        const isMirrorHit = trace.hitMirrors.has(key);
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `tbl-cell ${cell.locked ? 'is-locked' : 'is-rotatable'} ${isHit ? 'is-lit' : ''} type-${cell.type}`;
+        btn.className = `tbl-cell ${cell.locked ? 'is-locked' : 'is-rotatable'} ${isHit ? 'is-lit' : ''} ${isMirrorHit ? 'is-beam-active' : ''} type-${cell.type}`;
         btn.dataset.r = String(r);
         btn.dataset.c = String(c);
         btn.disabled = cell.locked || solved;
@@ -933,59 +1152,45 @@ function renderBeamRound(container, round, callbacks) {
             ? `${cell.type} at row ${r + 1} col ${c + 1}`
             : `Flip ${cell.type} at row ${r + 1} col ${c + 1} (${cell.orient === 0 ? 'slash' : 'backslash'})`
         );
-        btn.innerHTML = renderBeamCellSvg(cell, isHit);
+        btn.innerHTML = renderBeamCellSvg(cell, { isHit, isMirrorHit, solved });
         if (!cell.locked) {
           btn.addEventListener('click', () => {
             if (solved) return;
             callbacks.playClick();
             cell.orient = 1 - cell.orient;
-            lastTrace = null;
-            draw();
+            flips += 1;
+            const after = traceBeam(grid);
+            if (after.solved) {
+              solved = true;
+              resetBtn.disabled = true;
+              draw();
+              callbacks.onCorrect(
+                true,
+                round.tier >= 4
+                  ? 'Bullseye! Your split laser beam lit up both Crystal Targets!'
+                  : 'Bullseye! Every 45° bounce reflected straight into the Crystal!'
+              );
+            } else {
+              draw();
+            }
           });
         }
         board.appendChild(btn);
       }
     }
-    drawOverlay(lastTrace);
+    resetBtn.disabled = solved || flips === 0;
+    drawOverlay(trace);
   }
 
-  fireBtn.addEventListener('click', () => {
-    if (solved) return;
-    const trace = traceBeam(grid);
-    lastTrace = trace;
-    if (trace.solved) {
-      solved = true;
-      fireBtn.disabled = true;
-      resetBtn.disabled = true;
-      draw();
-      callbacks.onCorrect(
-        !hadMistake,
-        round.tier >= 4
-          ? 'Bullseye! Your split laser beam lit up both Crystal Targets!'
-          : 'Bullseye! Every 45° bounce reflected straight into the Crystal!'
-      );
-    } else {
-      hadMistake = true;
-      draw();
-      const missingTargets = trace.totalTargets - trace.hitTargets.size;
-      const missingStars = trace.totalStars - trace.hitStars.size;
-      const hint =
-        missingTargets === 0 && missingStars > 0
-          ? 'You hit the Crystal, but skipped the Star Prism! Adjust a mirror so the beam passes through the Star too.'
-          : 'Follow your yellow beam to see where it bounced off course — tap a mirror to flip it and fire again!';
-      callbacks.onRetry(hint);
-    }
-  });
-
   resetBtn.addEventListener('click', () => {
-    if (solved) return;
+    if (solved || flips === 0) return;
     callbacks.playClick();
     for (let r = 0; r < round.size; r++) {
       for (let c = 0; c < round.size; c++) {
         grid[r][c].orient = round.initialGrid[r][c].orient;
       }
     }
-    lastTrace = null;
+    flips = 0;
     draw();
   });
 
