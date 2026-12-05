@@ -4198,12 +4198,58 @@
   gap: 8px;
 }
 
+.wg-solved-list:empty {
+  display: none;
+}
+
 .wg-banner {
+  position: relative;
+  overflow: hidden;
   width: 100%;
-  padding: 10px 14px;
+  padding: 11px 14px;
   border-radius: var(--radius-md);
   border: 2px solid transparent;
   text-align: center;
+  box-shadow: 0 3px 0 rgba(32, 34, 42, 0.07);
+}
+
+.wg-banner.is-entering {
+  animation: wgBannerReveal 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.wg-banner.is-entering::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.58) 50%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  animation: wgBannerSheen 480ms cubic-bezier(0.22, 1, 0.36, 1) 60ms forwards;
+  pointer-events: none;
+}
+
+@keyframes wgBannerReveal {
+  0% {
+    opacity: 0.25;
+    transform: scale(0.94, 0.82);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(1.025, 1.035);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes wgBannerSheen {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(130%); }
 }
 
 .wg-banner.band-0 { background: #FBF0CE; border-color: #E0AE30; color: #6B4C04; }
@@ -4239,17 +4285,8 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.wg-grid.wg-shake {
-  animation: wgShake 280ms ease;
-}
-
-@keyframes wgShake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-6px); }
-  75% { transform: translateX(6px); }
-}
-
 .wg-tile {
+  position: relative;
   min-height: 58px;
   padding: 8px 6px;
   border-radius: var(--radius-md);
@@ -4267,7 +4304,12 @@
   text-align: center;
   line-height: 1.18;
   overflow-wrap: anywhere;
-  transition: transform 110ms var(--ease-spring), background 120ms ease, color 120ms ease, border-color 120ms ease;
+  transition:
+    transform 130ms var(--ease-spring),
+    background 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 }
 
 .wg-tile.tier1-tile {
@@ -4275,9 +4317,13 @@
   font-size: clamp(0.88rem, 2.6vw, 1.08rem);
 }
 
-.wg-tile:hover {
+.wg-tile:hover:not(.is-matched) {
   transform: translateY(-2px);
   border-color: var(--wordcraft);
+}
+
+.wg-tile:active:not(.is-matched) {
+  transform: translateY(1px) scale(0.97);
 }
 
 .wg-tile.is-selected {
@@ -4286,6 +4332,73 @@
   color: #FFFDF8;
   box-shadow: 0 3px 0 #141A26;
   transform: translateY(-2px);
+}
+
+.wg-tile.is-selected:hover {
+  border-color: #192030;
+}
+
+.wg-tile.is-matched {
+  cursor: default;
+  pointer-events: none;
+  font-weight: 700;
+}
+
+.wg-tile.is-matched.band-0 {
+  background: #FBF0CE;
+  border-color: #E0AE30;
+  color: #6B4C04;
+  box-shadow: 0 3px 0 rgba(224, 174, 48, 0.35);
+}
+
+.wg-tile.is-matched.band-1 {
+  background: #DDF2F0;
+  border-color: #2E9690;
+  color: #165551;
+  box-shadow: 0 3px 0 rgba(46, 150, 144, 0.32);
+}
+
+.wg-tile.is-matched.band-2 {
+  background: #FCE8E0;
+  border-color: #E46B49;
+  color: #8A2F16;
+  box-shadow: 0 3px 0 rgba(228, 107, 73, 0.32);
+}
+
+.wg-tile.is-matched.band-3 {
+  background: #EFE7F8;
+  border-color: #825FA8;
+  color: #4A2E6B;
+  box-shadow: 0 3px 0 rgba(130, 95, 168, 0.32);
+}
+
+.wg-tile.is-hop {
+  animation: wgTileMatchHop 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes wgTileMatchHop {
+  0% {
+    transform: translateY(-2px) scale(1);
+  }
+  42% {
+    transform: translateY(-11px) scale(1.07);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.wg-tile.is-wrong-shake {
+  border-color: #E46B49;
+  animation: wgTileWrongShake 320ms ease both;
+}
+
+@keyframes wgTileWrongShake {
+  0%, 100% { transform: translateY(-2px) translateX(0); }
+  20% { transform: translateY(-2px) translateX(-6px); }
+  45% { transform: translateY(-2px) translateX(6px); }
+  70% { transform: translateY(-2px) translateX(-4px); }
+  88% { transform: translateY(-2px) translateX(3px); }
 }
 
 .wg-controls {
@@ -4299,8 +4412,18 @@
 .cc-dock[hidden],
 .tj-hint-note[hidden],
 .tbl-status[hidden],
-.wg-grid[hidden] {
+.wg-grid[hidden],
+.wg-controls[hidden] {
   display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wg-banner.is-entering,
+  .wg-banner.is-entering::after,
+  .wg-tile.is-hop,
+  .wg-tile.is-wrong-shake {
+    animation: none;
+  }
 }
 
 /* Cage Math Tier 1 gentle single-cell freebie anchor pulse */

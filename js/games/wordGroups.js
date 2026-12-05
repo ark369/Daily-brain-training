@@ -8,7 +8,7 @@
  */
 
 import { shuffle } from './utils.js';
-import { speakText } from '../audio.js';
+import { speakText, playCorrect, playSwitch } from '../audio.js';
 import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
 
 export const meta = {
@@ -474,10 +474,34 @@ export function generateSession(tier = 1, profile = null) {
 
 export function renderRound(container, round, callbacks) {
   let solved = false;
+  let isAnimating = false;
+  let disposed = false;
   let wrongGuesses = 0;
-  const solvedGroupIdxs = [];
   let remainingTiles = round.tiles.slice();
   const selectedWords = new Set();
+  const tileMap = new Map();
+  const pendingTimers = new Set();
+
+  const prefersReducedMotion = () =>
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+
+  function schedule(fn, ms) {
+    const id = setTimeout(() => {
+      pendingTimers.delete(id);
+      if (!disposed) fn();
+    }, ms);
+    pendingTimers.add(id);
+    return id;
+  }
+
+  if (callbacks.registerCleanup) {
+    callbacks.registerCleanup(() => {
+      disposed = true;
+      pendingTimers.forEach(clearTimeout);
+      pendingTimers.clear();
+    });
+  }
 
   const wrap = document.createElement('div');
   wrap.className = 'wg-wrap';
@@ -502,11 +526,13 @@ export function renderRound(container, round, callbacks) {
   const shuffleBtn = document.createElement('button');
   shuffleBtn.type = 'button';
   shuffleBtn.className = 'btn btn-secondary';
+  shuffleBtn.id = 'wg-shuffle-btn';
   shuffleBtn.textContent = 'Shuffle';
 
   const clearBtn = document.createElement('button');
   clearBtn.type = 'button';
   clearBtn.className = 'btn btn-secondary';
+  clearBtn.id = 'wg-clear-btn';
   clearBtn.textContent = 'Clear';
 
   controls.appendChild(submitBtn);
@@ -518,56 +544,272 @@ export function renderRound(container, round, callbacks) {
     return w.replace(/^[^\w]+/, '').trim();
   }
 
-  function draw() {
-    // Render solved category banners cleanly at top
-    solvedHost.innerHTML = solvedGroupIdxs
-      .map((gIdx) => {
-        const g = round.groups[gIdx];
-        return `
-          <div class="wg-banner band-${g.band % 4} animate-pop">
-            <div class="wg-banner-title">${g.title}</div>
-            <div class="wg-banner-words">${g.words.join(' · ')}</div>
-          </div>
-        `;
-      })
-      .join('');
+  function syncControls() {
+    controls.hidden = solved;
+    const locked = solved || isAnimating;
+    submitBtn.disabled = locked || selectedWords.size !== round.groupSize;
+    submitBtn.textContent = `Check Group (${selectedWords.size}/${round.groupSize})`;
+    shuffleBtn.disabled = locked || remainingTiles.length <= 1;
+    clearBtn.disabled = locked || selectedWords.size === 0;
+  }
 
-    // Render remaining unsolved tiles
-    gridEl.innerHTML = '';
-    gridEl.hidden = remainingTiles.length === 0;
-    remainingTiles.forEach((tile) => {
-      const isSel = selectedWords.has(tile.word);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `wg-tile ${isSel ? 'is-selected' : ''} ${round.tier === 1 ? 'tier1-tile' : ''}`;
-      btn.dataset.word = tile.word;
-      btn.setAttribute('aria-pressed', String(isSel));
-      btn.textContent = tile.word;
-      btn.addEventListener('click', () => {
-        if (solved) return;
-        if (selectedWords.has(tile.word)) {
-          callbacks.playClick();
-          selectedWords.delete(tile.word);
-        } else if (selectedWords.size < round.groupSize) {
-          callbacks.playClick();
-          selectedWords.add(tile.word);
-          if (callbacks.profile?.readAloud) {
-            speakText(stripEmojiForSpeech(tile.word));
-          }
-        }
-        draw();
-      });
-      gridEl.appendChild(btn);
+  function syncTileSelection(word) {
+    const btn = tileMap.get(word);
+    if (!btn) return;
+    const isSel = selectedWords.has(word);
+    btn.classList.toggle('is-selected', isSel);
+    btn.setAttribute('aria-pressed', String(isSel));
+  }
+
+  // FLIP animation helper using Web Animations API (keeps CSS hover/selected transforms intact)
+  function flipElements(elements, mutateDom, opts = {}) {
+    const {
+      duration = 320,
+      stagger = 0,
+      liftY = 0,
+      midScale = 1,
+      tiltDeg = 0,
+      prioritySet = null,
+    } = opts;
+
+    const activeEls = elements.filter((el) => el && el.isConnected);
+    activeEls.forEach((el) => {
+      el.getAnimations?.().forEach((anim) => anim.cancel());
     });
 
-    submitBtn.disabled = solved || selectedWords.size !== round.groupSize;
-    submitBtn.textContent = `Check Group (${selectedWords.size}/${round.groupSize})`;
-    shuffleBtn.disabled = solved || remainingTiles.length === 0;
-    clearBtn.disabled = solved || selectedWords.size === 0;
+    const firstRects = new Map();
+    activeEls.forEach((el) => {
+      firstRects.set(el, el.getBoundingClientRect());
+    });
+
+    mutateDom();
+
+    if (prefersReducedMotion()) return 0;
+
+    let maxEnd = 0;
+    let moveOrder = 0;
+    activeEls.forEach((el) => {
+      if (!el.isConnected || typeof el.animate !== 'function') return;
+      const first = firstRects.get(el);
+      if (!first) return;
+      const last = el.getBoundingClientRect();
+      const dx = first.left - last.left;
+      const dy = first.top - last.top;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+
+      const isPriority = prioritySet ? prioritySet.has(el) : false;
+      const delay = stagger > 0 ? Math.min(moveOrder * stagger, 72) : 0;
+      moveOrder += 1;
+
+      const baseY = el.classList.contains('is-selected') ? -2 : 0;
+      const midX = dx * 0.48;
+      const midY = dy * 0.48 + baseY - (isPriority ? Math.max(liftY, 8) : liftY);
+      const scaleMid = isPriority ? Math.max(midScale, 1.05) : midScale;
+      const tilt = tiltDeg ? (moveOrder % 2 === 0 ? tiltDeg : -tiltDeg) : 0;
+
+      el.style.zIndex = isPriority ? '5' : '2';
+
+      const keyframes = [
+        { transform: `translate3d(${dx}px, ${dy + baseY}px, 0) scale(1) rotate(0deg)` },
+        {
+          transform: `translate3d(${midX}px, ${midY}px, 0) scale(${scaleMid}) rotate(${tilt}deg)`,
+          offset: 0.48,
+        },
+        { transform: `translate3d(0, ${baseY}px, 0) scale(1) rotate(0deg)` },
+      ];
+
+      const anim = el.animate(keyframes, {
+        duration,
+        delay,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'backwards',
+      });
+      const clearZ = () => {
+        el.style.zIndex = '';
+      };
+      anim.onfinish = clearZ;
+      anim.oncancel = clearZ;
+
+      maxEnd = Math.max(maxEnd, duration + delay);
+    });
+
+    return maxEnd;
+  }
+
+  function appendSolvedBanner(group) {
+    const banner = document.createElement('div');
+    banner.className = `wg-banner band-${group.band % 4} is-entering`;
+    banner.dataset.band = String(group.band % 4);
+    banner.innerHTML = `
+      <div class="wg-banner-title">${group.title}</div>
+      <div class="wg-banner-words">${group.words.join(' · ')}</div>
+    `;
+    banner.addEventListener(
+      'animationend',
+      () => banner.classList.remove('is-entering'),
+      { once: true }
+    );
+    // Safety fallback if animationend doesn't fire (e.g., reduced motion)
+    schedule(() => banner.classList.remove('is-entering'), 460);
+    solvedHost.appendChild(banner);
+    return banner;
+  }
+
+  // Create persistent tile DOM nodes ONCE so selections & banners never flicker
+  remainingTiles.forEach((tile) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `wg-tile ${round.tier === 1 ? 'tier1-tile' : ''}`;
+    btn.dataset.word = tile.word;
+    btn.setAttribute('aria-pressed', 'false');
+    btn.textContent = tile.word;
+
+    btn.addEventListener('click', () => {
+      if (solved || isAnimating) return;
+      if (selectedWords.has(tile.word)) {
+        callbacks.playClick();
+        selectedWords.delete(tile.word);
+      } else if (selectedWords.size < round.groupSize) {
+        callbacks.playClick();
+        selectedWords.add(tile.word);
+        if (callbacks.profile?.readAloud) {
+          speakText(stripEmojiForSpeech(tile.word));
+        }
+      } else {
+        return;
+      }
+      syncTileSelection(tile.word);
+      syncControls();
+    });
+
+    tileMap.set(tile.word, btn);
+    gridEl.appendChild(btn);
+  });
+
+  function collectMatchedGroup(gIdx) {
+    const group = round.groups[gIdx];
+    const bandClass = `band-${group.band % 4}`;
+    const isFinalGroup = remainingTiles.length === round.groupSize;
+
+    isAnimating = true;
+    selectedWords.clear();
+    callbacks.clearFeedback?.();
+    syncControls();
+
+    // Order matched tiles by their current visual position in the grid
+    const matchedTiles = remainingTiles.filter((t) => t.groupIdx === gIdx);
+    const matchedEls = matchedTiles.map((t) => tileMap.get(t.word)).filter(Boolean);
+    const matchedElSet = new Set(matchedEls);
+    const reduced = prefersReducedMotion();
+
+    // Gentle celebratory audio chime right as the group locks in
+    if (isFinalGroup) {
+      playSwitch();
+    } else {
+      playCorrect();
+    }
+
+    // Beat 1: Sequential wave hop + warm band-color lock-in across the matched tiles
+    const hopStagger = reduced ? 0 : 48;
+    matchedEls.forEach((el, idx) => {
+      schedule(() => {
+        el.classList.remove('is-selected', 'is-wrong-shake');
+        el.classList.add('is-matched', bandClass, 'is-hop');
+        el.setAttribute('aria-pressed', 'false');
+      }, idx * hopStagger);
+    });
+
+    const beat1DoneMs = reduced ? 90 : (matchedEls.length - 1) * hopStagger + 310;
+
+    // Beat 2: Gather matched tiles smoothly into Row 1 (pairwise swap with Row 1 unmatched tiles)
+    schedule(() => {
+      const topRowUnmatchedIdxs = [];
+      for (let i = 0; i < round.groupSize && i < remainingTiles.length; i++) {
+        if (remainingTiles[i].groupIdx !== gIdx) topRowUnmatchedIdxs.push(i);
+      }
+      const lowerMatchedIdxs = [];
+      for (let i = round.groupSize; i < remainingTiles.length; i++) {
+        if (remainingTiles[i].groupIdx === gIdx) lowerMatchedIdxs.push(i);
+      }
+
+      let gatherMs = 0;
+      if (lowerMatchedIdxs.length > 0 && topRowUnmatchedIdxs.length === lowerMatchedIdxs.length) {
+        const swapped = remainingTiles.slice();
+        for (let k = 0; k < lowerMatchedIdxs.length; k++) {
+          const a = topRowUnmatchedIdxs[k];
+          const b = lowerMatchedIdxs[k];
+          [swapped[a], swapped[b]] = [swapped[b], swapped[a]];
+        }
+        const allEls = remainingTiles.map((t) => tileMap.get(t.word));
+        gatherMs = flipElements(
+          allEls,
+          () => {
+            remainingTiles = swapped;
+            remainingTiles.forEach((t) => {
+              const el = tileMap.get(t.word);
+              if (el) gridEl.appendChild(el);
+            });
+          },
+          {
+            duration: 310,
+            liftY: 4,
+            midScale: 1.02,
+            prioritySet: matchedElSet,
+          }
+        );
+      }
+
+      // Beat 3: Fuse Row 1 seamlessly into the newly revealed category banner & settle remaining grid
+      const beat3Delay = gatherMs > 0 ? gatherMs + 45 : (reduced ? 30 : 80);
+      schedule(() => {
+        const nextRemaining = remainingTiles.filter((t) => t.groupIdx !== gIdx);
+        const stayingEls = nextRemaining.map((t) => tileMap.get(t.word)).filter(Boolean);
+
+        flipElements(
+          stayingEls,
+          () => {
+            matchedTiles.forEach((t) => {
+              const el = tileMap.get(t.word);
+              if (el) el.remove();
+              tileMap.delete(t.word);
+            });
+            remainingTiles = nextRemaining;
+            appendSolvedBanner(group);
+            gridEl.hidden = remainingTiles.length === 0;
+          },
+          {
+            duration: 240,
+            liftY: 0,
+            midScale: 1,
+          }
+        );
+
+        if (remainingTiles.length === 0) {
+          solved = true;
+          syncControls();
+          // Let the final category banner finish unfolding before announcing victory
+          schedule(() => {
+            isAnimating = false;
+            // Forgiving calm studio policy: 1 exploratory "one away!" slip on 4-group boards stays clean!
+            const allowedSlips = round.groups.length >= 4 ? 1 : 0;
+            callbacks.onCorrect(
+              wrongGuesses <= allowedSlips,
+              `All ${round.groups.length} word groups unlocked! Sharp eye for hidden links!`
+            );
+          }, reduced ? 80 : 350);
+        } else {
+          // Wait briefly for the banner unfurl to settle, then let the player keep collecting
+          schedule(() => {
+            isAnimating = false;
+            syncControls();
+          }, reduced ? 40 : 210);
+        }
+      }, beat3Delay);
+    }, beat1DoneMs);
   }
 
   submitBtn.addEventListener('click', () => {
-    if (solved || selectedWords.size !== round.groupSize) return;
+    if (solved || isAnimating || selectedWords.size !== round.groupSize) return;
     const pickedTiles = remainingTiles.filter((t) => selectedWords.has(t.word));
     const countsByGroup = {};
     for (const t of pickedTiles) {
@@ -579,39 +821,23 @@ export function renderRound(container, round, callbacks) {
     );
 
     if (matchedEntry) {
-      const gIdx = Number(matchedEntry[0]);
-      solvedGroupIdxs.push(gIdx);
-      remainingTiles = remainingTiles.filter((t) => t.groupIdx !== gIdx);
-      selectedWords.clear();
-
-      // Auto-reveal the final single remaining group to eliminate tedious last-row clicking!
-      if (remainingTiles.length === round.groupSize) {
-        const lastGIdx = remainingTiles[0].groupIdx;
-        solvedGroupIdxs.push(lastGIdx);
-        remainingTiles = [];
-      }
-
-      if (remainingTiles.length === 0) {
-        solved = true;
-        draw();
-        // Forgiving calm studio policy: 1 exploratory "one away!" slip on 4-group boards stays clean!
-        const allowedSlips = round.groups.length >= 4 ? 1 : 0;
-        callbacks.onCorrect(
-          wrongGuesses <= allowedSlips,
-          `All ${round.groups.length} word groups unlocked! Sharp eye for hidden links!`
-        );
-      } else {
-        callbacks.playClick();
-        draw();
-      }
+      collectMatchedGroup(Number(matchedEntry[0]));
       return;
     }
 
     wrongGuesses += 1;
     const maxOverlap = Math.max(...Object.values(countsByGroup));
     const isOneAway = maxOverlap === round.groupSize - 1;
-    gridEl.classList.add('wg-shake');
-    setTimeout(() => gridEl.classList.remove('wg-shake'), 320);
+
+    // Shake only the selected tiles so it's unmistakable which group missed
+    pickedTiles.forEach((t) => {
+      const el = tileMap.get(t.word);
+      if (!el) return;
+      el.classList.remove('is-wrong-shake');
+      void el.offsetWidth;
+      el.classList.add('is-wrong-shake');
+      schedule(() => el.classList.remove('is-wrong-shake'), 340);
+    });
 
     callbacks.onRetry(
       isOneAway
@@ -621,19 +847,47 @@ export function renderRound(container, round, callbacks) {
   });
 
   shuffleBtn.addEventListener('click', () => {
-    if (solved) return;
+    if (solved || isAnimating || remainingTiles.length <= 1) return;
     callbacks.playClick();
-    remainingTiles = shuffle(remainingTiles);
-    draw();
+
+    // Ensure shuffle produces a visible permutation change
+    const prevOrder = remainingTiles.map((t) => t.word);
+    let nextOrder = shuffle(remainingTiles);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (nextOrder.some((t, i) => t.word !== prevOrder[i])) break;
+      nextOrder = shuffle(remainingTiles);
+    }
+
+    const els = remainingTiles.map((t) => tileMap.get(t.word)).filter(Boolean);
+    flipElements(
+      els,
+      () => {
+        remainingTiles = nextOrder;
+        remainingTiles.forEach((t) => {
+          const el = tileMap.get(t.word);
+          if (el) gridEl.appendChild(el);
+        });
+      },
+      {
+        duration: 360,
+        stagger: 12,
+        liftY: 7,
+        midScale: 1.035,
+        tiltDeg: 1.6,
+      }
+    );
   });
 
   clearBtn.addEventListener('click', () => {
-    if (solved) return;
+    if (solved || isAnimating || selectedWords.size === 0) return;
     callbacks.playClick();
+    const prevSelected = Array.from(selectedWords);
     selectedWords.clear();
-    draw();
+    prevSelected.forEach(syncTileSelection);
+    syncControls();
   });
 
-  draw();
+  syncControls();
   container.appendChild(wrap);
 }
+

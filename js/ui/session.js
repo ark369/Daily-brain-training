@@ -462,6 +462,9 @@ export function runGameSession(container, state, profile, gameMod, options, hand
         playRetry();
         feedbackSlot.innerHTML = `<div class="feedback-banner retry animate-shake">↺ ${escapeHtml(message)}</div>`;
       },
+      clearFeedback: () => {
+        feedbackSlot.innerHTML = '';
+      },
       onCustomComplete: (result) => {
         showCelebration(result);
       },
