@@ -5279,6 +5279,12 @@
   line-height: 1.4;
 }
 
+.cc-coach-banner.is-probe {
+  background: var(--visualize-soft);
+  border-color: var(--visualize-mid);
+  color: var(--visualize-dark);
+}
+
 /* Clue Grid: Exact Violated-Clue Highlighting */
 .clue-list li.is-violated {
   background: #FFF4E5;

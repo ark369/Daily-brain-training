@@ -281,6 +281,37 @@ function renderTokenChip(tokId, size = 32) {
   `;
 }
 
+function describeContradiction(guess, guessNum, row, rowIdx, remaining, feedbackMode) {
+  const rowNum = rowIdx + 1;
+  const remLabel = remaining === 1 ? '1 code left' : `${remaining.toLocaleString()} left`;
+  if (feedbackMode === 'per-slot') {
+    for (let s = 0; s < row.guess.length; s++) {
+      if (row.eval.slotStatus[s] === 'exact' && guess[s] !== row.guess[s]) {
+        return `💡 Still ${remLabel} — Row #${rowNum} already showed ${TOKEN_MAP[row.guess[s]].short} belongs in Spot ${s + 1} (green ✓)!`;
+      }
+    }
+    for (let s = 0; s < row.guess.length; s++) {
+      if (row.eval.slotStatus[s] === 'absent' && guess.includes(row.guess[s])) {
+        return `💡 Still ${remLabel} — Row #${rowNum} already ruled out ${TOKEN_MAP[row.guess[s]].short} (gray ·)!`;
+      }
+    }
+    for (let s = 0; s < row.guess.length; s++) {
+      if (row.eval.slotStatus[s] === 'misplaced') {
+        if (guess[s] === row.guess[s]) {
+          return `💡 Still ${remLabel} — on Row #${rowNum}, ${TOKEN_MAP[row.guess[s]].short} had ↔, so move it out of Spot ${s + 1}!`;
+        }
+        if (!guess.includes(row.guess[s])) {
+          return `💡 Still ${remLabel} — on Row #${rowNum}, ${TOKEN_MAP[row.guess[s]].short} had ↔, so keep it in your code in a new spot!`;
+        }
+      }
+    }
+    return `💡 Still ${remLabel} — check Row #${rowNum}'s ✓ and ↔ clues to narrow it down!`;
+  }
+
+  const hypEv = evaluateCodeGuess(guess, row.guess);
+  return `💡 Still ${remLabel} — Row #${rowNum} already ruled #${guessNum} out (if #${guessNum} were the secret, #${rowNum} would score ${hypEv.exact}✓ ${hypEv.misplaced}↔ instead of ${row.eval.exact}✓ ${row.eval.misplaced}↔).`;
+}
+
 export function renderRound(container, round, callbacks) {
   let solved = false;
   let hadFailLimit = false;
@@ -289,9 +320,9 @@ export function renderRound(container, round, callbacks) {
   let draft = Array(round.slots).fill(null);
   let activeSlot = 0;
   let lastSubmittedIdx = -1;
-  let conflictRowIdx = -1;
-  let conflictNote = '';
-  let warnedDraftKey = '';
+  let coachRowIdx = -1;
+  let coachNote = '';
+  let coachTone = '';
   let zeroInfoGuesses = 0;
   let lastRemaining = round.totalSpace;
 
@@ -331,6 +362,8 @@ export function renderRound(container, round, callbacks) {
 
   const coachBanner = document.createElement('div');
   coachBanner.className = 'cc-coach-banner';
+  coachBanner.setAttribute('role', 'status');
+  coachBanner.setAttribute('aria-live', 'polite');
   coachBanner.hidden = true;
   boardCol.appendChild(coachBanner);
 
@@ -344,10 +377,16 @@ export function renderRound(container, round, callbacks) {
   dock.className = 'cc-dock';
   layout.appendChild(dock);
 
-  function clearConflictCoach() {
-    conflictRowIdx = -1;
-    conflictNote = '';
-    warnedDraftKey = '';
+  function clearCoach() {
+    coachRowIdx = -1;
+    coachNote = '';
+    coachTone = '';
+  }
+
+  function clearDupCoach() {
+    if (coachTone === 'dup') {
+      clearCoach();
+    }
   }
 
   function findNextEmptySlot(startFrom = 0) {
@@ -369,7 +408,7 @@ export function renderRound(container, round, callbacks) {
     }
 
     callbacks.playClick();
-    clearConflictCoach();
+    clearDupCoach();
     draft[targetIdx] = tokId;
     const nextEmpty = findNextEmptySlot(targetIdx + 1);
     activeSlot = nextEmpty !== -1 ? nextEmpty : targetIdx;
@@ -379,7 +418,7 @@ export function renderRound(container, round, callbacks) {
   function copyLastGuess() {
     if (solved || !limitBanner.hidden || history.length === 0) return;
     callbacks.playClick();
-    clearConflictCoach();
+    clearDupCoach();
     draft = history[history.length - 1].guess.slice();
     activeSlot = round.slots - 1;
     draw();
@@ -388,7 +427,7 @@ export function renderRound(container, round, callbacks) {
   function clearDraft() {
     if (solved || !limitBanner.hidden || draft.every((x) => x === null)) return;
     callbacks.playClick();
-    clearConflictCoach();
+    clearDupCoach();
     draft = Array(round.slots).fill(null);
     activeSlot = 0;
     draw();
@@ -398,7 +437,7 @@ export function renderRound(container, round, callbacks) {
     if (solved || !limitBanner.hidden) return;
     if (draft[activeSlot] !== null) {
       callbacks.playClick();
-      clearConflictCoach();
+      clearDupCoach();
       draft[activeSlot] = null;
       draw();
       return;
@@ -406,7 +445,7 @@ export function renderRound(container, round, callbacks) {
     for (let i = round.slots - 1; i >= 0; i--) {
       if (draft[i] !== null) {
         callbacks.playClick();
-        clearConflictCoach();
+        clearDupCoach();
         draft[i] = null;
         activeSlot = i;
         draw();
@@ -418,23 +457,25 @@ export function renderRound(container, round, callbacks) {
   function submitDraft() {
     if (solved || !limitBanner.hidden || draft.includes(null)) return;
 
-    // Logical consistency coaching: gently highlight contradicted earlier clue row before burning a try!
-    if (history.length > 0) {
-      const draftKey = draft.join(',');
-      const cIdx = findContradictedRowIndex(draft, history, round.feedbackMode);
-      if (cIdx !== -1 && warnedDraftKey !== draftKey) {
-        callbacks.playRetry();
-        conflictRowIdx = cIdx;
-        warnedDraftKey = draftKey;
-        conflictNote = `💡 Heads up! Guess #${cIdx + 1} already rules this combo out — check row #${cIdx + 1}, or press Test Code again to use it as a probe.`;
-        draw();
-        return;
-      }
+    // Only guard against accidentally re-submitting an exact identical previous row
+    const dupIdx = history.findIndex((h) => h.guess.every((tok, idx) => tok === draft[idx]));
+    if (dupIdx !== -1) {
+      callbacks.playRetry();
+      coachRowIdx = dupIdx;
+      coachTone = 'dup';
+      coachNote = `You already tested this exact code on Guess #${dupIdx + 1} — swap at least one icon!`;
+      draw();
+      return;
     }
 
-    clearConflictCoach();
-    const ev = evaluateCodeGuess(round.secret, draft);
-    history.push({ guess: draft.slice(), eval: ev });
+    const submittedGuess = draft.slice();
+    const prevHistory = history.slice();
+    const prevRemaining = lastRemaining;
+    const contradictedIdx =
+      prevHistory.length > 0 ? findContradictedRowIndex(submittedGuess, prevHistory, round.feedbackMode) : -1;
+
+    const ev = evaluateCodeGuess(round.secret, submittedGuess);
+    history.push({ guess: submittedGuess, eval: ev });
     lastSubmittedIdx = history.length - 1;
     draft = Array(round.slots).fill(null);
     activeSlot = 0;
@@ -442,12 +483,13 @@ export function renderRound(container, round, callbacks) {
     const newRemaining = ev.solved
       ? 1
       : countConsistentCodes(round.paletteIds, round.slots, round.allowDuplicates, history, round.feedbackMode);
-    if (!ev.solved && newRemaining >= lastRemaining && lastRemaining > 1) {
+    if (!ev.solved && newRemaining >= prevRemaining && prevRemaining > 1) {
       zeroInfoGuesses += 1;
     }
     lastRemaining = newRemaining;
 
     if (ev.solved) {
+      clearCoach();
       solved = true;
       limitBanner.hidden = true;
       draw();
@@ -476,6 +518,7 @@ export function renderRound(container, round, callbacks) {
 
     callbacks.playClick();
     if (history.length >= tryLimit) {
+      clearCoach();
       hadFailLimit = true;
       limitBanner.hidden = false;
       limitBanner.innerHTML = `
@@ -502,7 +545,38 @@ export function renderRound(container, round, callbacks) {
           teachBack: round.teachBack,
         });
       });
+      draw();
+      return;
     }
+
+    // Calm, non-blocking post-submit insight (rewards effective probes; explains zero-info slips concretely)
+    if (newRemaining >= prevRemaining) {
+      coachTone = 'warn';
+      if (contradictedIdx !== -1) {
+        coachRowIdx = contradictedIdx;
+        coachNote = describeContradiction(
+          submittedGuess,
+          history.length,
+          prevHistory[contradictedIdx],
+          contradictedIdx,
+          newRemaining,
+          round.feedbackMode
+        );
+      } else {
+        coachRowIdx = -1;
+        coachNote = `💡 Still ${newRemaining.toLocaleString()} left — try a fresh mix of icons to rule out more codes!`;
+      }
+    } else if (contradictedIdx !== -1) {
+      coachTone = 'probe';
+      coachRowIdx = -1;
+      coachNote =
+        newRemaining === 1
+          ? `🧪 Smart probe! Narrowed ${prevRemaining.toLocaleString()} → 1 possible code — you have enough clues to crack it!`
+          : `🧪 Smart probe! Narrowed ${prevRemaining.toLocaleString()} → ${newRemaining.toLocaleString()} possible codes.`;
+    } else {
+      clearCoach();
+    }
+
     draw();
   }
 
@@ -547,7 +621,7 @@ export function renderRound(container, round, callbacks) {
 
     history.forEach((row, rIdx) => {
       const rowEl = document.createElement('div');
-      rowEl.className = `cc-row ${row.eval.solved ? 'is-solved' : ''} ${rIdx === animateIdx ? 'is-new-row' : ''} ${rIdx === conflictRowIdx ? 'is-conflict' : ''}`;
+      rowEl.className = `cc-row ${row.eval.solved ? 'is-solved' : ''} ${rIdx === animateIdx ? 'is-new-row' : ''} ${rIdx === coachRowIdx ? 'is-conflict' : ''}`;
 
       const slotsHtml = row.guess
         .map((tokId, i) => {
@@ -615,7 +689,7 @@ export function renderRound(container, round, callbacks) {
           : `<span class="cc-slot-idx">${i + 1}</span>`;
         slotBtn.addEventListener('click', () => {
           callbacks.playClick();
-          clearConflictCoach();
+          clearDupCoach();
           if (tokId) {
             draft[i] = null;
           }
@@ -635,8 +709,9 @@ export function renderRound(container, round, callbacks) {
       boardList.appendChild(draftRowEl);
     }
 
-    if (conflictNote && showComposer) {
-      coachBanner.textContent = conflictNote;
+    if (coachNote && showComposer) {
+      coachBanner.className = `cc-coach-banner${coachTone === 'probe' ? ' is-probe' : ''}`;
+      coachBanner.textContent = coachNote;
       coachBanner.hidden = false;
     } else {
       coachBanner.hidden = true;
@@ -697,7 +772,7 @@ export function renderRound(container, round, callbacks) {
       submitBtn.className = 'btn btn-primary cc-submit-btn';
       submitBtn.id = 'cc-submit-btn';
       submitBtn.disabled = draft.includes(null);
-      submitBtn.textContent = conflictRowIdx !== -1 ? 'Test Probe Anyway →' : 'Test Code →';
+      submitBtn.textContent = 'Test Code →';
       submitBtn.addEventListener('click', submitDraft);
 
       actionRow.appendChild(secondaryBtn);
