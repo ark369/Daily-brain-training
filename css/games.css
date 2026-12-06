@@ -4942,7 +4942,6 @@
   justify-content: center;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 8px;
   padding: 7px 12px;
   border-radius: var(--radius-md);
   background: #FFF9EE;
@@ -4979,8 +4978,8 @@
 }
 
 .ten-dot.is-bridged {
-  background: var(--compute);
-  box-shadow: 0 0 0 2.5px #FFF3D6, 0 0 0 4.5px var(--compute);
+  background: var(--visualize);
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3.5px var(--visualize);
 }
 
 .fact-mode-note {
@@ -5000,6 +4999,84 @@
   font-size: 0.96rem;
   font-weight: 700;
   text-align: center;
+}
+
+.fact-equation.is-solved {
+  color: var(--ink-primary);
+}
+
+.fact-eq-ans {
+  display: inline-block;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--success-soft);
+  color: var(--success-dark);
+  border: 2px solid hsla(148, 52%, 38%, 0.35);
+  animation: popIn 220ms var(--ease-spring);
+}
+
+.fact-solved-panel {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.fact-solved-banner {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--success-soft);
+  border: 1.5px solid hsla(148, 52%, 38%, 0.35);
+  color: var(--success-dark);
+  text-align: left;
+}
+
+.fact-solved-check {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--success);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.95rem;
+  display: grid;
+  place-items: center;
+  margin-top: 1px;
+}
+
+.fact-solved-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fact-solved-headline {
+  font-family: var(--font-display);
+  font-size: 1.06rem;
+  font-weight: 700;
+  color: var(--success-dark);
+  line-height: 1.25;
+}
+
+.fact-solved-recap {
+  font-size: 0.94rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink-primary);
+}
+
+.fact-next-btn {
+  min-width: 220px;
+  max-width: 100%;
 }
 
 /* Track & Beam Lab: Predict & Fire Scaffolding Pill */

@@ -147,6 +147,7 @@ function buildWarmupPool(tier) {
         answer: a * b,
         visual: { type: 'decompose', label: `Split ${a} into 10 + ${ones}`, partA: `10 × ${b}`, partB: `${ones} × ${b}` },
         strategyTip: `Distribute! Split ${a} into 10 + ${ones}, multiply each chunk by ${b}, and add the two partial products.`,
+        solvedRecap: `Split ${a} into 10 + ${ones}: (10 × ${b}) + (${ones} × ${b}) = ${10 * b} + ${ones * b} = ${a * b}!`,
         teachLine: `Challenge someone to do ${a} × ${b} mentally by splitting ${a} into 10 + ${ones}!`,
       });
     }
@@ -158,6 +159,7 @@ function buildWarmupPool(tier) {
       answer: even * 5,
       visual: { type: 'decompose', label: `Half of ${even}, then × 10`, partA: `${even} ÷ 2`, partB: `then × 10` },
       strategyTip: `Multiplying by 5 is the same as taking half first and then multiplying by 10!`,
+      solvedRecap: `Half then × 10: ${even} ÷ 2 = ${even / 2}, then ${even / 2} × 10 = ${even * 5}!`,
       teachLine: `Teach someone the "half then × 10" shortcut for ${even} × 5!`,
     });
   }
@@ -168,6 +170,7 @@ function buildWarmupPool(tier) {
       answer: 25 * mult4,
       visual: { type: 'decompose', label: `Divide ${mult4} by 4, then × 100`, partA: `${mult4} ÷ 4`, partB: `then × 100` },
       strategyTip: `Since 25 × 4 makes 100, divide ${mult4} into groups of 4, then multiply by 100!`,
+      solvedRecap: `Groups of four 25s: ${mult4} ÷ 4 = ${mult4 / 4}, then ${mult4 / 4} × 100 = ${25 * mult4}!`,
       teachLine: `Teach someone the "÷ 4 then × 100" trick for 25 × ${mult4}!`,
     });
   }
@@ -186,6 +189,7 @@ function buildWarmupPool(tier) {
       answer: base + add,
       visual: { type: 'decompose', label: `Add ${rounded}, then − ${adj}`, partA: `${rounded} + ${add}`, partB: `then − ${adj}` },
       strategyTip: `Compensation! Round ${base} up to ${rounded}, add ${add}, then subtract the extra ${adj}.`,
+      solvedRecap: `Round & adjust: ${rounded} + ${add} = ${rounded + add}, then ${rounded + add} − ${adj} = ${base + add}!`,
       teachLine: `Show someone the compensation shortcut for ${base} + ${add} (round to ${rounded}, then adjust)!`,
     });
   }
@@ -420,15 +424,16 @@ export function generateSession(tier = 1, profile = null, skill = null) {
 
 function renderInteractiveTenFrame(a, b, bridged) {
   const need = Math.max(0, 10 - a);
-  const frame1Count = bridged ? Math.min(10, a + b) : a;
   const frame2Count = bridged ? Math.max(0, a + b - 10) : b;
 
-  const drawFrame = (primary, moved, label) => {
+  const drawFrame = (primary, secondary, label, highlightSecondary = false) => {
     let cells = '';
     for (let i = 0; i < 10; i++) {
       let dot = '';
       if (i < primary) dot = '<span class="ten-dot a"></span>';
-      else if (i < primary + moved) dot = '<span class="ten-dot b is-bridged"></span>';
+      else if (i < primary + secondary) {
+        dot = `<span class="ten-dot b${highlightSecondary ? ' is-bridged' : ''}"></span>`;
+      }
       cells += `<div class="ten-cell">${dot}</div>`;
     }
     return `<div class="ten-frame-col"><div class="ten-frame" aria-hidden="true">${cells}</div><span class="ten-frame-cap">${label}</span></div>`;
@@ -439,13 +444,13 @@ function renderInteractiveTenFrame(a, b, bridged) {
   }
   return `
     <div class="split-array-wrap">
-      ${bridged ? drawFrame(a, need, `Full 10!`) : drawFrame(a, 0, `${a} dots`)}
+      ${bridged ? drawFrame(a, need, 'Full 10!', true) : drawFrame(a, 0, `${a} dots`)}
       ${bridged ? drawFrame(0, frame2Count, `+ ${frame2Count} more`) : drawFrame(0, b, `${b} dots`)}
     </div>
   `;
 }
 
-function renderInteractiveSplitArray(rows, colsA, colsB, isSliced) {
+function renderInteractiveSplitArray(rows, colsA, colsB, isSliced, showProducts = false) {
   const totalCols = colsA + colsB;
   const drawGrid = (cols, cls) => {
     const dots = Array.from({ length: rows * cols }, () => `<span class="array-dot ${cls}"></span>`).join('');
@@ -462,19 +467,58 @@ function renderInteractiveSplitArray(rows, colsA, colsB, isSliced) {
       </div>
     `;
   }
+  const labelA = showProducts ? `${colsA} × ${rows} = ${colsA * rows}` : `${colsA} × ${rows}`;
+  const labelB = showProducts ? `${colsB} × ${rows} = ${colsB * rows}` : `${colsB} × ${rows}`;
   return `
     <div class="split-array-wrap is-sliced">
       <div class="array-chunk">
         ${drawGrid(colsA, 'a')}
-        <span class="array-label">${colsA} × ${rows}</span>
+        <span class="array-label">${labelA}</span>
       </div>
       <span style="font-weight:700;font-size:1.2rem;color:var(--ink-muted);">+</span>
       <div class="array-chunk">
         ${drawGrid(colsB, 'b')}
-        <span class="array-label">${colsB} × ${rows}</span>
+        <span class="array-label">${labelB}</span>
       </div>
     </div>
   `;
+}
+
+function buildSolvedRecap(item) {
+  if (item.solvedRecap) return item.solvedRecap;
+  const v = item.visual;
+  if (!v) return item.strategyTip || '';
+  if (v.type === 'tenframe') {
+    if (v.a === v.b) {
+      if (v.a <= 5) {
+        return `Quick doubles: two groups of ${v.a} make ${item.answer}!`;
+      }
+      const extra = v.a - 5;
+      return `Two 5s make 10, plus ${extra} + ${extra} = ${extra * 2} → 10 + ${extra * 2} = ${item.answer}!`;
+    }
+    if (v.a + v.b > 10) {
+      return `Make 10 first: ${v.a} + ${v.need} = 10, then 10 + ${v.rem} = ${item.answer}!`;
+    }
+    return `${v.a} + ${v.b} = ${item.answer}!`;
+  }
+  if (v.type === 'splitarray') {
+    const cols = v.colsA + v.colsB;
+    const partA = v.colsA * v.rows;
+    const partB = v.colsB * v.rows;
+    if (v.colsA === v.colsB) {
+      return `Double-double: (${v.colsA} × ${v.rows}) + (${v.colsB} × ${v.rows}) = ${partA} + ${partB} = ${item.answer}!`;
+    }
+    return `Split ${cols} into ${v.colsA} + ${v.colsB}: (${v.colsA} × ${v.rows}) + (${v.colsB} × ${v.rows}) = ${partA} + ${partB} = ${item.answer}!`;
+  }
+  return item.strategyTip || '';
+}
+
+function formatSpeakRecap(text) {
+  return String(text || '')
+    .replace(/×/g, ' times ')
+    .replace(/÷/g, ' divided by ')
+    .replace(/−/g, ' minus ')
+    .replace(/→/g, ', so ');
 }
 
 export function renderRound(container, round, callbacks) {
@@ -557,8 +601,11 @@ export function renderRound(container, round, callbacks) {
     if (finished) return;
     stagePhase = 'warmup';
     const item = round.warmups[warmupIdx];
+    const isLastWarmup = warmupIdx >= round.warmups.length - 1;
     let hadMistake = false;
     let answered = false;
+    let answeredAt = 0;
+    let advanced = false;
     let visualActivated = false;
     let wTyped = '';
     const wStartTs = performance.now();
@@ -569,12 +616,39 @@ export function renderRound(container, round, callbacks) {
       `Build the trick, then solve ${item.equation.replace('?', '')}`
     );
 
+    function advanceWarmup() {
+      if (finished || advanced) return;
+      advanced = true;
+      callbacks.playClick();
+      warmupIdx += 1;
+      if (warmupIdx < round.warmups.length) {
+        renderWarmup();
+      } else {
+        // Re-check sprint eligibility now that warm-ups verified up to 3 fresh facts!
+        if (round.tier >= 2 && !(callbacks.profile && callbacks.profile.calmMode)) {
+          const vKeys = getVerifiedFactKeys(callbacks.profile);
+          const pool = buildFactPool(round.tier, round.subStage);
+          const vInPool = pool.filter((f) => vKeys.has(f.factKey));
+          verifiedNow = vInPool.length;
+          if (vInPool.length >= SPRINT_UNLOCK_MIN_VERIFIED && !dynamicUseTimedSprint) {
+            dynamicUseTimedSprint = true;
+            round.fluencyQueue = [];
+            while (round.fluencyQueue.length < 60) {
+              round.fluencyQueue.push(...shuffle(vInPool));
+            }
+            round.fluencyQueue = round.fluencyQueue.slice(0, 60);
+          }
+        }
+        renderTransition();
+      }
+    }
+
     function drawWarmup() {
       let visualHtml = '';
       let actionBtnHtml = '';
       if (item.visual.type === 'tenframe') {
         visualHtml = renderInteractiveTenFrame(item.visual.a, item.visual.b, visualActivated);
-        if (item.visual.a + item.visual.b > 10) {
+        if (!answered && item.visual.a + item.visual.b > 10) {
           actionBtnHtml = `<button type="button" class="btn btn-secondary fact-trick-btn" id="btn-do-trick">
             ${visualActivated ? '↺ Reset Dots' : `✨ Move ${item.visual.need} to Make 10!`}
           </button>`;
@@ -584,11 +658,14 @@ export function renderRound(container, round, callbacks) {
           item.visual.rows,
           item.visual.colsA,
           item.visual.colsB,
-          visualActivated
+          visualActivated,
+          answered
         );
-        actionBtnHtml = `<button type="button" class="btn btn-secondary fact-trick-btn" id="btn-do-trick">
-          ${visualActivated ? '↺ Join Array' : `✂️ Slice into ${item.visual.colsA} + ${item.visual.colsB}`}
-        </button>`;
+        if (!answered) {
+          actionBtnHtml = `<button type="button" class="btn btn-secondary fact-trick-btn" id="btn-do-trick">
+            ${visualActivated ? '↺ Join Array' : `✂️ Slice into ${item.visual.colsA} + ${item.visual.colsB}`}
+          </button>`;
+        }
       } else if (item.visual.type === 'decompose') {
         visualHtml = visualActivated
           ? `<div class="fact-decomp-steps animate-pop">
@@ -597,9 +674,47 @@ export function renderRound(container, round, callbacks) {
                <span class="fact-decomp-chip">${item.visual.partB}</span>
              </div>`
           : `<div class="fact-strategy-pill">Strategy: <strong>${item.visual.label}</strong></div>`;
-        actionBtnHtml = `<button type="button" class="btn btn-secondary fact-trick-btn" id="btn-do-trick">
-          ${visualActivated ? 'Hide Steps' : '✨ Show Breakdown Steps'}
-        </button>`;
+        if (!answered) {
+          actionBtnHtml = `<button type="button" class="btn btn-secondary fact-trick-btn" id="btn-do-trick">
+            ${visualActivated ? 'Hide Steps' : '✨ Show Breakdown Steps'}
+          </button>`;
+        }
+      }
+
+      if (answered) {
+        const solvedEqHtml = item.equation.replace('?', `<span class="fact-eq-ans">${item.answer}</span>`);
+        const recapText = buildSolvedRecap(item);
+        root.innerHTML = `
+          <div class="fact-equation is-solved">${solvedEqHtml}</div>
+          <div class="fact-visual-scaffold">${visualHtml}</div>
+          <div class="fact-solved-panel animate-pop" role="status" aria-live="polite">
+            <div class="fact-solved-banner">
+              <span class="fact-solved-check" aria-hidden="true">✓</span>
+              <div class="fact-solved-copy">
+                <div class="fact-solved-headline">Nice! ${item.equation.replace('?', item.answer)}</div>
+                <div class="fact-solved-recap">${recapText}</div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary btn-lg fact-next-btn" id="btn-warmup-next">
+              ${isLastWarmup ? 'Continue to Practice →' : 'Next Trick →'}
+            </button>
+          </div>
+        `;
+
+        const nextBtn = root.querySelector('#btn-warmup-next');
+        if (nextBtn) {
+          nextBtn.addEventListener('click', advanceWarmup);
+        }
+
+        bindGlobalKeyHandler((e) => {
+          if (stagePhase !== 'warmup' || !answered || advanced) return;
+          if (e.repeat || performance.now() - answeredAt < 180) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            advanceWarmup();
+          }
+        });
+        return;
       }
 
       root.innerHTML = `
@@ -633,6 +748,8 @@ export function renderRound(container, round, callbacks) {
         const guess = Number(wTyped);
         if (guess === item.answer) {
           answered = true;
+          answeredAt = performance.now();
+          visualActivated = true;
           callbacks.playCorrect();
           if (!hadMistake) warmupClean += 1;
           if (callbacks.profile) {
@@ -641,39 +758,19 @@ export function renderRound(container, round, callbacks) {
             });
             if (!hadMistake) verifiedNow += 1;
           }
-          msgBox.innerHTML = `<div class="feedback-banner correct">✓ ${item.equation.replace('?', item.answer)}! ${item.strategyTip}</div>`;
-          stepTimeoutId = setTimeout(() => {
-            if (finished) return;
-            warmupIdx += 1;
-            if (warmupIdx < round.warmups.length) {
-              renderWarmup();
-            } else {
-              // Re-check sprint eligibility now that warm-ups verified up to 3 fresh facts!
-              if (round.tier >= 2 && !(callbacks.profile && callbacks.profile.calmMode)) {
-                const vKeys = getVerifiedFactKeys(callbacks.profile);
-                const pool = buildFactPool(round.tier, round.subStage);
-                const vInPool = pool.filter((f) => vKeys.has(f.factKey));
-                verifiedNow = vInPool.length;
-                if (vInPool.length >= SPRINT_UNLOCK_MIN_VERIFIED && !dynamicUseTimedSprint) {
-                  dynamicUseTimedSprint = true;
-                  round.fluencyQueue = [];
-                  while (round.fluencyQueue.length < 60) {
-                    round.fluencyQueue.push(...shuffle(vInPool));
-                  }
-                  round.fluencyQueue = round.fluencyQueue.slice(0, 60);
-                }
-              }
-              renderTransition();
-            }
-          }, 950);
+          if (callbacks.speakRule) {
+            callbacks.speakRule(formatSpeakRecap(`${item.equation.replace('?', item.answer)}. ${buildSolvedRecap(item)}`));
+          }
+          drawWarmup();
         } else {
           hadMistake = true;
           callbacks.playRetry();
           if (!visualActivated && trickBtn) {
             visualActivated = true;
+            wTyped = '';
             drawWarmup();
             const mb = root.querySelector('#warmup-msg');
-            if (mb) mb.innerHTML = `<div class="feedback-banner retry">Try using the visual split! ${item.strategyTip}</div>`;
+            if (mb) mb.innerHTML = `<div class="feedback-banner retry">Not ${guess} — try the visual trick! ${item.strategyTip}</div>`;
           } else {
             wTyped = '';
             if (inputEl) inputEl.textContent = '\u00A0';
