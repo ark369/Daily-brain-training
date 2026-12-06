@@ -221,7 +221,10 @@ function materializeDeepBoard(entry, tier, mirror = false) {
  * Tier 1–2: Live procedural Reverse-BFS generator (< 3ms per puzzle!).
  * Tier 3–4: Instant selection from 84 BFS-verified deep 6×6 boards (42 base × 2 vertical mirrors).
  */
-function makeTrafficRound(tier, excludeSigs = new Set()) {
+function makeTrafficRound(tier, excludeSigs = new Set(), skill = null) {
+  const subStage = skill?.subStage || 1;
+  const isRescue = Boolean(skill?.isRescue);
+
   if (tier >= 3) {
     const bank = DEEP_RUSH_BANKS[tier] || DEEP_RUSH_T4;
     const expanded = [];
@@ -230,13 +233,36 @@ function makeTrafficRound(tier, excludeSigs = new Set()) {
       expanded.push({ entry, mirror: true, sig: `tj${tier}:${entry.id}:m` });
     }
     const fresh = expanded.filter((item) => !excludeSigs.has(item.sig));
-    const chosen = pickOne(fresh.length > 0 ? fresh : expanded);
+    const pool = fresh.length > 0 ? fresh : expanded;
+    let banded = pool;
+    if (tier === 3) {
+      banded = isRescue || subStage === 1
+        ? pool.filter((item) => item.entry.minMoves <= 8)
+        : subStage >= 3
+          ? pool.filter((item) => item.entry.minMoves >= 9)
+          : pool;
+    } else if (tier === 4) {
+      banded = isRescue || subStage === 1
+        ? pool.filter((item) => item.entry.minMoves <= 12)
+        : subStage >= 3
+          ? pool.filter((item) => item.entry.minMoves >= 13)
+          : pool;
+    }
+    const chosen = pickOne(banded.length > 0 ? banded : pool);
     return materializeDeepBoard(chosen.entry, tier, chosen.mirror);
   }
 
   const cfg = {
-    1: { size: 4, exitRow: 1, minCars: 4, maxCars: 5, minMoves: 2, maxMoves: 4, reverseCap: 220 },
-    2: { size: 5, exitRow: 2, minCars: 6, maxCars: 7, minMoves: 4, maxMoves: 6, reverseCap: 450 },
+    1: { size: 4, exitRow: 1, minCars: 4, maxCars: 5, minMoves: 2, maxMoves: isRescue ? 3 : 4, reverseCap: 220 },
+    2: {
+      size: 5,
+      exitRow: 2,
+      minCars: 6,
+      maxCars: 7,
+      minMoves: subStage >= 3 && !isRescue ? 5 : 4,
+      maxMoves: isRescue ? 5 : 6,
+      reverseCap: 450,
+    },
   }[tier];
 
   const { size, exitRow } = cfg;
@@ -356,6 +382,7 @@ function makeTrafficRound(tier, excludeSigs = new Set()) {
         const sig = `tj${tier}:${size}:${vehicles.map((v, i) => `${v.dir}${v.len}@${v.fixed},${cand.pos[i]}`).join('|')}`;
         return {
           kind: 'traffic-jam',
+          subkind: `rush-t${tier}`,
           tier,
           size,
           exitRow,
@@ -403,6 +430,7 @@ function makeTrafficRound(tier, excludeSigs = new Set()) {
   const check = solveTrafficJam(fb.size, fb.vehicles, fb.initialPos, 4000);
   return {
     kind: 'traffic-jam',
+    subkind: `rush-t${tier}`,
     tier,
     size: fb.size,
     exitRow: fb.exitRow,
@@ -416,7 +444,7 @@ function makeTrafficRound(tier, excludeSigs = new Set()) {
   };
 }
 
-export function generateSession(tier = 1, profile = null) {
+export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `traffic-jam:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
   const sessionSigs = new Set();
@@ -427,7 +455,7 @@ export function generateSession(tier = 1, profile = null) {
     let chosen = null;
     let fallback = null;
     for (let a = 0; a < 10; a++) {
-      const cand = makeTrafficRound(tier, exclude);
+      const cand = makeTrafficRound(tier, exclude, skill);
       if (!sessionSigs.has(cand.signature)) {
         fallback = cand;
         if (!recentSigs.includes(cand.signature)) {
@@ -436,7 +464,7 @@ export function generateSession(tier = 1, profile = null) {
         }
       }
     }
-    const r = chosen || fallback || makeTrafficRound(tier, sessionSigs);
+    const r = chosen || fallback || makeTrafficRound(tier, sessionSigs, skill);
     sessionSigs.add(r.signature);
     rounds.push(r);
   }
@@ -936,10 +964,35 @@ export function renderRound(container, round, callbacks) {
       draw();
       const moveCount = history.length;
       const bonus = moveCount <= round.minMoves ? ' Perfect minimum moves!' : ` (Best possible: ${round.minMoves})`;
+      const eff = round.minMoves / Math.max(moveCount, round.minMoves);
+      const quality = usedHint
+        ? Number(Math.min(0.65, eff).toFixed(2))
+        : moveCount <= round.minMoves + 1
+          ? 1.0
+          : Number(Math.max(0.5, eff).toFixed(2));
+      const reflection = {
+        question: 'How did you plan the Red Car’s escape?',
+        options: [
+          { label: 'Worked backward from the car blocking the EXIT', good: true, reply: 'Working backward from the goal is how grandmaster planners untangle tough jams!' },
+          { label: 'Made room for a long truck or bus first', good: true, reply: 'Clearing space for 3-unit trucks unlocks the whole board!' },
+          { label: 'Slid cars around until a gap opened', good: false, reply: 'Honest check! Next puzzle, point at the blocker right in front of the Red Car first.' },
+        ],
+      };
       // Let the Red Car finish its smooth exit glide before mounting the victory banner (zero jolt!)
       victoryTimer = setTimeout(() => {
         victoryTimer = null;
-        callbacks.onCorrect(!usedHint, `Clear road! Red Car escaped in ${moveCount} moves.${bonus}`);
+        callbacks.onCorrect(
+          !usedHint && moveCount <= round.minMoves + 2,
+          `Clear road! Red Car escaped in ${moveCount} moves.${bonus}`,
+          {
+            quality,
+            parMoves: round.minMoves,
+            actualMoves: moveCount,
+            subtype: round.subkind || `rush-t${round.tier}`,
+            reflection,
+            teachBack: `Explain the "work backward" trick you used to free the Red Car in ${moveCount} moves (Par ${round.minMoves})!`,
+          }
+        );
       }, 270);
       return;
     }

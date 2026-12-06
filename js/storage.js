@@ -43,20 +43,22 @@ export function getTodayKey(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-function createProfile({ id, name, avatar, tier, readAloud = false, calmMode = false }) {
+function createProfile({ id, name, avatar, tier, readAloud = false, calmMode = false, labMode = false }) {
   return {
     id,
     name,
     avatar,
     tier,
-    pillarTiers: {}, // optional overrides: { visualize: 2, compute: 3, ... }
+    pillarTiers: {}, // legacy optional overrides (still migrated into gameSkills cleanly)
     readAloud,
     calmMode,
+    labMode: Boolean(labMode || Number(tier) === 4),
     completedDates: [], // ['YYYY-MM-DD', ...] forgiving sticker calendar
-    dailyProgress: {}, // { 'YYYY-MM-DD': { doneGameIds: [], completed: false } }
+    dailyProgress: {}, // { 'YYYY-MM-DD': { doneGameIds: [], completed: false, mixIds: [], bonusDoneIds: [] } }
     gameStats: {}, // { gameId: { plays, bestScore, totalCorrect, totalAttempts, lastNote } }
     gameMastery: {}, // { gameId: { stage: 1..3, cleanPlays: 0, recentAccuracies: [] } }
-    factHistory: {}, // { '7x6': { box, attempts, misses, lastMs, avgMs, lastSeenDay } }
+    gameSkills: {}, // { gameId: { rating: 1.0..4.95, recentQualities: [], streakClean, streakMiss, isRescue, subtypeMastery } }
+    factHistory: {}, // { '7x6': { box, attempts, misses, lastMs, avgMs, lastSeenDay, dueDay, verifiedUntimed } }
     wordHistory: {}, // { 'wb:t3:telescope': { box, attempts, misses, dueDay, lastSeenDay, lastSeenAt } }
     recentPuzzles: {}, // { 'balance-lab:3': ['alg:2:5:3', ...] } persisted rolling freshness buffer
     roundHistory: [], // local-only per-round timing & first-try telemetry (capped at 300)
@@ -73,6 +75,7 @@ function defaultState() {
       tier: 1,
       readAloud: true,
       calmMode: true,
+      labMode: false,
     }),
     createProfile({
       id: 'kid-explorer',
@@ -81,6 +84,7 @@ function defaultState() {
       tier: 2,
       readAloud: false,
       calmMode: false,
+      labMode: false,
     }),
     createProfile({
       id: 'kid-challenger',
@@ -89,10 +93,11 @@ function defaultState() {
       tier: 3,
       readAloud: false,
       calmMode: false,
+      labMode: false,
     }),
   ];
   return {
-    version: 1,
+    version: 2,
     activeProfileId: profiles[0].id,
     soundEnabled: true,
     profiles,
@@ -104,6 +109,31 @@ function getSafeStorage() {
     return window.localStorage;
   }
   return null;
+}
+
+function migrateFactHistory(rawFactHistory) {
+  const out = {};
+  if (!rawFactHistory || typeof rawFactHistory !== 'object') return out;
+  const today = getTodayKey();
+  for (const [k, rec] of Object.entries(rawFactHistory)) {
+    if (!rec || typeof rec !== 'object') continue;
+    const box = Math.max(1, Math.min(5, Number(rec.box) || 1));
+    const verifiedUntimed =
+      typeof rec.verifiedUntimed === 'boolean'
+        ? rec.verifiedUntimed
+        : box >= 3 || (box === 2 && (rec.misses || 0) === 0);
+    const dueDay =
+      typeof rec.dueDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rec.dueDay)
+        ? rec.dueDay
+        : addDaysToKey(rec.lastSeenDay || today, box >= 3 ? 7 : box === 2 ? 2 : 1);
+    out[k] = {
+      ...rec,
+      box,
+      verifiedUntimed,
+      dueDay,
+    };
+  }
+  return out;
 }
 
 function hydrateState(parsed) {
@@ -121,16 +151,21 @@ function hydrateState(parsed) {
       pillarTiers: {},
       readAloud: tier === 1,
       calmMode: tier === 1,
+      labMode: tier === 4,
       completedDates: [],
       dailyProgress: {},
       gameStats: {},
       gameMastery: {},
+      gameSkills: {},
       factHistory: {},
       wordHistory: {},
       recentPuzzles: {},
       roundHistory: [],
       unlockedBadges: [],
       ...p,
+      factHistory: migrateFactHistory(p.factHistory),
+      gameSkills: p.gameSkills && typeof p.gameSkills === 'object' ? p.gameSkills : {},
+      labMode: typeof p.labMode === 'boolean' ? p.labMode : tier === 4,
       roundHistory: Array.isArray(p.roundHistory) ? p.roundHistory.slice(-300) : [],
       name: typeof p.name === 'string' && p.name.trim() ? p.name.trim() : 'Explorer',
       avatar: typeof p.avatar === 'string' && p.avatar.trim() ? p.avatar : 'fox',
@@ -143,7 +178,7 @@ function hydrateState(parsed) {
     : profiles[0].id;
 
   return {
-    version: Number(parsed.version) || 1,
+    version: 2,
     activeProfileId,
     soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
     profiles,
@@ -191,6 +226,7 @@ export function addProfile(state, { name, avatar = 'dino', tier = 1 }) {
     tier: Number(tier) || 1,
     readAloud: Number(tier) === 1,
     calmMode: Number(tier) === 1,
+    labMode: Number(tier) === 4,
   });
   state.profiles.push(profile);
   state.activeProfileId = profile.id;
@@ -241,7 +277,9 @@ export function recordGameResult(state, profileId, {
   attempts,
   masteryNote,
   isDailyMix = false,
+  isBonusMix = false,
   dailyGameIds = [],
+  effortVerified = true,
   todayKey = getTodayKey(),
 }) {
   const profile = state.profiles.find((p) => p.id === profileId);
@@ -264,19 +302,23 @@ export function recordGameResult(state, profileId, {
     totalAttempts: 0,
     lastNote: '',
   };
-  const isNewPersonalBest = prev.plays > 0 && correct > prev.bestScore;
+  const isNewPersonalBest = effortVerified && prev.plays > 0 && correct > prev.bestScore;
   profile.gameStats[gameId] = {
     plays: prev.plays + 1,
-    bestScore: Math.max(prev.bestScore, correct),
+    bestScore: effortVerified ? Math.max(prev.bestScore, correct) : prev.bestScore,
     totalCorrect: prev.totalCorrect + correct,
     totalAttempts: prev.totalAttempts + attempts,
     lastNote: masteryNote || prev.lastNote,
   };
 
+  if (profile.gameSkills && profile.gameSkills[gameId]) {
+    profile.gameSkills[gameId].lastPlayedDay = todayKey;
+  }
+
   // Update within-tier 3-stage Mastery progression
   const isFactSprint = gameId === 'fact-studio';
   const sessionAcc = attempts > 0 ? Math.min(1, correct / attempts) : 0;
-  const isCleanSession = isFactSprint ? correct >= 8 || sessionAcc >= 0.8 : sessionAcc >= 0.8;
+  const isCleanSession = effortVerified && (isFactSprint ? correct >= 8 || sessionAcc >= 0.8 : sessionAcc >= 0.8);
 
   if (!profile.gameMastery) profile.gameMastery = {};
   const gm = profile.gameMastery[gameId] || { stage: 1, cleanPlays: 0, recentAccuracies: [] };
@@ -289,7 +331,7 @@ export function recordGameResult(state, profileId, {
   const stageUp = gm.stage > prevStage ? { from: prevStage, to: gm.stage } : null;
 
   let completedDailyNow = false;
-  if (isDailyMix) {
+  if (isDailyMix && effortVerified) {
     const dp = profile.dailyProgress[todayKey] || { doneGameIds: [], completed: false };
     if (!dp.doneGameIds.includes(gameId)) {
       dp.doneGameIds.push(gameId);
@@ -303,6 +345,11 @@ export function recordGameResult(state, profileId, {
         profile.completedDates.push(todayKey);
       }
     }
+    profile.dailyProgress[todayKey] = dp;
+  } else if (isBonusMix && effortVerified) {
+    const dp = profile.dailyProgress[todayKey] || { doneGameIds: [], completed: false };
+    if (!Array.isArray(dp.bonusDoneIds)) dp.bonusDoneIds = [];
+    if (!dp.bonusDoneIds.includes(gameId)) dp.bonusDoneIds.push(gameId);
     profile.dailyProgress[todayKey] = dp;
   }
 
@@ -401,25 +448,35 @@ export function getTierUpRecommendations(profile, pillars, games) {
 }
 
 /**
- * Spaced-retrieval fact scheduler (Leitner-inspired + latency tracking).
- * - Box 1: Missed fact (needs 2 consecutive fast, accurate recalls to graduate).
- * - Box 2: Hesitant (>3200ms) or 1 fast recall after a miss (needs 1 more fast recall).
- * - Box 3–5: Smooth & automatic (graduated out of the tricky queue).
- * Brand-new facts answered accurately AND smoothly (<=3200ms) start at Box 3 so
- * already-known facts do not repeat immediately on the next session.
+ * Spaced-retrieval fact scheduler (Leitner + multi-day dueDay + IES Rec. 6 untimed accuracy gate).
+ * - Box 1: Missed fact (due +1d; needs untimed accuracy to re-verify + 2 smooth recalls to graduate).
+ * - Box 2: Hesitant (>3200ms) or 1 smooth recall after a miss (due +2d).
+ * - Box 3–5: Smooth & automatic (due +7d -> +14d -> +30d for real multi-week retention!).
  */
-export function recordFactAttempt(profile, factKey, isCorrect, elapsedMs, todayKey = getTodayKey()) {
+const FACT_INTERVAL_DAYS = { 1: 1, 2: 2, 3: 7, 4: 14, 5: 30 };
+
+export function recordFactAttempt(
+  profile,
+  factKey,
+  isCorrect,
+  elapsedMs,
+  todayKey = getTodayKey(),
+  { isUntimed = false } = {}
+) {
   if (!profile.factHistory) profile.factHistory = {};
   const existing = profile.factHistory[factKey];
   const isFast = elapsedMs <= 3200;
 
   if (!existing) {
+    const box = !isCorrect ? 1 : isFast ? 3 : 2;
     profile.factHistory[factKey] = {
-      box: !isCorrect ? 1 : isFast ? 3 : 2,
+      box,
       attempts: 1,
       misses: isCorrect ? 0 : 1,
       lastMs: Math.round(elapsedMs),
       avgMs: Math.round(elapsedMs),
+      verifiedUntimed: Boolean(isCorrect && (isUntimed || isFast)),
+      dueDay: addDaysToKey(todayKey, FACT_INTERVAL_DAYS[box] || 7),
       lastSeenDay: todayKey,
       lastSeenAt: Date.now(),
     };
@@ -436,13 +493,18 @@ export function recordFactAttempt(profile, factKey, isCorrect, elapsedMs, todayK
   if (!isCorrect) {
     rec.misses += 1;
     rec.box = 1;
-  } else if (!isFast) {
-    // Accurate but hesitant — hold at box 2 (or box 1 if still recovering from a miss)
-    rec.box = Math.min(rec.box, 2);
+    rec.verifiedUntimed = false;
   } else {
-    // Accurate and smooth — climb 1 -> 2 -> 3 (graduated) -> 4 -> 5
-    rec.box = Math.min(5, rec.box + 1);
+    if (isUntimed || isFast) rec.verifiedUntimed = true;
+    if (!isFast) {
+      // Accurate but hesitant — hold at box 2 (or box 1 if still recovering from a miss)
+      rec.box = Math.min(Math.max(1, rec.box), 2);
+    } else {
+      // Accurate and smooth — climb 1 -> 2 -> 3 (graduated) -> 4 -> 5
+      rec.box = Math.min(5, (rec.box || 1) + 1);
+    }
   }
+  rec.dueDay = addDaysToKey(todayKey, FACT_INTERVAL_DAYS[rec.box] || 7);
 
   profile.factHistory[factKey] = rec;
 }
@@ -467,8 +529,32 @@ export function getTrickyFacts(profile, limit = 8) {
     .map(([key, rec]) => ({ key, ...rec }));
 }
 
+export function getDueFacts(profile, todayKey = getTodayKey(), limit = 10) {
+  const entries = Object.entries(profile?.factHistory || {});
+  return entries
+    .filter(([, rec]) => rec && (rec.dueDay ? rec.dueDay <= todayKey : rec.box <= 2))
+    .sort((a, b) => {
+      if (a[1].box !== b[1].box) return a[1].box - b[1].box;
+      return String(a[1].dueDay || '').localeCompare(String(b[1].dueDay || ''));
+    })
+    .slice(0, limit)
+    .map(([key, rec]) => ({ key, ...rec }));
+}
+
+export function getVerifiedFactKeys(profile) {
+  const verified = new Set();
+  for (const [key, rec] of Object.entries(profile?.factHistory || {})) {
+    if (!rec) continue;
+    if (rec.verifiedUntimed === true || (rec.box >= 3 && (rec.misses || 0) === 0)) {
+      verified.add(key);
+    }
+  }
+  return verified;
+}
+
 export function addDaysToKey(dateKey, deltaDays) {
-  const [y, m, d] = dateKey.split('-').map(Number);
+  const safeKey = typeof dateKey === 'string' && dateKey.includes('-') ? dateKey : getTodayKey();
+  const [y, m, d] = safeKey.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
   const yy = dt.getUTCFullYear();
   const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
@@ -477,15 +563,31 @@ export function addDaysToKey(dateKey, deltaDays) {
 }
 
 /**
- * Spaced-retrieval mastery scheduler for WordCraft & Story items.
- * - Clean first try -> Box 3 (due in +7 days so fresh vocabulary comes first!)
- * - Missed -> Box 1 (due in +1 day; resurfaces gently next session/day)
- * - Clean after miss -> climbs Box 1 -> 2 (+3d) -> 3 (+7d) -> 4 (+14d) -> 5 (+30d)
+ * Spaced-retrieval mastery scheduler for WordCraft & Story items (2-recall mastery rule).
+ * - First clean MCQ recall -> Box 2 (due +3d; prevents 25% lucky guess from counting as mastered!)
+ * - First clean CONSTRUCTED recall (tile building / transfer) -> Box 3 (due +7d, Mastered!)
+ * - Missed -> Box 1 (due +1d; resurfaces tomorrow)
+ * - Climbs Box 1 (+1d) -> Box 2 (+3d) -> Box 3 (+7d) -> Box 4 (+14d) -> Box 5 (+30d)
  */
 const WORD_INTERVAL_DAYS = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30 };
 
-export function recordWordAttempt(profile, wordKey, isCleanCorrect, todayKey = getTodayKey()) {
+export function recordWordAttempt(
+  profile,
+  wordKey,
+  isCleanCorrect,
+  todayKeyOrOpts = getTodayKey(),
+  maybeOpts = {}
+) {
   if (!profile || !wordKey) return;
+  let todayKey = getTodayKey();
+  let opts = maybeOpts || {};
+  if (typeof todayKeyOrOpts === 'string' && todayKeyOrOpts.includes('-')) {
+    todayKey = todayKeyOrOpts;
+  } else if (todayKeyOrOpts && typeof todayKeyOrOpts === 'object') {
+    opts = todayKeyOrOpts;
+  }
+  const constructed = Boolean(opts.constructed);
+
   if (!profile.wordHistory) profile.wordHistory = {};
   const existing = profile.wordHistory[wordKey];
 
@@ -493,7 +595,7 @@ export function recordWordAttempt(profile, wordKey, isCleanCorrect, todayKey = g
   let attempts;
   let misses;
   if (!existing) {
-    nextBox = isCleanCorrect ? 3 : 1;
+    nextBox = !isCleanCorrect ? 1 : constructed ? 3 : 2;
     attempts = 1;
     misses = isCleanCorrect ? 0 : 1;
   } else {

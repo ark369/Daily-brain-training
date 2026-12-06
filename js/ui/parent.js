@@ -1,26 +1,29 @@
 /**
- * Parent Corner Modal:
- * - Manage kids' profiles (names, avatars, global tier & optional per-pillar overrides)
- * - Toggle Read-Aloud & Calm Mode (untimed math fluency) per child
- * - View gentle per-pillar play summary & "Math Facts Being Practiced" from spaced retrieval
- * - Export/Import local JSON backup & read the Evidence + Offline Pairing notes
+ * Parent Corner Modal (Closed-Loop Coaching Edition):
+ * - Manage kids' profiles (starting age tier, Read-Aloud, Calm Mode, Lab View)
+ * - Inspect live continuous per-game skill levels (1.0–4.9) with optional manual adjust/reset
+ * - View newly mastered skills & calm, scripted dinner-table coaching prompts (no alarming red error grades!)
+ * - Export/Import local JSON backup & read Research + Offline Pairing notes
  */
 
 import { AVATAR_KEYS, BONUS_AVATAR_STARS, isAvatarUnlocked, getAvatarSvg, getAvatarLabel } from '../avatars.js';
 import { PILLARS, GAMES } from '../games/index.js';
 import {
   TIERS,
-  getTierInfo,
   addProfile,
   deleteProfile,
   saveState,
   getTrickyFacts,
-  getTierUpRecommendations,
-  getDifficultyInsights,
-  clearRoundTelemetry,
+  getTodayKey,
   exportStateJson,
   importStateJson,
 } from '../storage.js';
+import {
+  getParentCoachingInsights,
+  setGameSkillOverride,
+  formatSkillBadge,
+  seedRatingForTier,
+} from '../adaptive.js';
 import { escapeHtml } from '../games/utils.js';
 
 export function openParentModal(modalRoot, state, handlers) {
@@ -47,6 +50,7 @@ export function openParentModal(modalRoot, state, handlers) {
       state.profiles.find((p) => p.id === editingProfileId) || state.profiles[0];
     editingProfileId = selectedProfile.id;
     if (confirmingDeleteId !== selectedProfile.id) confirmingDeleteId = null;
+    const todayKey = getTodayKey();
 
     let bodyHtml = '';
 
@@ -77,7 +81,7 @@ export function openParentModal(modalRoot, state, handlers) {
               </div>
 
               <div class="field-group">
-                <label class="field-label" for="select-kid-tier">Default Difficulty Tier</label>
+                <label class="field-label" for="select-kid-tier">Starting Age Tier (auto-adapts per game afterward)</label>
                 <select id="select-kid-tier" class="select-input">
                   ${TIERS.map(
                     (t) =>
@@ -112,37 +116,25 @@ export function openParentModal(modalRoot, state, handlers) {
               <div class="toggle-row">
                 <div class="toggle-info">
                   <strong>Auto Read-Aloud Prompts</strong>
-                  <span>Speaks game questions aloud automatically (great for 5–6 year old emerging readers).</span>
+                  <span>Speaks game questions and Tier 1 word tiles aloud automatically (great for ages 5–6).</span>
                 </div>
                 <button type="button" class="switch-btn" id="sw-readaloud" role="switch" aria-checked="${Boolean(selectedProfile.readAloud)}"></button>
               </div>
 
               <div class="toggle-row">
                 <div class="toggle-info">
-                  <strong>Calm Mode (Untimed Math Fluency)</strong>
-                  <span>Turns off the 60-second Fact Studio sprint for kids who prefer purely untimed practice.</span>
+                  <strong>Calm Mode (Purely Untimed Math)</strong>
+                  <span>Keeps Fact Studio 100% untimed even after facts are verified accurate.</span>
                 </div>
                 <button type="button" class="switch-btn" id="sw-calm" role="switch" aria-checked="${Boolean(selectedProfile.calmMode)}"></button>
               </div>
-            </div>
 
-            <div class="field-group">
-              <span class="field-label">Optional Per-Pillar Tier Overrides (great when a child is ahead in one subject)</span>
-              <div class="parent-form-grid parent-overrides-grid">
-                ${PILLARS.map((pil) => {
-                  const ov = (selectedProfile.pillarTiers && selectedProfile.pillarTiers[pil.id]) || '';
-                  return `
-                    <div class="field-group">
-                      <label class="field-label" for="ov-${pil.id}">${escapeHtml(pil.name)}</label>
-                      <select id="ov-${pil.id}" class="select-input" data-pillar-ov="${pil.id}">
-                        <option value="">Use Default</option>
-                        ${TIERS.map(
-                          (t) =>
-                            `<option value="${t.id}" ${Number(ov) === t.id ? 'selected' : ''}>${t.name} (${t.ageLabel})</option>`
-                        ).join('')}
-                      </select>
-                    </div>`;
-                }).join('')}
+              <div class="toggle-row">
+                <div class="toggle-info">
+                  <strong>Lab View (Older-Kid Mastery Layout)</strong>
+                  <span>Replaces cute keepsake shelves with a sleek live skill-level dashboard (default ON for Ages 11+).</span>
+                </div>
+                <button type="button" class="switch-btn" id="sw-labmode" role="switch" aria-checked="${Boolean(selectedProfile.labMode)}"></button>
               </div>
             </div>
 
@@ -162,127 +154,103 @@ export function openParentModal(modalRoot, state, handlers) {
         </div>
       `;
     } else if (activeTab === 'progress') {
+      const coaching = getParentCoachingInsights(selectedProfile, GAMES, todayKey);
+      const tricky = getTrickyFacts(selectedProfile, 8);
+
       bodyHtml = `
         <div class="parent-section">
-          ${state.profiles
-            .map((p) => {
-              const tricky = getTrickyFacts(p, 8);
-              const recs = getTierUpRecommendations(p, PILLARS, GAMES);
-              const masteredWords = Object.values(p.wordHistory || {}).filter((r) => r.box >= 3).length;
-              const smoothFacts = Object.values(p.factHistory || {}).filter((r) => r.box >= 3).length;
-              const pillarCounts = PILLARS.map((pil) => {
-                const gamesInPillar = GAMES.filter((g) => g.meta.pillar === pil.id);
-                const plays = gamesInPillar.reduce(
-                  (sum, g) => sum + ((p.gameStats[g.meta.id] && p.gameStats[g.meta.id].plays) || 0),
-                  0
-                );
-                return { pil, plays };
-              });
-              const maxPlays = Math.max(4, ...pillarCounts.map((x) => x.plays));
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            ${state.profiles
+              .map(
+                (p) => `
+                <button type="button" class="filter-btn ${p.id === selectedProfile.id ? 'active' : ''}" data-edit-profile="${escapeHtml(p.id)}">
+                  ${escapeHtml(p.name)}
+                </button>`
+              )
+              .join('')}
+          </div>
 
-              return `
-                <div class="parent-row">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-                    <div style="display:flex;align-items:center;gap:10px;">
-                      <span class="profile-avatar" style="width:36px;height:36px;">${getAvatarSvg(p.avatar)}</span>
-                      <strong>${escapeHtml(p.name)}</strong>
-                    </div>
-                    <span class="calendar-count">★ ${p.completedDates.length} stars · ${masteredWords} words · ${smoothFacts} smooth facts</span>
-                  </div>
+          <div class="parent-row">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span class="profile-avatar" style="width:36px;height:36px;">${getAvatarSvg(selectedProfile.avatar)}</span>
+                <strong>${escapeHtml(selectedProfile.name)}’s Growth Snapshot</strong>
+              </div>
+              <span class="calendar-count">
+                ★ ${selectedProfile.completedDates.length} ${selectedProfile.completedDates.length === 1 ? 'day' : 'days'} · ${coaching.verifiedFacts} facts verified · ${coaching.masteredWords} words mastered
+              </span>
+            </div>
 
-                  ${
-                    recs.length > 0
-                      ? recs
-                          .map((rec) => {
-                            const nextInfo = getTierInfo(rec.nextTier);
-                            return `
-                              <div class="tier-nudge-box">
-                                <span><strong>Ready to grow in ${escapeHtml(rec.pillarName)}!</strong> Averaging ${rec.avgAcc}% across ${rec.totalPlays} recent plays.</span>
-                                <button type="button"
-                                        class="btn btn-primary"
-                                        style="min-height:36px;padding:6px 14px;font-size:0.82rem;"
-                                        data-promote-profile="${escapeHtml(p.id)}"
-                                        data-promote-pillar="${escapeHtml(rec.pillarId)}"
-                                        data-promote-tier="${rec.nextTier}">
-                                  Level Up → ${escapeHtml(nextInfo.name)}
-                                </button>
-                              </div>`;
-                          })
-                          .join('')
-                      : ''
-                  }
-
-                  <div class="skill-bars">
-                    ${pillarCounts
-                      .map(
-                        ({ pil, plays }) => `
-                        <div class="skill-bar-row">
-                          <strong>${escapeHtml(pil.name)}</strong>
-                          <div class="skill-bar-track">
-                            <div class="skill-bar-fill ${pil.id}" style="width:${Math.min(100, (plays / maxPlays) * 100)}%"></div>
-                          </div>
-                          <span style="text-align:right;color:var(--ink-muted);">${plays} ${plays === 1 ? 'play' : 'plays'}</span>
-                        </div>`
-                      )
-                      .join('')}
-                  </div>
-
-                  <div>
-                    <span class="field-label" style="display:block;margin-bottom:6px;">
-                      Spaced-Retrieval Queue (Math facts this child is still smoothing out):
-                    </span>
-                    ${
-                      tricky.length > 0
-                        ? `<div class="fact-pill-list">
-                            ${tricky
-                              .map(
-                                (f) =>
-                                  `<span class="fact-pill">${escapeHtml(f.key.replace('x', ' × ').replace('/', ' ÷ ').replace('+', ' + ').replace('-', ' − '))} (${(f.lastMs / 1000).toFixed(1)}s)</span>`
-                              )
-                              .join('')}
-                           </div>`
-                        : '<span style="font-size:0.82rem;color:var(--ink-muted);">All practiced facts are smooth right now (or play Fact Studio to start tracking!).</span>'
-                    }
-                  </div>
-
-                  ${(() => {
-                    const insights = getDifficultyInsights(p, GAMES);
-                    const totalLogged = (p.roundHistory || []).length;
-                    return `
-                      <div class="insights-block">
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-                          <span class="field-label">Difficulty &amp; Friction Insights (${totalLogged} rounds logged locally)</span>
-                          ${
-                            totalLogged > 0
-                              ? `<button type="button" class="btn btn-ghost" data-clear-telemetry="${escapeHtml(p.id)}" style="min-height:28px;padding:2px 8px;font-size:0.76rem;color:var(--ink-muted);">Clear Log</button>`
-                              : ''
-                          }
+            <div>
+              <span class="field-label" style="display:block;margin-bottom:6px;">
+                Calm Dinner-Table Prompts (Research tip: curiosity questions boost transfer far better than checking error counts!)
+              </span>
+              <div class="coaching-card-list">
+                ${coaching.coachingCards
+                  .map(
+                    (card) => `
+                      <div class="coaching-card">
+                        <div class="coaching-card-head">
+                          <strong>${escapeHtml(card.title)}</strong>
+                          <span class="game-pillar-tag ${card.pillar}">${escapeHtml(card.levelText)} · ${escapeHtml(card.trendLabel)}</span>
                         </div>
-                        ${
-                          insights.length > 0
-                            ? `<div class="insights-grid">
-                                ${insights
-                                  .slice(0, 8)
-                                  .map(
-                                    (ins) => `
-                                      <div class="insight-row">
-                                        <div class="insight-main">
-                                          <strong>${escapeHtml(ins.title)}</strong>
-                                          <span class="insight-meta">T${ins.tier} · ${ins.total} ${ins.total === 1 ? 'rd' : 'rds'} · ${ins.firstTryPct}% 1st-try · ${ins.medianSec}s med${ins.tipPct > 0 ? ` · ${ins.tipPct}% tips` : ''}</span>
-                                        </div>
-                                        <span class="insight-pill ${ins.status}">${escapeHtml(ins.statusLabel)}</span>
-                                      </div>`
-                                  )
-                                  .join('')}
-                               </div>`
-                            : '<span style="font-size:0.82rem;color:var(--ink-muted);">Play a few rounds to see which games sit in the Flow Zone (65–90% 1st-try), feel Too Easy, or need extra scaffolding.</span>'
-                        }
-                      </div>`;
-                  })()}
-                </div>
-              `;
-            })
-            .join('')}
+                        <p class="coaching-card-text">${escapeHtml(card.prompt)}</p>
+                      </div>`
+                  )
+                  .join('')}
+              </div>
+            </div>
+
+            <div>
+              <span class="field-label" style="display:block;margin-bottom:6px;">
+                Fact Studio Spaced Queue (Facts still building automaticity):
+              </span>
+              ${
+                tricky.length > 0
+                  ? `<div class="fact-pill-list">
+                      ${tricky
+                        .map(
+                          (f) =>
+                            `<span class="fact-pill">${escapeHtml(f.key.replace('x', ' × ').replace('/', ' ÷ ').replace('+', ' + ').replace('-', ' − '))}</span>`
+                        )
+                        .join('')}
+                     </div>`
+                  : '<span style="font-size:0.82rem;color:var(--ink-muted);">All practiced facts are smooth right now (or play Fact Studio to start building the deck!).</span>'
+              }
+            </div>
+
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <span class="field-label">Live Per-Game Adaptive Skill Levels (1.0–4.9 · Optional Override)</span>
+                <button type="button" class="btn btn-ghost" id="btn-reset-all-skills" style="min-height:28px;padding:2px 8px;font-size:0.76rem;color:var(--ink-muted);">
+                  Reset All to Starting Tier
+                </button>
+              </div>
+              <div class="skill-override-grid">
+                ${coaching.gameLevels
+                  .map(
+                    (gl) => `
+                      <div class="skill-override-row">
+                        <div class="skill-override-main">
+                          <div style="display:flex;align-items:center;gap:6px;">
+                            <span class="pillar-dot ${gl.pillar}"></span>
+                            <strong>${escapeHtml(gl.title)}</strong>
+                          </div>
+                          <span class="insight-meta">
+                            ${escapeHtml(formatSkillBadge(gl.rating))} · ${escapeHtml(gl.trendLabel)}${gl.dueCount > 0 ? ` · ${gl.dueCount} due` : ''}
+                          </span>
+                        </div>
+                        <div class="skill-nudge-btns">
+                          <button type="button" class="skill-step-btn" data-skill-step="-0.5" data-skill-game="${escapeHtml(gl.gameId)}" title="Ease down 0.5 level" aria-label="Lower ${escapeHtml(gl.title)} level">−</button>
+                          <span class="skill-step-val">${gl.rating.toFixed(1)}</span>
+                          <button type="button" class="skill-step-btn" data-skill-step="0.5" data-skill-game="${escapeHtml(gl.gameId)}" title="Step up 0.5 level" aria-label="Raise ${escapeHtml(gl.title)} level">+</button>
+                        </div>
+                      </div>`
+                  )
+                  .join('')}
+              </div>
+            </div>
+          </div>
 
           <div class="parent-row">
             <strong>Backup / Transfer Between Devices</strong>
@@ -303,19 +271,19 @@ export function openParentModal(modalRoot, state, handlers) {
       bodyHtml = `
         <div class="parent-section">
           <div class="parent-row">
-            <strong>Why These 4 Pillars (and No "IQ Magic" Claims)?</strong>
+            <strong>How the Closed-Loop Adaptive Engine Works</strong>
             <ul class="science-list">
-              <li><strong>Near transfer works; far transfer doesn't:</strong> Decades of RCTs (Simons et al., 2016; Sala &amp; Gobet, 2019) show abstract memory drills don't broadly raise IQ. Every game here directly practices a high-value academic or spatial skill instead.</li>
-              <li><strong>Spatial reasoning transfers to math:</strong> Meta-analyses (Uttal et al., 2013; Hawes et al., 2022) show 3D block visualization, symmetry, and rotation measurably improve math performance (especially when paired with hands-on blocks/origami!).</li>
-              <li><strong>Research-backed timer policy:</strong> Reasoning, spatial, language, and Tier 1 (ages 5–6) games are strictly <em>untimed</em>. Only Fact Studio for ages 7+ offers a calm, self-referenced 60-second sprint (IES Practice Guide 2021, Rec. 6) — always preceded by visual strategy warm-ups and disableable via Calm Mode.</li>
-              <li><strong>Healthy motivation:</strong> Forgiving monthly stars instead of anxiety-inducing streak resets protect intrinsic curiosity (Deci, Koestner, &amp; Ryan, 1999).</li>
+              <li><strong>The 85% Optimal Learning Zone (Wilson et al., 2019):</strong> Each of the 16 games adapts continuously (Levels 1.0–4.9) both upward and downward with rolling hysteresis, automatically easing difficulty or showing a step-by-step worked example if a child hits a rough patch.</li>
+              <li><strong>True Spaced Retrieval &amp; Accuracy-Before-Speed (IES 2021):</strong> Today's Mix prioritizes overdue +1d/+3d reviews while keeping sessions at ~8–10 minutes. Fact Studio verifies accuracy untimed BEFORE unlocking any calm 60s fluency sprint.</li>
+              <li><strong>Active Construction &amp; Metacognition (Rittle-Johnson; Hawes 2022; Zelazo 2025):</strong> Kids build equations, words, blocks, and paths actively, reflect briefly on what strategy worked, and finish with a concrete Teach-Back prompt to share aloud.</li>
+              <li><strong>Low-Anxiety Motivation (Deci &amp; Ryan; Maloney et al., 2015):</strong> Forgiving calendar stars, zero punitive streaks, optional Lab View for ages 11+, and curiosity-focused parent prompts protect intrinsic joy.</li>
             </ul>
           </div>
 
           <div class="parent-row">
             <strong>High-Impact Offline Pairings</strong>
             <p style="font-size:0.86rem;color:var(--ink-secondary);">
-              This studio is designed as a crisp 8–10 minute replacement for passive screen time—not a replacement for reading, physical play, or hands-on building. Pair it with wooden blocks/LEGO, tangrams, origami, family board games (like Rush Hour, Set, Ticket to Ride, or Mancala), and reading books aloud!
+              Hands-on spatial manipulatives amplify math transfer even further (Hawes et al., 2022). Pair this 8–10 minute studio with wooden blocks/LEGO, paper cube nets/origami, family board games (Rush Hour, Set, Blokus, Clue), and reading books aloud!
             </p>
           </div>
         </div>
@@ -328,15 +296,15 @@ export function openParentModal(modalRoot, state, handlers) {
           <div class="modal-header">
             <div>
               <h2 id="parent-modal-title">Parent Corner</h2>
-              <p style="font-size:0.84rem;color:var(--ink-muted);">Customize each child's name, tier, audio &amp; calm settings</p>
+              <p style="font-size:0.84rem;color:var(--ink-muted);">Customize profiles, live adaptive levels &amp; calm coaching tips</p>
             </div>
             <button type="button" class="btn btn-secondary" id="btn-close-parent" style="min-height:38px;padding:6px 14px;">Done</button>
           </div>
 
           <div class="parent-tabs" role="tablist">
-            <button type="button" class="filter-btn ${activeTab === 'profiles' ? 'active' : ''}" data-ptab="profiles">Kids &amp; Tiers</button>
-            <button type="button" class="filter-btn ${activeTab === 'progress' ? 'active' : ''}" data-ptab="progress">Progress &amp; Backup</button>
-            <button type="button" class="filter-btn ${activeTab === 'science' ? 'active' : ''}" data-ptab="science">Research &amp; Offline Tips</button>
+            <button type="button" class="filter-btn ${activeTab === 'profiles' ? 'active' : ''}" data-ptab="profiles">Kids &amp; Settings</button>
+            <button type="button" class="filter-btn ${activeTab === 'progress' ? 'active' : ''}" data-ptab="progress">Growth &amp; Coaching</button>
+            <button type="button" class="filter-btn ${activeTab === 'science' ? 'active' : ''}" data-ptab="science">Learning Science</button>
           </div>
 
           ${bodyHtml}
@@ -357,15 +325,15 @@ export function openParentModal(modalRoot, state, handlers) {
       });
     });
 
-    if (activeTab === 'profiles') {
-      modalRoot.querySelectorAll('[data-edit-profile]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          editingProfileId = btn.dataset.editProfile;
-          confirmingDeleteId = null;
-          render();
-        });
+    modalRoot.querySelectorAll('[data-edit-profile]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        editingProfileId = btn.dataset.editProfile;
+        confirmingDeleteId = null;
+        render();
       });
+    });
 
+    if (activeTab === 'profiles') {
       modalRoot.querySelector('#btn-add-kid').addEventListener('click', () => {
         const created = addProfile(state, { name: `Kid ${state.profiles.length + 1}`, avatar: 'dino', tier: 1 });
         editingProfileId = created.id;
@@ -386,6 +354,14 @@ export function openParentModal(modalRoot, state, handlers) {
         if (selectedProfile.tier === 1) {
           selectedProfile.readAloud = true;
           selectedProfile.calmMode = true;
+        }
+        selectedProfile.labMode = selectedProfile.tier === 4;
+        // Re-seed unplayed games cleanly to the new starting tier
+        for (const g of GAMES) {
+          const sk = selectedProfile.gameSkills && selectedProfile.gameSkills[g.meta.id];
+          if (!sk || sk.roundsLogged === 0) {
+            setGameSkillOverride(selectedProfile, g.meta.id, seedRatingForTier(selectedProfile.tier, 1), g.meta.pillar);
+          }
         }
         saveState(state);
         render();
@@ -411,17 +387,10 @@ export function openParentModal(modalRoot, state, handlers) {
         render();
       });
 
-      modalRoot.querySelectorAll('[data-pillar-ov]').forEach((sel) => {
-        sel.addEventListener('change', () => {
-          const pilId = sel.dataset.pillarOv;
-          if (!selectedProfile.pillarTiers) selectedProfile.pillarTiers = {};
-          if (sel.value === '') {
-            delete selectedProfile.pillarTiers[pilId];
-          } else {
-            selectedProfile.pillarTiers[pilId] = Number(sel.value);
-          }
-          saveState(state);
-        });
+      modalRoot.querySelector('#sw-labmode').addEventListener('click', () => {
+        selectedProfile.labMode = !selectedProfile.labMode;
+        saveState(state);
+        render();
       });
 
       const cancelDelBtn = modalRoot.querySelector('#btn-cancel-delete');
@@ -450,40 +419,37 @@ export function openParentModal(modalRoot, state, handlers) {
     }
 
     if (activeTab === 'progress') {
-      modalRoot.querySelectorAll('[data-promote-profile]').forEach((btn) => {
+      modalRoot.querySelectorAll('[data-skill-game]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const targetProf = state.profiles.find((p) => p.id === btn.dataset.promoteProfile);
-          if (!targetProf) return;
-          const pilId = btn.dataset.promotePillar;
-          const nextTier = Number(btn.dataset.promoteTier);
-          if (!targetProf.pillarTiers) targetProf.pillarTiers = {};
-          targetProf.pillarTiers[pilId] = nextTier;
-          // Reset current-tier mastery stage for promoted pillar while keeping all lifetime stats & stars!
-          if (!targetProf.gameMastery) targetProf.gameMastery = {};
-          for (const g of GAMES.filter((gm) => gm.meta.pillar === pilId)) {
-            targetProf.gameMastery[g.meta.id] = { stage: 1, cleanPlays: 0, recentAccuracies: [] };
-          }
+          const gid = btn.dataset.skillGame;
+          const delta = Number(btn.dataset.skillStep);
+          const gameObj = GAMES.find((g) => g.meta.id === gid);
+          const cur = (selectedProfile.gameSkills && selectedProfile.gameSkills[gid]?.rating) || seedRatingForTier(selectedProfile.tier, 1);
+          const next = Math.max(1.0, Math.min(4.9, Number((cur + delta).toFixed(2))));
+          setGameSkillOverride(selectedProfile, gid, next, gameObj?.meta.pillar);
           saveState(state);
-          const pilName = (PILLARS.find((x) => x.id === pilId) || { name: pilId }).name;
-          handlers.onToast(`Promoted ${targetProf.name}'s ${pilName} pillar to ${getTierInfo(nextTier).name}!`);
           render();
         });
       });
 
-      modalRoot.querySelectorAll('[data-clear-telemetry]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          clearRoundTelemetry(state, btn.dataset.clearTelemetry);
-          handlers.onToast('Cleared local round insights');
+      const resetAllBtn = modalRoot.querySelector('#btn-reset-all-skills');
+      if (resetAllBtn) {
+        resetAllBtn.addEventListener('click', () => {
+          for (const g of GAMES) {
+            setGameSkillOverride(selectedProfile, g.meta.id, seedRatingForTier(selectedProfile.tier, 1), g.meta.pillar);
+          }
+          saveState(state);
+          handlers.onToast(`Reset ${selectedProfile.name}'s skills to starting tier`);
           render();
         });
-      });
+      }
 
       modalRoot.querySelector('#btn-export-json').addEventListener('click', () => {
         const blob = new Blob([exportStateJson(state)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `daily-thinking-studio-backup.json`;
+        a.download = 'daily-thinking-studio-backup.json';
         a.click();
         URL.revokeObjectURL(url);
         handlers.onToast('Backup JSON downloaded!');

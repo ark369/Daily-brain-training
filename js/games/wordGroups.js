@@ -9,7 +9,7 @@
 
 import { shuffle } from './utils.js';
 import { speakText, playCorrect, playSwitch } from '../audio.js';
-import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+import { selectSpacedWords, recordWordAttempt, getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
 
 export const meta = {
   id: 'word-groups',
@@ -404,30 +404,49 @@ export const ALL_WORD_GROUP_BANKS = {
   4: TIER4_BOARDS,
 };
 
-function pickTwoBoardsForTier(tier, recentSigs) {
+function pickTwoBoardsForTier(tier, recentSigs, profile = null, skill = null) {
   const bank = ALL_WORD_GROUP_BANKS[tier] || TIER4_BOARDS;
+  const subStage = skill?.subStage || 1;
+  const isRescue = Boolean(skill?.isRescue);
+
   const pickFrom = (subset, excludeId = null) => {
-    const fresh = subset.filter((b) => !recentSigs.includes(b.id) && b.id !== excludeId);
-    const pool = fresh.length > 0 ? fresh : subset.filter((b) => b.id !== excludeId);
+    const allowed = subset.filter((b) => b.id !== excludeId);
+    const fresh = allowed.filter((b) => !recentSigs.includes(b.id));
+    if (profile && allowed.length > 0) {
+      const wh = profile.wordHistory || {};
+      const dueOverdue = allowed.filter((b) => {
+        const rec = wh[`wg:${b.id}`];
+        return rec && rec.box <= 1;
+      });
+      if (dueOverdue.length > 0) {
+        return selectSpacedWords(dueOverdue, profile, 1, (b) => `wg:${b.id}`)[0] || dueOverdue[0];
+      }
+      const pool = fresh.length > 0 ? fresh : allowed;
+      return selectSpacedWords(pool, profile, 1, (b) => `wg:${b.id}`)[0] || pool[0];
+    }
+    const pool = fresh.length > 0 ? fresh : allowed;
     return shuffle(pool)[0] || subset[0];
   };
 
   if (tier === 1) {
-    // Round 1: friendly 2-group (6 tiles); Round 2: 3-group (9 tiles)
-    const b1 = pickFrom(bank.filter((b) => b.groups.length === 2));
-    const b2 = pickFrom(bank.filter((b) => b.groups.length === 3), b1.id);
+    const small = bank.filter((b) => b.groups.length === 2);
+    const big = bank.filter((b) => b.groups.length === 3);
+    const b1 = pickFrom(subStage >= 3 && !isRescue ? big : small);
+    const b2 = pickFrom(isRescue ? small : big, b1.id);
     return [b1, b2];
   }
   if (tier === 2) {
-    // Round 1: 3×3 (9 tiles); Round 2: 3×4 (12 tiles)
-    const b1 = pickFrom(bank.filter((b) => b.groupSize === 3));
-    const b2 = pickFrom(bank.filter((b) => b.groupSize === 4), b1.id);
+    const small = bank.filter((b) => b.groupSize === 3);
+    const big = bank.filter((b) => b.groupSize === 4);
+    const b1 = pickFrom(subStage >= 3 && !isRescue ? big : small);
+    const b2 = pickFrom(isRescue ? small : big, b1.id);
     return [b1, b2];
   }
   if (tier === 3) {
-    // Round 1: 3×4 (12 tiles); Round 2: full 4×4 (16 tiles)
-    const b1 = pickFrom(bank.filter((b) => b.groups.length === 3));
-    const b2 = pickFrom(bank.filter((b) => b.groups.length === 4), b1.id);
+    const small = bank.filter((b) => b.groups.length === 3);
+    const big = bank.filter((b) => b.groups.length === 4);
+    const b1 = pickFrom(subStage >= 3 && !isRescue ? big : small);
+    const b2 = pickFrom(isRescue ? small : big, b1.id);
     return [b1, b2];
   }
   // Tier 4: 2 distinct full 4×4 lateral-thinking boards
@@ -436,10 +455,10 @@ function pickTwoBoardsForTier(tier, recentSigs) {
   return [b1, b2];
 }
 
-export function generateSession(tier = 1, profile = null) {
+export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `word-groups:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
-  const picked = pickTwoBoardsForTier(tier, recentSigs);
+  const picked = pickTwoBoardsForTier(tier, recentSigs, profile, skill);
 
   recordRecentPuzzleSigs(
     profile,
@@ -457,10 +476,13 @@ export function generateSession(tier = 1, profile = null) {
         }))
       )
     );
+    const sampleGroup = board.groups[board.groups.length - 1];
     return {
       kind: 'word-groups',
+      subkind: `wg-${board.groups.length}x${board.groupSize}`,
       tier,
       id: board.id,
+      wordKey: `wg:${board.id}`,
       signature: board.id,
       groupSize: board.groupSize,
       groups: board.groups,
@@ -468,6 +490,7 @@ export function generateSession(tier = 1, profile = null) {
       prompt: `Find ${board.groups.length} hidden groups of ${board.groupSize} connected words!`,
       speakPrompt: `Tap ${board.groupSize} words that belong together in the same group, then press Check Group!`,
       strategyTip: board.tip,
+      teachBack: `Quiz someone at dinner: what hidden link connects ${sampleGroup.words.join(', ')}? (Answer: ${sampleGroup.title}!)`,
     };
   });
 }
@@ -792,9 +815,24 @@ export function renderRound(container, round, callbacks) {
             isAnimating = false;
             // Forgiving calm studio policy: 1 exploratory "one away!" slip on 4-group boards stays clean!
             const allowedSlips = round.groups.length >= 4 ? 1 : 0;
+            const isClean = wrongGuesses <= allowedSlips;
+            if (callbacks.profile && round.wordKey) {
+              recordWordAttempt(callbacks.profile, round.wordKey, isClean, undefined, { constructed: true });
+            }
+            const quality =
+              wrongGuesses === 0
+                ? 1.0
+                : isClean
+                  ? 0.88
+                  : Math.max(0.4, Number((0.78 - wrongGuesses * 0.12).toFixed(2)));
             callbacks.onCorrect(
-              wrongGuesses <= allowedSlips,
-              `All ${round.groups.length} word groups unlocked! Sharp eye for hidden links!`
+              isClean,
+              `All ${round.groups.length} word groups unlocked! Sharp eye for hidden links!`,
+              {
+                quality,
+                subtype: round.subkind,
+                teachBack: round.teachBack,
+              }
             );
           }, reduced ? 80 : 350);
         } else {

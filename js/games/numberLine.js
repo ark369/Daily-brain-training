@@ -413,10 +413,10 @@ function makeRoundForTier(tier, idx, stage = 1) {
   };
 }
 
-export function generateSession(tier = 1, profile = null) {
+export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `number-line:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
-  const stage = getGameStage(profile, meta.id);
+  const stage = skill?.isRescue ? 1 : (skill?.subStage || getGameStage(profile, meta.id));
   const sessionSigs = new Set();
   const rounds = [];
 
@@ -786,14 +786,35 @@ export function renderRound(container, round, callbacks) {
             : round.targetLabel;
       callbacks.onCorrect(
         !hadMistake,
-        `Great landing! ${resolvedDesc} sits right here on the line.`
+        `Great landing! ${resolvedDesc} sits right here on the line.`,
+        {
+          subtype: round.displayMode || 'linear',
+          teachBack: `Draw a quick 0 to ${round.max} number line on paper and ask someone to mark ${resolvedDesc}!`,
+        }
       );
     } else {
       hadMistake = true;
       const dirHint = currentVal < round.target ? 'further to the RIGHT →' : 'further to the LEFT ←';
       if (!round.showAllTicks && activePartitions === 0) showGuides = true;
       updateDisplay(false);
-      callbacks.onRetry(`Close! Try sliding the frog ${dirHint}`);
+
+      // Misconception-diagnostic feedback for fractions (detects whole-number bias & ½ benchmark confusion!)
+      let diag = `Close! Try sliding the frog ${dirHint}`;
+      const fracMatch = String(round.targetLabel || '').match(/^(\d+)\/(\d+)$/);
+      if (fracMatch && round.max <= 2) {
+        const num = Number(fracMatch[1]);
+        const den = Number(fracMatch[2]);
+        const concatDecimal = Number(`0.${num}${den}`);
+        if (Math.abs(currentVal - concatDecimal) <= 0.08 && Math.abs(concatDecimal - round.target) > 0.1) {
+          diag = `Watch out for the whole-number trap! ${num}/${den} does NOT mean 0.${num}${den} — cut 0→1 into ${den} equal pieces and hop ${num} of them!`;
+        } else if ((round.target > 0.5 && currentVal < 0.5) || (round.target < 0.5 && currentVal > 0.5)) {
+          const side = round.target > 0.5 ? 'MORE than halfway (½)' : 'LESS than halfway (½)';
+          diag = `Use ½ as your landmark! Since ${num} is ${round.target > 0.5 ? 'more' : 'less'} than half of ${den}, ${num}/${den} sits ${side} — slide ${dirHint}`;
+        } else {
+          diag = `Cut the 0–1 bar into ${den} equal parts, then hop ${num} parts — slide ${dirHint}`;
+        }
+      }
+      callbacks.onRetry(diag);
     }
   });
   actions.appendChild(checkBtn);

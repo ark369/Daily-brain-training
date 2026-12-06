@@ -8,6 +8,8 @@
  */
 
 import { shuffle } from './utils.js';
+import { speakText } from '../audio.js';
+import { UI_ICONS } from '../avatars.js';
 import { selectSpacedWords, recordWordAttempt, getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
 
 export const meta = {
@@ -336,42 +338,185 @@ const TIER4_BANK = [
   mPart('t4-symbiotic', ['?', 'biotic'], 'sym', ['sym', 'anti', 'pro', 'a'], 'symbiotic', 'Describing two different species living closely together in mutual interaction.', '"sym-" = together, "bio" = life.'),
 ];
 
-function buildPromptForItem(item, tier) {
-  if (item.kind === 'rhyme') return 'Find the rhyming word!';
-  if (item.kind === 'vowel') return 'Pick the missing middle vowel!';
-  if (item.kind === 'digraph') return 'Pick the two-letter sound team!';
-  if (tier === 1) return 'Pick the starting letter to build the word!';
-  return 'Snap the right word piece in place!';
+// Novel Word Transfer Bank (McQuillan 2020): tests unseen words built from prefixes/roots just practiced in Rounds 1–4!
+const mTransfer = (id, tier, matchKeys, rootTag, novelWord, sentence, answer, distractors, tip) => ({
+  id,
+  kind: 'transfer',
+  tier,
+  matchKeys,
+  rootTag,
+  novelWord,
+  sentence,
+  clue: sentence,
+  answer,
+  options: [answer, ...distractors],
+  fullWord: novelWord,
+  tip,
+});
+
+const NOVEL_TRANSFER_BANK = [
+  // Tier 2 — Everyday Prefixes & Suffixes
+  mTransfer('tr2-un', 2, ['un-'], 'un-', 'unstoppable', 'After practicing every afternoon, the young robotics team felt unstoppable.', 'Unable to be stopped', ['Stopping too early', 'Stopping again', 'Full of stops'], 'Break it down: un- (not) + stop + -able (able to be)!'),
+  mTransfer('tr2-re', 2, ['re-'], 're-', 'reusable', 'Maya packed a reusable metal bottle so she would never need plastic cups.', 'Able to be used again', ['Never used before', 'Used incorrectly', 'Broken after one use'], 'Break it down: re- (again) + use + -able!'),
+  mTransfer('tr2-pre', 2, ['pre-'], 'pre-', 'prehistoric', 'Giant ferns and dinosaurs roamed Earth during prehistoric times.', 'Before written history', ['After modern history', 'Without any history', 'Repeating history'], 'Break it down: pre- (before) + historic!'),
+  mTransfer('tr2-dis', 2, ['dis-'], 'dis-', 'disconnect', 'Always disconnect the battery wire before upgrading the robot arm.', 'Unplug or separate a connection', ['Connect twice as fast', 'Connect ahead of time', 'Connect by mistake'], 'Break it down: dis- (undo/apart) + connect!'),
+  mTransfer('tr2-mis', 2, ['mis-'], 'mis-', 'misjudge', 'In the thick fog, the hiker was careful not to misjudge how far the bridge was.', 'Estimate or judge wrongly', ['Judge fairly every time', 'Judge a second time', 'Refuse to judge'], 'Break it down: mis- (wrongly) + judge!'),
+  mTransfer('tr2-ful', 2, ['-ful'], '-ful', 'resourceful', 'With only string and cardboard, the resourceful camper fixed the tent pole.', 'Full of clever ideas and ways to solve problems', ['Without any supplies', 'Slow to make a plan', 'Afraid to try'], 'Break it down: resource + -ful (full of)!'),
+  mTransfer('tr2-less', 2, ['-less'], '-less', 'effortless', 'After weeks of skating lessons, gliding across the rink looked effortless.', 'Needing almost no effort; smooth and easy', ['Full of hard struggle', 'Done too slowly', 'Done twice in a row'], 'Break it down: effort + -less (without)!'),
+  mTransfer('tr2-able', 2, ['-able'], '-able', 'adaptable', 'Raccoons are remarkably adaptable animals that thrive in forests and cities alike.', 'Able to adjust to new places or changes', ['Unable to move anywhere', 'Living only in cold snow', 'Sleeping through winter'], 'Break it down: adapt + -able (able to be)!'),
+  mTransfer('tr2-compound', 2, ['sun', 'rain', 'snow', 'star', 'water', 'light', 'book', 'fire', 'foot', 'tree'], 'compound', 'windbreak', 'Farmers planted a dense row of pine trees as a windbreak beside the field.', 'A barrier that slows or blocks strong wind', ['A gust that snaps branches', 'A windy winter storm', 'A broken weather vane'], 'Combine both compound halves: wind + break (something that breaks the wind)!'),
+
+  // Tier 3 — Grade 4–5 Greek & Latin Roots
+  mTransfer('tr3-tele', 3, ['tele', 'scope', 'phone', 'graph'], 'tele-', 'telecommute', 'During the blizzard, Mom was able to telecommute from her desk at home.', 'Work from far away using computers and phones', ['Ride a fast train to town', 'Build a new radio tower', 'Measure a mountain trail'], 'Break it down: tele (far) + commute (travel to work)!'),
+  mTransfer('tr3-bio', 3, ['bio', 'logy', 'graphy'], 'bio-', 'biodegradable', 'The picnic cups were biodegradable, so soil microbes broke them down safely.', 'Able to break down naturally by living organisms', ['Made of bright shiny metal', 'Lasting forever underground', 'Powered by solar light'], 'Break it down: bio (life) + degrade + -able!'),
+  mTransfer('tr3-geo', 3, ['geo', 'terr', 'thermo'], 'geo-', 'geothermal', 'Iceland heats cozy greenhouses using geothermal energy piped up from underground.', 'Heat energy coming from inside the Earth', ['Energy captured from ocean tides', 'Cold air blowing off glaciers', 'Light beamed from distant stars'], 'Break it down: geo (earth) + therm (heat)!'),
+  mTransfer('tr3-port', 3, ['port', 'tract', 'rupt'], 'port', 'teleport', 'In the sci-fi story, the explorer stepped into a booth to teleport across the galaxy.', 'Carry or move instantly across a great distance', ['Write a long travel diary', 'Listen to distant star radio', 'Measure the width of a ship'], 'Break it down: tele (far) + port (carry)!'),
+  mTransfer('tr3-aqua', 3, ['aqua', 'hydrate', 'sub'], 'aqu-/hydr-', 'hydroelectric', 'Rushing river water spins giant turbines inside a hydroelectric dam.', 'Electricity generated by moving water', ['Power stored inside dry rocks', 'Heat made by burning wood', 'Light reflected off a mirror'], 'Break it down: hydr (water) + electric!'),
+  mTransfer('tr3-micro', 3, ['micro', 'photo', 'astro', 'meter'], 'micro-', 'microclimate', 'Inside the sheltered canyon, mist created a cool microclimate unlike the hot desert outside.', 'A tiny local area with its own distinct weather', ['A storm covering a whole continent', 'A giant weather balloon', 'A map of star patterns'], 'Break it down: micro (tiny) + climate!'),
+  mTransfer('tr3-audvis', 3, ['aud', 'vis', 'spect', 'dict', 'scrib'], 'aud/vis', 'audiovisual', 'The museum exhibit used an audiovisual display so visitors could both hear and watch history.', 'Combining sound and visual pictures together', ['Written only in tiny footnotes', 'Silent and kept in the dark', 'Carried by hand across rooms'], 'Break it down: aud (hear) + vis (see)!'),
+  mTransfer('tr3-num', 3, ['tri', 'bi', 'uni', 'octa', 'penta', 'cent', 'dec', 'semi', 'multi'], 'number root', 'semiannual', 'The neighborhood book swap is a semiannual event held every spring and autumn.', 'Happening twice a year (every half-year)', ['Happening once every ten years', 'Happening every single morning', 'Happening once a century'], 'Break it down: semi (half) + annual (year)!'),
+
+  // Tier 4 — Grade 6+ Academic Morphology
+  mTransfer('tr4-chron', 4, ['chrono', 'etymo', 'meter'], 'chron-', 'anachronism', 'Spotting a wristwatch in a movie set in ancient Rome is a funny anachronism.', 'Something placed in the wrong time period', ['A story told in exact order', 'An instrument that checks air pressure', 'A word borrowed from Greek'], 'Break it down: ana- (against/back) + chron (time)!'),
+  mTransfer('tr4-spect', 4, ['spect', 'struct', 'dict'], 'spect', 'perspicacious', 'The perspicacious detective noticed the faint contradiction everyone else overlooked.', 'Having sharp mental insight; seeing right through details', ['Refusing to look at evidence', 'Talking loudly during a debate', 'Building an obstacle in a road'], 'Root "spic/spect" = look/see, "per-" = through → seeing clearly through!'),
+  mTransfer('tr4-path', 4, ['pathy', 'cracy', 'biotic'], 'path-', 'telepathy', 'In fantasy novels, twins with telepathy can sense each other’s thoughts from miles away.', 'Sensing feelings or thoughts from a distance', ['Lacking any emotional care', 'Governing a city by one ruler', 'Living together in mutual benefit'], 'Break it down: tele (far) + pathy (feeling/perception)!'),
+  mTransfer('tr4-duct', 4, ['duct', 'clude', 'port', 'ject', 'mit'], 'duct', 'viaduct', 'The soaring stone viaduct carried the railway smoothly across the deep valley.', 'A bridged roadway or channel leading across a valley', ['A wall built to shut out floods', 'A device that launches rockets', 'A law sending travelers away'], 'Break it down: via (road/way) + duct (lead)!'),
+  mTransfer('tr4-sect', 4, ['sect', 'script', 'rupt', 'pel', 'pend'], 'sect', 'trisect', 'Geometry students tried to trisect the 90-degree angle into three equal 30-degree wedges.', 'Cut or divide into three equal parts', ['Cut cleanly into two halves', 'Write a note after signing', 'Push two magnets apart'], 'Break it down: tri (three) + sect (cut)!'),
+  mTransfer('tr4-nym', 4, ['nym', 'centric', 'gress', 'cede', 'vent', 'fer', 'voke'], 'nym/centr', 'polycentric', 'Rather than one downtown hub, the sprawling metro area grew into a polycentric network.', 'Having many distinct centers instead of just one', ['Placing the Sun at the center', 'Using a false author name', 'Stepping backward from a goal'], 'Break it down: poly (many) + centr (center)!'),
+];
+
+function pickMatchingTransferRound(tier, coreItems, profile = null) {
+  const candidates = NOVEL_TRANSFER_BANK.filter((tr) => tr.tier === tier);
+  if (candidates.length === 0) return null;
+
+  // Prefer a transfer word whose root/affix directly matches one of the items practiced in Rounds 1–4!
+  const practicedTokens = new Set();
+  for (const it of coreItems) {
+    if (it.answer) practicedTokens.add(String(it.answer).toLowerCase());
+    if (Array.isArray(it.parts)) {
+      it.parts.forEach((p) => {
+        if (p !== '?') practicedTokens.add(String(p).toLowerCase());
+      });
+    }
+  }
+
+  const matched = candidates.filter((tr) =>
+    tr.matchKeys.some((k) => {
+      const kl = k.toLowerCase();
+      for (const tok of practicedTokens) {
+        if (tok === kl || tok.includes(kl) || kl.includes(tok)) return true;
+      }
+      return false;
+    })
+  );
+
+  if (profile) {
+    const wh = profile.wordHistory || {};
+    const unseenMatched = matched.filter((tr) => !wh[`wb:${tr.id}`]);
+    if (unseenMatched.length > 0) return shuffle(unseenMatched)[0];
+    const pool = matched.length > 0 ? matched : candidates;
+    return selectSpacedWords(pool, profile, 1, (tr) => `wb:${tr.id}`)[0] || pool[0];
+  }
+
+  return shuffle(matched.length > 0 ? matched : candidates)[0];
 }
 
-export function generateSession(tier = 1, profile = null) {
+function buildPromptForItem(item, tier) {
+  if (item.kind === 'transfer') return 'Novel Word Transfer! Decode this new word in context!';
+  if (item.kind === 'rhyme') return 'Find the rhyming word!';
+  if (item.kind === 'vowel') return 'Build the word — snap the missing middle vowel!';
+  if (item.kind === 'digraph') return 'Build the word — snap the two-letter sound team!';
+  if (tier === 1) return 'Build the word — snap the starting letter tile!';
+  return 'Build the word — drag or tap the right piece into place!';
+}
+
+function buildNonSpoilerTip(item, tier) {
+  if (item.kind === 'transfer') {
+    return `Look closely at the familiar word part "${item.rootTag}" inside "${item.novelWord}", plus the sentence context!`;
+  }
+  if (item.kind === 'rhyme') {
+    return `Say "${item.baseWord}" aloud and listen to its ending sound — which choice ends with that exact same sound?`;
+  }
+  if (item.kind === 'vowel') {
+    return 'Stretch the middle sound of the clue word slowly — listen for short a, e, i, o, or u!';
+  }
+  if (item.kind === 'digraph') {
+    return 'Say the clue word slowly and listen for the two-letter sound team (sh, ch, th, or ck)!';
+  }
+  if (tier === 1) {
+    return 'Say the clue word out loud slowly and listen carefully to the very first sound!';
+  }
+  if (tier === 2) {
+    return 'Read the meaning clue and test how each tile sounds when snapped into the blank!';
+  }
+  return 'Match the meaning clue to the Greek or Latin root — try snapping a tile in to see if you recognize the whole word!';
+}
+
+function speakTileCue(opt, round) {
+  if (round.kind === 'rhyme' || round.kind === 'transfer' || opt.length >= 3) {
+    speakText(opt.replace(/^-|-$/g, ''), true);
+    return;
+  }
+  const digraphCues = { sh: 'shh', ch: 'chuh', th: 'thh', ck: 'kuh', wh: 'wuh' };
+  const clean = opt.toLowerCase().replace(/^-|-$/g, '');
+  speakText(digraphCues[clean] || clean, true);
+}
+
+export function generateSession(tier = 1, profile = null, skill = null) {
   const bank = tier === 1 ? TIER1_BANK : tier === 2 ? TIER2_BANK : tier === 3 ? TIER3_BANK : TIER4_BANK;
   const scopeKey = `word-builder:${tier}`;
+  const coreCount = tier >= 2 ? 4 : 5;
   let chosen;
 
   if (profile) {
-    chosen = selectSpacedWords(bank, profile, 5, (it) => `wb:${it.id}`);
+    chosen = selectSpacedWords(bank, profile, coreCount, (it) => `wb:${it.id}`);
   } else {
     const recent = getRecentPuzzleSigs(null, scopeKey);
     const fresh = bank.filter((it) => !recent.includes(it.id));
-    const pool = fresh.length >= 5 ? fresh : bank;
-    chosen = shuffle(pool).slice(0, 5);
+    const pool = fresh.length >= coreCount ? fresh : bank;
+    chosen = shuffle(pool).slice(0, coreCount);
     recordRecentPuzzleSigs(null, scopeKey, chosen.map((it) => it.id), 25);
   }
 
-  return chosen.map((item) => {
+  // Tiers 2–4: append 1 Novel Word Transfer Round testing an unseen word built from a root/affix just practiced!
+  const items = chosen.slice();
+  if (tier >= 2) {
+    const transferItem = pickMatchingTransferRound(tier, chosen, profile);
+    if (transferItem) items.push(transferItem);
+  }
+
+  return items.map((item) => {
     const shuffledOptions = shuffle(item.options);
+    const isTransfer = item.kind === 'transfer';
+    const wordKey = `wb:${item.id}`;
     return {
       ...item,
       tier,
-      wordKey: `wb:${item.id}`,
+      wordKey,
+      subkind: isTransfer ? 'novel-transfer' : item.kind,
       shuffledOptions,
       prompt: buildPromptForItem(item, tier),
       speakPrompt:
-        item.kind === 'rhyme'
-          ? `${item.clue} Options are: ${shuffledOptions.join(', ')}.`
-          : `${item.clue} Which piece completes the word?`,
-      strategyTip: item.tip,
+        isTransfer
+          ? `${item.sentence} What does ${item.novelWord} mean?`
+          : item.kind === 'rhyme'
+            ? `${item.clue} Options are: ${shuffledOptions.join(', ')}.`
+            : `${item.clue} Snap the right piece to complete the word.`,
+      strategyTip: buildNonSpoilerTip(item, tier),
+      workedSteps: isTransfer
+        ? [
+            { label: `Step 1 · Spot "${item.rootTag}"`, text: item.tip },
+            { label: 'Step 2 · Match the meaning', text: `In context, "${item.novelWord}" means: ${item.answer}.` },
+          ]
+        : [
+            { label: 'Step 1 · Check the word clue', text: item.tip },
+            { label: 'Step 2 · Snap it in', text: item.fullWord ? `Snapping "${item.answer}" builds "${item.fullWord}"!` : `"${item.baseWord}" rhymes with "${item.answer}"!` },
+          ],
+      teachBack: isTransfer
+        ? `Teach someone the brand-new word "${item.novelWord}" — break down its part "${item.rootTag}" and use it in a sentence!`
+        : item.fullWord
+          ? `Explain how the word "${item.fullWord}" is built from its parts (${(item.parts || []).map((p) => (p === '?' ? item.answer : p)).join(' + ')})!`
+          : `Think of TWO more words that rhyme with "${item.baseWord}" and "${item.answer}"!`,
     };
   });
 }
@@ -412,46 +557,92 @@ function getWordFamilyCousins(round) {
 }
 
 export function renderRound(container, round, callbacks) {
+  if (round.kind === 'transfer') {
+    renderTransferRound(container, round, callbacks);
+    return;
+  }
+  if (round.kind === 'rhyme') {
+    renderRhymeRound(container, round, callbacks);
+    return;
+  }
+  renderTileAssemblyRound(container, round, callbacks);
+}
+
+function renderTransferRound(container, round, callbacks) {
   let solved = false;
   let hadMistake = false;
 
   const wrap = document.createElement('div');
-  wrap.style.display = 'flex';
-  wrap.style.flexDirection = 'column';
-  wrap.style.alignItems = 'center';
-  wrap.style.gap = '18px';
-  wrap.style.width = '100%';
+  wrap.className = 'wb-wrap';
+
+  const highlightedSentence = round.sentence.replace(
+    new RegExp(`\\b(${round.novelWord})\\b`, 'i'),
+    '<mark class="wb-novel-mark">$1</mark>'
+  );
+
+  const stage = document.createElement('div');
+  stage.className = 'word-stage-card wb-transfer-card';
+  stage.innerHTML = `
+    <span class="wb-transfer-badge">★ Novel Word Transfer · Root "${round.rootTag}"</span>
+    <p class="wb-transfer-sentence">${highlightedSentence}</p>
+    <p class="word-clue">Using its word parts and context, what does <strong>${round.novelWord}</strong> mean?</p>
+  `;
+
+  const grid = document.createElement('div');
+  grid.className = 'choice-grid';
+
+  round.shuffledOptions.forEach((opt) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'choice-btn wb-transfer-opt';
+    btn.textContent = opt;
+    btn.addEventListener('click', () => {
+      if (solved) return;
+      if (opt === round.answer) {
+        solved = true;
+        btn.classList.add('is-correct');
+        if (callbacks.profile) {
+          recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake, undefined, { constructed: false });
+        }
+        callbacks.onCorrect(!hadMistake, `Awesome transfer! "${round.novelWord}" = ${round.answer}. ${round.tip}`, {
+          subtype: 'novel-transfer',
+          teachBack: round.teachBack,
+        });
+      } else {
+        hadMistake = true;
+        btn.classList.add('is-wrong');
+        btn.disabled = true;
+        callbacks.onRetry(`Re-read the sentence and remember what "${round.rootTag}" means!`);
+      }
+    });
+    grid.appendChild(btn);
+  });
+
+  wrap.appendChild(stage);
+  wrap.appendChild(grid);
+  container.appendChild(wrap);
+}
+
+function renderRhymeRound(container, round, callbacks) {
+  let solved = false;
+  let hadMistake = false;
+  const showAudio = Boolean(round.tier === 1 || callbacks.profile?.readAloud);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'wb-wrap';
 
   const stage = document.createElement('div');
   stage.className = 'word-stage-card';
-
   const artHtml = round.art && MINI_ART[round.art] ? MINI_ART[round.art] : '';
-
-  if (round.kind === 'rhyme') {
-    stage.innerHTML = `
-      ${artHtml}
-      <div class="morpheme-equation">
-        <span class="morpheme-tile">${round.baseWord}</span>
-        <span class="analogy-link-label">rhymes with</span>
-        <span class="morpheme-tile blank" id="wb-blank">?</span>
-      </div>
-      <p class="word-clue">${round.clue}</p>
-    `;
-  } else {
-    const tilesHtml = round.parts
-      .map((part, idx) => {
-        const tile = `<span class="morpheme-tile ${part === '?' ? 'blank' : ''}">${part}</span>`;
-        const sep = idx < round.parts.length - 1 ? '<span class="morpheme-plus">+</span>' : '';
-        return tile + sep;
-      })
-      .join('');
-    stage.innerHTML = `
-      ${artHtml}
-      <div class="morpheme-equation">${tilesHtml}</div>
-      <p class="word-clue">${round.clue}</p>
-      <div id="wb-family-slot"></div>
-    `;
-  }
+  stage.innerHTML = `
+    ${artHtml}
+    <div class="morpheme-equation">
+      <span class="morpheme-tile">${round.baseWord}</span>
+      <span class="analogy-link-label">rhymes with</span>
+      <span class="morpheme-tile blank" id="wb-blank">?</span>
+    </div>
+    <p class="word-clue">${round.clue}</p>
+  `;
 
   const grid = document.createElement('div');
   grid.className = 'choice-grid';
@@ -466,40 +657,267 @@ export function renderRound(container, round, callbacks) {
       if (opt === round.answer) {
         solved = true;
         btn.classList.add('is-correct');
-        const blank = stage.querySelector('.blank');
+        const blank = stage.querySelector('#wb-blank');
         if (blank) {
           blank.textContent = opt;
           blank.classList.remove('blank');
           blank.classList.add('filled-answer');
         }
-        const cousins = getWordFamilyCousins(round);
-        const famSlot = stage.querySelector('#wb-family-slot');
-        if (famSlot && cousins.length >= 2) {
-          famSlot.innerHTML = `
-            <div class="word-family-bar animate-pop">
-              <span class="word-family-label">Word Cousins:</span>
-              ${cousins.map((w) => `<span class="word-family-chip">${w}</span>`).join('')}
-            </div>
-          `;
-        }
         if (callbacks.profile) {
-          recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake);
+          recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake, undefined, { constructed: false });
         }
-        const celebrationMsg = round.fullWord
-          ? `Awesome! You built "${round.fullWord}"! ${round.tip}`
-          : `Yes! "${round.baseWord}" and "${round.answer}" rhyme!`;
-        callbacks.onCorrect(!hadMistake, celebrationMsg);
+        callbacks.onCorrect(!hadMistake, `Yes! "${round.baseWord}" and "${round.answer}" rhyme!`, {
+          subtype: 'rhyme',
+          teachBack: round.teachBack,
+        });
       } else {
         hadMistake = true;
         btn.classList.add('is-wrong');
         btn.disabled = true;
-        callbacks.onRetry(`Not "${opt}" — ${round.tip}`);
+        callbacks.onRetry(`Say "${round.baseWord}" and "${opt}" out loud — do their endings sound the same?`);
       }
     });
-    grid.appendChild(btn);
+
+    if (showAudio) {
+      const pair = document.createElement('div');
+      pair.className = 'choice-audio-pair';
+      const hearBtn = document.createElement('button');
+      hearBtn.type = 'button';
+      hearBtn.className = 'choice-hear-btn';
+      hearBtn.innerHTML = UI_ICONS.listen;
+      hearBtn.setAttribute('aria-label', `Hear "${opt}"`);
+      hearBtn.addEventListener('click', () => speakTileCue(opt, round));
+      pair.appendChild(btn);
+      pair.appendChild(hearBtn);
+      grid.appendChild(pair);
+    } else {
+      grid.appendChild(btn);
+    }
   });
 
   wrap.appendChild(stage);
   wrap.appendChild(grid);
   container.appendChild(wrap);
+}
+
+/**
+ * Tactile Wooden-Tile Word Assembly (drag OR tap a tile into the blank slot, preview the assembled word, then Check Word!)
+ */
+function renderTileAssemblyRound(container, round, callbacks) {
+  let solved = false;
+  let hadMistake = false;
+  let stagedTile = null;
+  const wrongTiles = new Set();
+  const showAudio = Boolean(round.tier === 1 || callbacks.profile?.readAloud);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'wb-wrap';
+  container.appendChild(wrap);
+
+  function buildPreviewWord(tileStr) {
+    return round.parts
+      .map((p) => (p === '?' ? tileStr : p))
+      .join('')
+      .replace(/-/g, '');
+  }
+
+  function render() {
+    const artHtml = round.art && MINI_ART[round.art] ? MINI_ART[round.art] : '';
+    const previewWord = stagedTile ? buildPreviewWord(stagedTile) : '';
+    const tilesHtml = round.parts
+      .map((part, idx) => {
+        const isBlank = part === '?';
+        const tileEl = isBlank
+          ? `<button type="button"
+                     class="morpheme-tile ${stagedTile ? (solved ? 'filled-answer' : 'is-staged') : 'blank'} wb-drop-slot"
+                     id="wb-drop-slot"
+                     ${!stagedTile || solved ? 'disabled' : ''}
+                     title="${stagedTile && !solved ? 'Tap to pop tile back out' : 'Drop or tap a wooden tile to fill'}">
+               ${stagedTile || '?'}
+             </button>`
+          : `<span class="morpheme-tile">${part}</span>`;
+        const sep = idx < round.parts.length - 1 ? '<span class="morpheme-plus">+</span>' : '';
+        return tileEl + sep;
+      })
+      .join('');
+
+    wrap.innerHTML = `
+      <div class="word-stage-card">
+        ${artHtml}
+        <div class="morpheme-equation">${tilesHtml}</div>
+        ${
+          stagedTile && !solved
+            ? `<div class="wb-preview-line">Assembled: <strong>${previewWord}</strong></div>`
+            : ''
+        }
+        <p class="word-clue">${round.clue}</p>
+        <div id="wb-family-slot"></div>
+      </div>
+
+      <div class="wb-tile-rack" id="wb-tile-rack" aria-label="Word piece tiles"></div>
+
+      <div class="wb-action-bar">
+        <button type="button" class="btn btn-primary" id="wb-check-btn" ${!stagedTile || solved ? 'disabled' : ''}>
+          ${stagedTile ? `Check "${previewWord}" ✓` : 'Drag or Tap a Tile Above'}
+        </button>
+      </div>
+    `;
+
+    // Show Word Cousins on solve
+    if (solved) {
+      const cousins = getWordFamilyCousins(round);
+      const famSlot = wrap.querySelector('#wb-family-slot');
+      if (famSlot && cousins.length >= 2) {
+        famSlot.innerHTML = `
+          <div class="word-family-bar animate-pop">
+            <span class="word-family-label">Word Cousins:</span>
+            ${cousins.map((w) => `<span class="word-family-chip">${w}</span>`).join('')}
+          </div>
+        `;
+      }
+    }
+
+    const dropSlot = wrap.querySelector('#wb-drop-slot');
+    if (dropSlot && stagedTile && !solved) {
+      dropSlot.addEventListener('click', () => {
+        callbacks.playClick();
+        stagedTile = null;
+        render();
+      });
+    }
+
+    const rack = wrap.querySelector('#wb-tile-rack');
+    round.shuffledOptions.forEach((opt) => {
+      const isUsed = stagedTile === opt;
+      const isWrong = wrongTiles.has(opt);
+
+      const tileCell = document.createElement('div');
+      tileCell.className = 'wb-tile-cell';
+
+      const tileBtn = document.createElement('button');
+      tileBtn.type = 'button';
+      tileBtn.className = `wb-wood-tile ${isUsed ? 'is-placed' : ''} ${isWrong ? 'is-wrong' : ''} ${solved && opt === round.answer ? 'is-correct' : ''}`;
+      tileBtn.textContent = opt;
+      tileBtn.disabled = solved || isWrong;
+      tileBtn.setAttribute('aria-label', `Place tile "${opt}"`);
+
+      // Tactile Pointer Drag + Instant Tap-to-Snap!
+      tileBtn.addEventListener('pointerdown', (e) => {
+        if (solved || isWrong) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+        const startX = e.clientX;
+        const startY = e.clientY;
+        let dragging = false;
+        let ghost = null;
+
+        const onMove = (ev) => {
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+          if (!dragging && Math.hypot(dx, dy) > 8) {
+            dragging = true;
+            ghost = document.createElement('div');
+            ghost.className = 'wb-drag-ghost';
+            ghost.textContent = opt;
+            document.body.appendChild(ghost);
+          }
+          if (dragging && ghost) {
+            ghost.style.left = `${ev.clientX}px`;
+            ghost.style.top = `${ev.clientY}px`;
+            const rect = dropSlot?.getBoundingClientRect();
+            if (rect) {
+              const over =
+                ev.clientX >= rect.left - 24 &&
+                ev.clientX <= rect.right + 24 &&
+                ev.clientY >= rect.top - 24 &&
+                ev.clientY <= rect.bottom + 24;
+              dropSlot.classList.toggle('is-drop-hover', over);
+            }
+          }
+        };
+
+        const cleanupDrag = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          if (ghost) ghost.remove();
+          dropSlot?.classList.remove('is-drop-hover');
+        };
+
+        const onUp = (ev) => {
+          cleanupDrag();
+          if (dragging) {
+            const rect = dropSlot?.getBoundingClientRect();
+            if (
+              rect &&
+              ev.clientX >= rect.left - 32 &&
+              ev.clientX <= rect.right + 32 &&
+              ev.clientY >= rect.top - 32 &&
+              ev.clientY <= rect.bottom + 32
+            ) {
+              callbacks.playClick();
+              stagedTile = opt;
+              render();
+            }
+          } else {
+            // Simple tap snaps tile into slot (or removes if already staged)
+            callbacks.playClick();
+            stagedTile = stagedTile === opt ? null : opt;
+            if (stagedTile && showAudio) speakTileCue(opt, round);
+            render();
+          }
+        };
+
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+      });
+
+      tileCell.appendChild(tileBtn);
+
+      if (showAudio) {
+        const hearBtn = document.createElement('button');
+        hearBtn.type = 'button';
+        hearBtn.className = 'wb-tile-audio';
+        hearBtn.innerHTML = UI_ICONS.listen;
+        hearBtn.setAttribute('aria-label', `Hear tile "${opt}"`);
+        hearBtn.title = `Hear "${opt}"`;
+        hearBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          speakTileCue(opt, round);
+        });
+        tileCell.appendChild(hearBtn);
+      }
+
+      rack.appendChild(tileCell);
+    });
+
+    const checkBtn = wrap.querySelector('#wb-check-btn');
+    if (checkBtn) {
+      checkBtn.addEventListener('click', () => {
+        if (solved || !stagedTile) return;
+        if (stagedTile === round.answer) {
+          solved = true;
+          if (callbacks.profile) {
+            // Constructed tile assembly earns Box 3 (+7d) mastery on clean build!
+            recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake, undefined, { constructed: true });
+          }
+          render();
+          callbacks.onCorrect(!hadMistake, `Awesome! You built "${round.fullWord}"! ${round.tip}`, {
+            subtype: round.subkind,
+            teachBack: round.teachBack,
+          });
+        } else {
+          hadMistake = true;
+          const bad = stagedTile;
+          wrongTiles.add(bad);
+          stagedTile = null;
+          render();
+          callbacks.onRetry(`"${buildPreviewWord(bad)}" isn’t the match — check the meaning clue and snap another tile!`);
+        }
+      });
+    }
+  }
+
+  render();
 }

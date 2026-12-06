@@ -145,12 +145,32 @@ export function countConsistentCodes(paletteIds, slots, allowDuplicates, history
   return count;
 }
 
-function makeCodeRound(tier) {
+/**
+ * Checks whether a candidate code is logically consistent with every earlier guess in `history`.
+ * Returns the 0-based index of the FIRST contradicted history row, or -1 if consistent!
+ */
+export function findContradictedRowIndex(candidate, history, feedbackMode = 'summary') {
+  for (let i = 0; i < history.length; i++) {
+    const h = history[i];
+    const ev = evaluateCodeGuess(candidate, h.guess);
+    if (feedbackMode === 'per-slot') {
+      for (let s = 0; s < candidate.length; s++) {
+        if (ev.slotStatus[s] !== h.eval.slotStatus[s]) return i;
+      }
+    } else if (ev.exact !== h.eval.exact || ev.misplaced !== h.eval.misplaced) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function makeCodeRound(tier, skill = null) {
+  const isRescue = Boolean(skill?.isRescue);
   const cfg = {
-    1: { slots: 3, paletteSize: 4, allowDuplicates: false, maxTries: 6, feedbackMode: 'per-slot' },
-    2: { slots: 3, paletteSize: 5, allowDuplicates: false, maxTries: 6, feedbackMode: 'summary' },
-    3: { slots: 4, paletteSize: 6, allowDuplicates: false, maxTries: 7, feedbackMode: 'summary' },
-    4: { slots: 4, paletteSize: 6, allowDuplicates: true, maxTries: 8, feedbackMode: 'summary' },
+    1: { slots: 3, paletteSize: 4, allowDuplicates: false, maxTries: isRescue ? 7 : 6, parTries: 4, feedbackMode: 'per-slot' },
+    2: { slots: 3, paletteSize: 5, allowDuplicates: false, maxTries: isRescue ? 7 : 6, parTries: 4, feedbackMode: 'summary' },
+    3: { slots: 4, paletteSize: 6, allowDuplicates: false, maxTries: isRescue ? 8 : 7, parTries: 5, feedbackMode: 'summary' },
+    4: { slots: 4, paletteSize: 6, allowDuplicates: true, maxTries: isRescue ? 9 : 8, parTries: 6, feedbackMode: 'summary' },
   }[tier];
 
   const palette = TOKENS.slice(0, cfg.paletteSize);
@@ -179,12 +199,14 @@ function makeCodeRound(tier) {
 
   return {
     kind: 'code-cracker',
+    subkind: `code-t${tier}`,
     tier,
     slots: cfg.slots,
     palette,
     paletteIds,
     allowDuplicates: cfg.allowDuplicates,
     maxTries: cfg.maxTries,
+    parTries: cfg.parTries,
     feedbackMode: cfg.feedbackMode,
     totalSpace,
     secret,
@@ -205,10 +227,23 @@ function makeCodeRound(tier) {
         : tier === 4
           ? 'Test pairs like A-A-B-B first! That rapidly tells you how many of each symbol exist — even when duplicates are hiding in the code.'
           : 'Try 4 different symbols on Guess 1, then test the remaining symbols on Guess 2! Once you know WHICH symbols are in the code, focus on swapping their order.',
+    workedSteps: [
+      {
+        label: 'Step 1 · Gather symbol facts',
+        text: cfg.allowDuplicates
+          ? 'Start with paired symbols (like A-A-B-B) to quickly count how many of each icon are in the vault.'
+          : `Test ${cfg.slots} distinct symbols first, then test the unused symbols to identify which ones belong in the code.`,
+      },
+      {
+        label: 'Step 2 · Cross-check every row',
+        text: 'Before hitting Test Code, check that your new guess would produce the exact same ✓ and ↔ pegs on every earlier row!',
+      },
+    ],
+    teachBack: `Explain your Code Cracker strategy: how did your first 2 guesses shrink ${totalSpace.toLocaleString()} possible codes down to just 1?`,
   };
 }
 
-export function generateSession(tier = 1, profile = null) {
+export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `code-cracker:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
   const sessionSigs = new Set();
@@ -218,7 +253,7 @@ export function generateSession(tier = 1, profile = null) {
     let chosen = null;
     let fallback = null;
     for (let a = 0; a < 20; a++) {
-      const cand = makeCodeRound(tier);
+      const cand = makeCodeRound(tier, skill);
       if (!sessionSigs.has(cand.signature)) {
         fallback = cand;
         if (!recentSigs.includes(cand.signature)) {
@@ -227,7 +262,7 @@ export function generateSession(tier = 1, profile = null) {
         }
       }
     }
-    const r = chosen || fallback || makeCodeRound(tier);
+    const r = chosen || fallback || makeCodeRound(tier, skill);
     sessionSigs.add(r.signature);
     rounds.push(r);
   }
@@ -254,6 +289,11 @@ export function renderRound(container, round, callbacks) {
   let draft = Array(round.slots).fill(null);
   let activeSlot = 0;
   let lastSubmittedIdx = -1;
+  let conflictRowIdx = -1;
+  let conflictNote = '';
+  let warnedDraftKey = '';
+  let zeroInfoGuesses = 0;
+  let lastRemaining = round.totalSpace;
 
   const wrap = document.createElement('div');
   wrap.className = 'cc-wrap';
@@ -289,6 +329,11 @@ export function renderRound(container, round, callbacks) {
   boardList.className = 'cc-board';
   boardCol.appendChild(boardList);
 
+  const coachBanner = document.createElement('div');
+  coachBanner.className = 'cc-coach-banner';
+  coachBanner.hidden = true;
+  boardCol.appendChild(coachBanner);
+
   const limitBanner = document.createElement('div');
   limitBanner.className = 'cc-limit-banner';
   limitBanner.hidden = true;
@@ -298,6 +343,12 @@ export function renderRound(container, round, callbacks) {
   const dock = document.createElement('div');
   dock.className = 'cc-dock';
   layout.appendChild(dock);
+
+  function clearConflictCoach() {
+    conflictRowIdx = -1;
+    conflictNote = '';
+    warnedDraftKey = '';
+  }
 
   function findNextEmptySlot(startFrom = 0) {
     for (let offset = 0; offset < round.slots; offset++) {
@@ -318,6 +369,7 @@ export function renderRound(container, round, callbacks) {
     }
 
     callbacks.playClick();
+    clearConflictCoach();
     draft[targetIdx] = tokId;
     const nextEmpty = findNextEmptySlot(targetIdx + 1);
     activeSlot = nextEmpty !== -1 ? nextEmpty : targetIdx;
@@ -327,6 +379,7 @@ export function renderRound(container, round, callbacks) {
   function copyLastGuess() {
     if (solved || !limitBanner.hidden || history.length === 0) return;
     callbacks.playClick();
+    clearConflictCoach();
     draft = history[history.length - 1].guess.slice();
     activeSlot = round.slots - 1;
     draw();
@@ -335,6 +388,7 @@ export function renderRound(container, round, callbacks) {
   function clearDraft() {
     if (solved || !limitBanner.hidden || draft.every((x) => x === null)) return;
     callbacks.playClick();
+    clearConflictCoach();
     draft = Array(round.slots).fill(null);
     activeSlot = 0;
     draw();
@@ -344,6 +398,7 @@ export function renderRound(container, round, callbacks) {
     if (solved || !limitBanner.hidden) return;
     if (draft[activeSlot] !== null) {
       callbacks.playClick();
+      clearConflictCoach();
       draft[activeSlot] = null;
       draw();
       return;
@@ -351,6 +406,7 @@ export function renderRound(container, round, callbacks) {
     for (let i = round.slots - 1; i >= 0; i--) {
       if (draft[i] !== null) {
         callbacks.playClick();
+        clearConflictCoach();
         draft[i] = null;
         activeSlot = i;
         draw();
@@ -361,19 +417,59 @@ export function renderRound(container, round, callbacks) {
 
   function submitDraft() {
     if (solved || !limitBanner.hidden || draft.includes(null)) return;
+
+    // Logical consistency coaching: gently highlight contradicted earlier clue row before burning a try!
+    if (history.length > 0) {
+      const draftKey = draft.join(',');
+      const cIdx = findContradictedRowIndex(draft, history, round.feedbackMode);
+      if (cIdx !== -1 && warnedDraftKey !== draftKey) {
+        callbacks.playRetry();
+        conflictRowIdx = cIdx;
+        warnedDraftKey = draftKey;
+        conflictNote = `💡 Heads up! Guess #${cIdx + 1} already rules this combo out — check row #${cIdx + 1}, or press Test Code again to use it as a probe.`;
+        draw();
+        return;
+      }
+    }
+
+    clearConflictCoach();
     const ev = evaluateCodeGuess(round.secret, draft);
     history.push({ guess: draft.slice(), eval: ev });
     lastSubmittedIdx = history.length - 1;
     draft = Array(round.slots).fill(null);
     activeSlot = 0;
 
+    const newRemaining = ev.solved
+      ? 1
+      : countConsistentCodes(round.paletteIds, round.slots, round.allowDuplicates, history, round.feedbackMode);
+    if (!ev.solved && newRemaining >= lastRemaining && lastRemaining > 1) {
+      zeroInfoGuesses += 1;
+    }
+    lastRemaining = newRemaining;
+
     if (ev.solved) {
       solved = true;
       limitBanner.hidden = true;
       draw();
+      const tries = history.length;
+      const par = round.parTries || round.slots + 1;
+      const infoPen = Math.min(0.28, zeroInfoGuesses * 0.12);
+      const rawQ = hadFailLimit
+        ? 0.45
+        : tries <= par
+          ? 1.0 - infoPen
+          : Math.max(0.52, 0.9 - (tries - par) * 0.1 - infoPen);
+      const quality = Number(Math.max(0.35, Math.min(1, rawQ)).toFixed(2));
       callbacks.onCorrect(
-        !hadFailLimit,
-        `Vault cracked in ${history.length} ${history.length === 1 ? 'try' : 'tries'}! Brilliant deduction!`
+        !hadFailLimit && tries <= par + 1,
+        `Vault cracked in ${tries} ${tries === 1 ? 'try' : 'tries'}! Brilliant deduction!`,
+        {
+          quality,
+          parMoves: par,
+          actualMoves: tries,
+          subtype: round.subkind,
+          teachBack: round.teachBack,
+        }
       );
       return;
     }
@@ -400,7 +496,11 @@ export function renderRound(container, round, callbacks) {
         limitBanner.hidden = true;
         draw();
         const names = round.secret.map((id) => TOKEN_MAP[id].short).join(' · ');
-        callbacks.onCorrect(false, `The secret code was ${names}! Great experimenting — ready for the next vault!`);
+        callbacks.onCorrect(false, `The secret code was ${names}! Great experimenting — ready for the next vault!`, {
+          quality: 0.25,
+          subtype: round.subkind,
+          teachBack: round.teachBack,
+        });
       });
     }
     draw();
@@ -447,7 +547,7 @@ export function renderRound(container, round, callbacks) {
 
     history.forEach((row, rIdx) => {
       const rowEl = document.createElement('div');
-      rowEl.className = `cc-row ${row.eval.solved ? 'is-solved' : ''} ${rIdx === animateIdx ? 'is-new-row' : ''}`;
+      rowEl.className = `cc-row ${row.eval.solved ? 'is-solved' : ''} ${rIdx === animateIdx ? 'is-new-row' : ''} ${rIdx === conflictRowIdx ? 'is-conflict' : ''}`;
 
       const slotsHtml = row.guess
         .map((tokId, i) => {
@@ -515,6 +615,7 @@ export function renderRound(container, round, callbacks) {
           : `<span class="cc-slot-idx">${i + 1}</span>`;
         slotBtn.addEventListener('click', () => {
           callbacks.playClick();
+          clearConflictCoach();
           if (tokId) {
             draft[i] = null;
           }
@@ -532,6 +633,13 @@ export function renderRound(container, round, callbacks) {
       draftRowEl.appendChild(statusBadge);
 
       boardList.appendChild(draftRowEl);
+    }
+
+    if (conflictNote && showComposer) {
+      coachBanner.textContent = conflictNote;
+      coachBanner.hidden = false;
+    } else {
+      coachBanner.hidden = true;
     }
 
     // Symbol Picker & Action Dock
@@ -589,7 +697,7 @@ export function renderRound(container, round, callbacks) {
       submitBtn.className = 'btn btn-primary cc-submit-btn';
       submitBtn.id = 'cc-submit-btn';
       submitBtn.disabled = draft.includes(null);
-      submitBtn.textContent = 'Test Code →';
+      submitBtn.textContent = conflictRowIdx !== -1 ? 'Test Probe Anyway →' : 'Test Code →';
       submitBtn.addEventListener('click', submitDraft);
 
       actionRow.appendChild(secondaryBtn);

@@ -291,18 +291,22 @@ function generateBuildStructure(tier) {
   return { grid: fallback, total, maxH: maxAllowedH, baseCount, maxAllowedH };
 }
 
-export function generateSession(tier = 1, profile = null) {
+export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `cube-architect:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
   const sessionSigs = new Set();
   const rounds = [];
   const totalRounds = 5;
+  const subStage = skill?.subStage || 1;
+  const isRescue = Boolean(skill?.isRescue);
 
   const gridSig = (g) => g.map((r) => r.join('')).join('/');
 
   for (let i = 0; i < totalRounds; i++) {
-    const isBuild = tier >= 3 && i === 4;
-    const isTopView = tier >= 3 && (i === 1 || i === 3);
+    const isBuild =
+      (tier === 2 && subStage >= 3 && !isRescue && i === 4) ||
+      (tier >= 3 && (i === 4 || (subStage >= 3 && !isRescue && i === 2)));
+    const isTopView = !isBuild && tier >= 3 && (i === 1 || i === 3);
     let struct = null;
     let fallback = null;
     for (let a = 0; a < 20; a++) {

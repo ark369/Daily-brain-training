@@ -176,31 +176,557 @@ const TIER4_STORIES = [
   mStory('s4-32', 'Twenty-Four Jams', 'Shoppers offered six jam flavors were far more likely to buy a jar happily than shoppers faced with twenty-four nearly identical options. Too many choices can trigger decision ', '.', 'paralysis', ['precision', 'momentum', 'consensus'], 'Too many competing choices can freeze decision-making (paralysis)!'),
 ];
 
-export function generateSession(tier = 1, profile = null) {
-  const bank = tier === 1 ? TIER1_STORIES : tier === 2 ? TIER2_STORIES : tier === 3 ? TIER3_STORIES : TIER4_STORIES;
-  const scopeKey = `story-detective:${tier}`;
-  let chosen;
+const mInference = (id, title, sentences, evidenceIdx, question, answer, distractors, tip, evidenceNote) => ({
+  id,
+  kind: 'inference',
+  title,
+  sentences,
+  evidenceIdx,
+  question,
+  before: `${sentences.join(' ')} `,
+  after: '',
+  answer,
+  options: [answer, ...distractors],
+  tip,
+  evidenceNote,
+});
 
-  if (profile) {
-    chosen = selectSpacedWords(bank, profile, 5, (it) => `sd:${it.id}`);
+// Tier 2 Multi-Sentence Case-File Inference Mysteries (10)
+const TIER2_INFERENCE = [
+  mInference(
+    's2-inf-01',
+    'The Porch Boots',
+    [
+      'Muddy footprints led from the back porch straight to the cookie jar at 4:00 PM.',
+      'Mia wore her brand-new dry white sneakers all afternoon while reading on the couch.',
+      'Her little brother Sam had just come inside from jumping in garden puddles.',
+    ],
+    2,
+    'Who most likely left the muddy footprints?',
+    'Sam',
+    ['Mia', 'The mail carrier', 'Nobody'],
+    'Compare what both kids were doing right before 4:00 PM — whose shoes were wet and muddy?',
+    'Sentence 3 proves Sam was just outside in muddy garden puddles, while Mia’s sneakers stayed dry!'
+  ),
+  mInference(
+    's2-inf-02',
+    'The Empty Bowl',
+    [
+      'Before leaving for school, Leo poured crisp dry kibble into the puppy’s blue bowl.',
+      'When he came home, the bowl was licked shiny clean and a squeaky ball sat beside it.',
+      'Meanwhile, the cat had been napping upstairs behind a closed bedroom door all day.',
+    ],
+    2,
+    'How do we know the cat did NOT eat the kibble?',
+    'The bedroom door stayed shut',
+    ['The bowl was blue', 'The kibble was crunchy', 'A ball sat nearby'],
+    'Check Sentence 3 to find the detail that proves the cat could not even reach the kitchen!',
+    'Sentence 3 states the cat was behind a closed bedroom door upstairs all day!'
+  ),
+  mInference(
+    's2-inf-03',
+    'The Cold Picnic',
+    [
+      'Nora packed warm soup into a silver thermos at 8:00 AM for her class hike.',
+      'At lunchtime, she twisted open the lid and realized she had forgotten to close the rubber seal tight.',
+      'When she poured a cup, no steam rose at all and the soup felt chilly.',
+    ],
+    1,
+    'Why did Nora’s soup turn cold before lunch?',
+    'The lid seal was left loose',
+    ['She packed it too early', 'The thermos was silver', 'The hike was uphill'],
+    'Re-read Sentence 2 — what small packing mistake let all the warmth escape?',
+    'Sentence 2 reveals the rubber seal wasn’t closed tight, letting heat leak out!'
+  ),
+  mInference(
+    's2-inf-04',
+    'The Melted Crayon',
+    [
+      'Kai left his box of wax crayons on the sunny south windowsill before recess.',
+      'The classroom heater was switched off because it was a warm May afternoon.',
+      'After lunch, the red and yellow crayons had slumped into bright puddles on the paper.',
+    ],
+    0,
+    'What caused the crayons to melt?',
+    'Direct sunlight through the window',
+    ['The classroom heater', 'A spilled juice box', 'Heavy textbooks'],
+    'Check Sentences 1 and 2 — one heat source was turned OFF, while another shone right on the box!',
+    'Sentence 1 places the wax crayons in direct sun on the south windowsill, while Sentence 2 rules out the heater!'
+  ),
+  mInference(
+    's2-inf-05',
+    'The Broken Whistle',
+    [
+      'Coach Rivera blew her shiny metal whistle three times, yet only a faint puff of air came out.',
+      'Looking closely at the side slot, she spotted a tiny dried pea wedged tightly in the corner so it could not rattle.',
+      'Once she shook the stuck pea loose with a toothpick, the whistle trilled loudly across the field.',
+    ],
+    1,
+    'Why was the whistle silent at first?',
+    'Its rattling pea was jammed',
+    ['Coach blew too softly', 'The metal was too cold', 'The field was too windy'],
+    'Look at Sentence 2 — what small part inside the whistle needs to move freely to make sound?',
+    'Sentence 2 shows the rattling pea was wedged tight so it couldn’t vibrate until freed!'
+  ),
+  mInference(
+    's2-inf-06',
+    'The Wilted Fern',
+    [
+      'Zoe kept two identical green ferns in her bedroom — one on the sunny shelf and one inside her dark closet.',
+      'She gave both plants the exact same splash of cool water every Monday and Thursday.',
+      'Two weeks later, the shelf fern sprouted new curls while the closet fern turned pale and droopy.',
+    ],
+    0,
+    'What did the closet fern lack that made it droop?',
+    'Sunlight',
+    ['Water', 'Fresh soil', 'A bigger pot'],
+    'Notice what stayed the SAME for both plants (Sentence 2) vs. what was DIFFERENT (Sentence 1)!',
+    'Sentence 1 shows both got equal water, but only the shelf fern received sunlight!'
+  ),
+  mInference(
+    's2-inf-07',
+    'The Missing Hat',
+    [
+      'Omar hung his striped winter hat on Hook #4 before gym class started.',
+      'During gym, nobody walked into the hallway except the art teacher carrying paint jars.',
+      'After class, Omar found his hat lying neatly on the floor directly beneath Hook #4 next to a loose plastic screw.',
+    ],
+    2,
+    'What most likely happened to Omar’s hat?',
+    'The hook broke off and dropped it',
+    ['The art teacher borrowed it', 'A classmate hid it in gym', 'Wind blew it out a window'],
+    'Check the clue right beside the hat in Sentence 3!',
+    'Sentence 3 notes a loose screw right beneath Hook #4, showing the hook failed on its own!'
+  ),
+  mInference(
+    's2-inf-08',
+    'The Quiet Clock',
+    [
+      'Grandpa’s wooden wall clock chimed cleanly at noon, yet stood frozen at 1:15 when Elena checked it at dinner.',
+      'The power in the house had never flickered, because the kitchen microwave clock still showed 6:05.',
+      'When Elena opened the back cover, she saw the single AA battery had rusted flat.',
+    ],
+    2,
+    'Which clue rules out a whole-house power outage?',
+    'The microwave clock kept running',
+    ['The wall clock was wooden', 'It chimed cleanly at noon', 'Dinner started at 6:05'],
+    'Re-read Sentence 2 — what other appliance proved electricity was still flowing?',
+    'Sentence 2 proves electricity never went out because the microwave clock stayed accurate!'
+  ),
+  mInference(
+    's2-inf-09',
+    'The Tallest Sprout',
+    [
+      'Ben planted three bean seeds in Cups A, B, and C on Sunday afternoon.',
+      'Cup A sat by a bright window, Cup B sat in a shady corner, and Cup C stayed inside the cold fridge.',
+      'By Friday morning, only Cup A had pushed a sturdy green stem above the dirt.',
+    ],
+    1,
+    'What two things helped Cup A sprout fastest?',
+    'Warmth and bright light',
+    ['Cold air and shade', 'Extra dirt and ice', 'Darkness and wind'],
+    'Compare Cup A’s spot against Cup B (shady) and Cup C (cold fridge) in Sentence 2!',
+    'Sentence 2 contrasts Cup A’s sunny warmth against the shade (B) and cold fridge (C)!'
+  ),
+  mInference(
+    's2-inf-10',
+    'The Sidewalk Note',
+    [
+      'Lila chalked a giant hopscotch game on the driveway right after breakfast.',
+      'At 2:00 PM she looked outside and saw dark storm puddles and faint pastel streaks where the squares had been.',
+      'Nobody had driven a car up the driveway all day.',
+    ],
+    1,
+    'What erased Lila’s chalk drawing?',
+    'An afternoon rainstorm',
+    ['A passing bicycle', 'The family car', 'A broom sweeping'],
+    'Look at the two clues right next to the chalk streaks in Sentence 2!',
+    'Sentence 2 points to fresh storm puddles that washed the chalk into faint streaks!'
+  ),
+];
+
+// Tier 3 Multi-Sentence Case-File Inference & Fair-Test Mysteries (10)
+const TIER3_INFERENCE = [
+  mInference(
+    's3-inf-01',
+    'The Flawed Race',
+    [
+      'Devon wanted to test whether wide rubber wheels rolled farther than narrow plastic wheels on his toy ramp.',
+      'He rolled the wide-wheel car down a steep wooden board and the narrow-wheel car down a flat carpeted hallway.',
+      'When the wide-wheel car traveled twice as far, Devon announced that wide wheels always win.',
+    ],
+    1,
+    'Why is Devon’s experiment NOT a fair scientific test?',
+    'He changed the ramp surface too',
+    ['He used toy cars instead of bikes', 'Wide wheels are always slower', 'He should have rolled three cars'],
+    'In a fair test, only ONE thing should change! Look closely at Sentence 2 — what else did Devon change?',
+    'Sentence 2 reveals he changed BOTH the wheels AND the ramp/surface, making it impossible to know which caused the win!'
+  ),
+  mInference(
+    's3-inf-02',
+    'The Library Slip',
+    [
+      'A rare bird-watching guide vanished from the third-floor shelf sometime on Tuesday.',
+      'The sign-in log showed only three visitors visited Floor 3 that day: Maya at 10 AM, Felix at noon, and Priya at 3 PM.',
+      'The librarian clearly remembered straightening that exact bird guide on the shelf at 2:15 PM.',
+    ],
+    2,
+    'Which visitor is the ONLY person who could have taken the book?',
+    'Priya',
+    ['Maya', 'Felix', 'The librarian'],
+    'Match the timestamp in Sentence 3 against the visitor times in Sentence 2!',
+    'Sentence 3 proves the book was still on the shelf at 2:15 PM, ruling out Maya (10 AM) and Felix (noon) — leaving Priya (3 PM)!'
+  ),
+  mInference(
+    's3-inf-03',
+    'The Rusty Bench',
+    [
+      'Two iron benches stood in the same park: one under a dry picnic roof and one beside the misty waterfall.',
+      'Both benches were painted the exact same summer and made from the same iron bars.',
+      'Three years later, the waterfall bench was flaky with orange rust while the roofed bench looked smooth.',
+    ],
+    0,
+    'What factor best explains why only the waterfall bench rusted?',
+    'Constant spray of moisture',
+    ['Different iron factories', 'Paint that was too old', 'Visitors sitting harder'],
+    'Compare the exact location of both benches in Sentence 1 — what touches the iron near a waterfall?',
+    'Sentence 1 shows constant waterfall mist supplies the water that drives iron rusting!'
+  ),
+  mInference(
+    's3-inf-04',
+    'The Bakery Contradiction',
+    [
+      'Toby claimed, "I couldn’t have touched the blueberry pie because I stayed outside mowing the lawn until 5:00 PM!"',
+      'His sister looked down and noticed dark purple berry smudges across the cuffs of Toby’s clean indoor slippers.',
+      'Outside on the porch, the lawnmower still sat dry under its dust cover with a full tank of gas.',
+    ],
+    2,
+    'Which detail directly contradicts Toby’s mowing excuse?',
+    'The mower stayed under its cover',
+    ['Dinner started at 5:00 PM', 'Blueberries are dark purple', 'He owned indoor slippers'],
+    'Look at Sentence 3 — what proves the lawnmower was never even used?',
+    'Sentence 3 directly contradicts Toby’s story: the lawnmower never left its dust cover!'
+  ),
+  mInference(
+    's3-inf-05',
+    'The Sinking Boat',
+    [
+      'Amina rolled a lump of modeling clay into a tight solid ball, and it sank straight to the bottom of the tub.',
+      'Using the exact same lump of clay, she pinched it into a wide hollow bowl shape and set it gently on the water.',
+      'This time the clay floated proudly and even carried five shiny pennies!',
+    ],
+    1,
+    'What changed to make the exact same clay float?',
+    'Its hollow shape trapped air',
+    ['The water grew warmer', 'The clay became lighter', 'The pennies pulled it up'],
+    'Re-read Sentence 2 — the clay’s weight stayed identical, so what geometric property changed?',
+    'Sentence 2 shows reshaping the clay into a hollow bowl increased its volume so it displaced more water!'
+  ),
+  mInference(
+    's3-inf-06',
+    'The Mountain Ears',
+    [
+      'As the family car climbed steadily up the winding mountain highway, Sam’s sealed snack bag puffed up like a tight pillow.',
+      'Nobody had opened the bag or heated the car, and the temperature inside stayed cool.',
+      'When they drove back down to the seaside valley, the bag shrank right back to its normal flat shape.',
+    ],
+    0,
+    'Why did the sealed snack bag puff up high in the mountains?',
+    'Outside air pressure dropped',
+    ['More chips appeared inside', 'The car heater warmed it', 'Sea water leaked in'],
+    'Look at Sentence 1 and Sentence 3 — how does outside air change as altitude climbs?',
+    'At high altitude (Sentence 1), outside air pressure drops, allowing the trapped sea-level air inside the bag to expand!'
+  ),
+  mInference(
+    's3-inf-07',
+    'The Silent Alarm',
+    [
+      'Every morning at 7:00 AM, the solar-powered garden fountain starts splashing automatically.',
+      'On Wednesday morning, the fountain pump stayed completely quiet even though its water basin was full.',
+      'Checking the weather app, Noah noticed a thick bank of dark storm clouds had blocked the sun since dawn.',
+    ],
+    2,
+    'Why did the fountain stay silent on Wednesday morning?',
+    'Storm clouds blocked solar power',
+    ['The basin ran out of water', 'The pump broke overnight', 'Wednesday is its rest day'],
+    'Connect Sentence 1 (how it is powered) with the weather clue in Sentence 3!',
+    'Sentence 1 notes it is solar-powered, and Sentence 3 shows heavy storm clouds cut off sunlight!'
+  ),
+  mInference(
+    's3-inf-08',
+    'The Shortcut Map',
+    [
+      'Trail Red is 2 miles long, flat, and paved smoothly for strollers.',
+      'Trail Blue is only 1.5 miles long, yet climbs a steep boulder ridge where hikers must scramble slowly on hands and knees.',
+      'Starting at the exact same minute, the Trail Red hikers reached the lookout 20 minutes before the Trail Blue hikers.',
+    ],
+    1,
+    'Why did the shorter trail take longer to finish?',
+    'Steep boulders slowed hikers down',
+    ['Trail Red had better signs', 'Trail Blue was actually 4 miles', 'The Blue hikers started late'],
+    'Compare the terrain description of Trail Blue in Sentence 2 against Trail Red!',
+    'Sentence 2 explains that scrambling over steep boulders slowed hikers far more than the extra half-mile of flat pavement!'
+  ),
+  mInference(
+    's3-inf-09',
+    'The Missing Shadow',
+    [
+      'At 9:00 AM, the flagpole cast a long shadow stretching far across the western grass.',
+      'At 12:00 noon, the shadow shrank to a tiny stub huddled right underneath the base of the pole.',
+      'By 4:00 PM, the long shadow had flipped completely over to point toward the eastern fence.',
+    ],
+    1,
+    'Where was the Sun positioned at 12:00 noon?',
+    'Almost directly overhead',
+    ['Behind the western fence', 'Below the horizon', 'Low in the eastern sky'],
+    'Look at how tiny and centered the shadow became in Sentence 2!',
+    'Sentence 2 shows the shadow shrank directly beneath the pole, proving the Sun was almost straight overhead!'
+  ),
+  mInference(
+    's3-inf-10',
+    'The Twin Thermometers',
+    [
+      'Clara wrapped one thermometer in black construction paper and an identical thermometer in bright white paper.',
+      'She laid both side by side on the sunny porch table for twenty minutes.',
+      'When she checked the readings, the black-wrapped thermometer was 11 degrees warmer than the white one.',
+    ],
+    2,
+    'What scientific conclusion does Clara’s evidence support?',
+    'Dark surfaces absorb more heat',
+    ['White paper makes ice', 'Thermometers fail in sunlight', 'Black paper creates wind'],
+    'Look at the only difference between the two fair-test setups (Sentence 1) and the result (Sentence 3)!',
+    'Sentence 3 proves dark black paper absorbed far more radiant heat from sunlight than reflective white paper!'
+  ),
+];
+
+// Tier 4 Multi-Sentence Inference, Bias & Evidence-Evaluation Cases (10)
+const TIER4_INFERENCE = [
+  mInference(
+    's4-inf-01',
+    'The App Review Trap',
+    [
+      'A new math app proudly advertised: "98% of surveyed users love our daily lessons!"',
+      'Reading the tiny footnote, Maya noticed the survey popup ONLY appeared after a user finished 30 straight days of streaks.',
+      'Thousands of students who quit frustrated during Week 1 never even saw the survey prompt.',
+    ],
+    1,
+    'Why is the app’s 98% claim statistically misleading?',
+    'It excludes early quitters',
+    ['30 days is too short', 'Footnotes are always illegal', 'Percentages cannot reach 98%'],
+    'Look at Sentence 2 — WHO was allowed to answer the survey, and who was left out?',
+    'Sentence 2 exposes classic survivorship/selection bias: polling only 30-day loyalists filters out dissatisfied users!'
+  ),
+  mInference(
+    's4-inf-02',
+    'The Umbrella Fallacy',
+    [
+      'City data analysts discovered that on days when more residents carry umbrellas, traffic accidents rise by 25%.',
+      'A radio host joked that banning umbrellas would instantly make city highways safer.',
+      'Meteorologists pointed out that heavy rainstorms simultaneously trigger both umbrella use and slippery roads.',
+    ],
+    2,
+    'What logical error did the radio host make?',
+    'Confusing correlation with causation',
+    ['Ignoring winter snowstorms', 'Counting pedestrians twice', 'Using an outdated map'],
+    'Re-read Sentence 3 — what hidden third factor actually drives BOTH events?',
+    'Sentence 3 identifies rain as the confounding cause behind both umbrellas and slippery roads!'
+  ),
+  mInference(
+    's4-inf-03',
+    'The Two-City Average',
+    [
+      'Town A enjoys mild 65°F days almost year-round, while Town B swings between 10°F winters and 120°F summers.',
+      'A travel brochure boasted that both towns share the exact same "pleasant 65°F annual average temperature."',
+      'Relying solely on the brochure’s average, a hiker packed only light sweaters for a January trip to Town B.',
+    ],
+    0,
+    'What crucial statistical detail did the brochure’s average hide?',
+    'Wide seasonal extremes',
+    ['The exact distance between towns', 'How thermometers are calibrated', 'Town A’s rainfall total'],
+    'Compare Town A and Town B in Sentence 1 — why can two identical averages feel totally different?',
+    'Sentence 1 shows Town B has huge spread/variance (10°F to 120°F), which a single mean completely masks!'
+  ),
+  mInference(
+    's4-inf-04',
+    'The Fossil Sequence',
+    [
+      'Geologists sliced into an undisturbed canyon wall with four horizontal sedimentary rock layers stacked from bottom to top.',
+      'Layer 1 (deepest) held ancient trilobites, Layer 2 held fern prints, and Layer 4 (top) held mammal teeth.',
+      'No fossils of mammals appeared anywhere inside Layers 1 or 2.',
+    ],
+    1,
+    'Assuming the rock layers were never overturned, which organism lived earliest?',
+    'Trilobites',
+    ['Ferns', 'Mammals', 'All three lived together'],
+    'In undisturbed sedimentary rock (Sentence 1), where do the oldest layers sit?',
+    'Deepest sedimentary layers form first, so Layer 1’s trilobites (Sentence 2) are the oldest!'
+  ),
+  mInference(
+    's4-inf-05',
+    'The Blind Taste Test',
+    [
+      'Twenty volunteers rated sparkling water poured from a sleek glass bottle 40% higher than water from a plain plastic cup.',
+      'The next week, the exact same volunteers tasted both drinks blindfolded without knowing which container poured them.',
+      'Once blindfolded, their ratings for both drinks became virtually identical.',
+    ],
+    2,
+    'What does the blindfolded trial prove about the first week’s ratings?',
+    'Packaging shaped expectations',
+    ['Glass bottles add minerals', 'Plastic cups change water chemistry', 'Volunteers lost their sense of taste'],
+    'Compare Week 1 (seeing the bottle) against Week 2 (blindfolded result in Sentence 3)!',
+    'Sentence 3 reveals the preference vanished when labels were hidden, proving expectation/packaging bias!'
+  ),
+  mInference(
+    's4-inf-06',
+    'The Alibi Receipt',
+    [
+      'A museum sketch vanished between 7:00 PM and 7:30 PM during Friday’s power blink.',
+      'Suspect K insisted she was eating across town at 7:15 PM and produced a café receipt stamped 7:14 PM.',
+      'However, detectives checked the café’s security video and saw the register clock had been running one full hour slow all week.',
+    ],
+    2,
+    'At what actual time did Suspect K buy coffee at the café?',
+    '8:14 PM',
+    ['6:14 PM', '7:14 PM', '7:30 PM'],
+    'Re-read Sentence 3 carefully — if a clock runs 1 hour SLOW, the real time is 1 hour LATER than the stamp!',
+    'Sentence 3 proves a stamp of 7:14 PM on an hour-slow clock actually happened at 8:14 PM — after the theft!'
+  ),
+  mInference(
+    's4-inf-07',
+    'The Shrinking Graph',
+    [
+      'Company Z’s ad showed a soaring bar chart where their battery bar looked TEN times taller than their rival’s bar.',
+      'Inspecting the vertical axis closely, Priya noticed the chart didn’t start at 0 hours — it began at 9.0 hours!',
+      'Company Z’s battery actually lasted 10.0 hours, while the rival’s lasted 9.1 hours.',
+    ],
+    1,
+    'How did Company Z visually exaggerate a tiny 0.9-hour lead?',
+    'Truncating the vertical axis',
+    ['Using brighter colors', 'Testing batteries in winter', 'Rounding hours to minutes'],
+    'Look closely at Sentence 2 — where did the y-axis start instead of zero?',
+    'Sentence 2 exposes a truncated y-axis starting at 9.0, making a 10% difference look 10× bigger!'
+  ),
+  mInference(
+    's4-inf-08',
+    'The Seed Hypothesis',
+    [
+      'A student noticed mold grew quickly on damp bread left inside a warm dark cabinet.',
+      'She hypothesized that darkness — not moisture — was the main trigger for mold growth.',
+      'To test her idea cleanly, she placed one dry slice in the dark cabinet and one damp slice on the bright counter.',
+    ],
+    2,
+    'What is the critical flaw in how she designed her test?',
+    'She varied light and moisture together',
+    ['Bread never grows mold in light', 'She should have toasted both slices', 'Dark cabinets have no air'],
+    'Check Sentence 3 — how many variables differ between the two slices?',
+    'Sentence 3 changes BOTH light (dark vs. bright) AND moisture (dry vs. damp) at once, confounding the result!'
+  ),
+  mInference(
+    's4-inf-09',
+    'The Silent Witness',
+    [
+      'An antique bronze bell sat inside a sealed glass dome attached to a vacuum pump.',
+      'Before pumping the air out, the tiny motorized hammer struck the bell and everyone heard a crisp ring.',
+      'Once all the air was pumped out, students watched the hammer still striking the bell briskly, yet heard total silence.',
+    ],
+    2,
+    'What physical property of sound does this demonstration prove?',
+    'Sound waves require a medium',
+    ['Glass blocks all vibrations', 'Motors stop working in vacuums', 'Bronze loses magnetism in air'],
+    'Notice in Sentence 3 that the hammer STILL struck the bell — so what was missing between the bell and the students’ ears?',
+    'Sentence 3 shows vibrations still occurred, proving sound waves cannot travel through empty vacuum without air molecules!'
+  ),
+  mInference(
+    's4-inf-10',
+    'The Orchard Paradox',
+    [
+      'To save money on water, a valley town replaced every shady street tree with heat-absorbing dark asphalt.',
+      'That summer, neighborhood air temperatures climbed 7°F higher, forcing residents to run air conditioners nonstop.',
+      'In the end, the higher electricity costs far exceeded the tiny savings on tree watering.',
+    ],
+    1,
+    'Which broader systems lesson does this story illustrate?',
+    'Short-term cuts can backfire',
+    ['Asphalt needs daily watering', 'Air conditioners cool outdoor streets', 'Trees raise summer temperatures'],
+    'Connect the money-saving goal in Sentence 1 with the chain reaction in Sentences 2 and 3!',
+    'Removing shade triggered an urban heat-island feedback loop (Sentence 2), costing more than it saved!'
+  ),
+];
+
+export function generateSession(tier = 1, profile = null, skill = null) {
+  const clozeBank = tier === 1 ? TIER1_STORIES : tier === 2 ? TIER2_STORIES : tier === 3 ? TIER3_STORIES : TIER4_STORIES;
+  const infBank = tier === 2 ? TIER2_INFERENCE : tier === 3 ? TIER3_INFERENCE : tier === 4 ? TIER4_INFERENCE : [];
+  const scopeKey = `story-detective:${tier}`;
+  const isRescue = Boolean(skill?.isRescue);
+  let chosen = [];
+
+  if (infBank.length > 0) {
+    // Tiers 2–4: rich mix of multi-sentence Inference Mysteries (2, or 1 on rescue) + Contextual Cloze stories
+    const infCount = isRescue ? 1 : 2;
+    const clozeCount = 5 - infCount;
+    let pickedInf;
+    let pickedCloze;
+    if (profile) {
+      pickedInf = selectSpacedWords(infBank, profile, infCount, (it) => `sd:${it.id}`);
+      pickedCloze = selectSpacedWords(clozeBank, profile, clozeCount, (it) => `sd:${it.id}`);
+    } else {
+      const recent = getRecentPuzzleSigs(null, scopeKey);
+      const freshInf = infBank.filter((it) => !recent.includes(it.id));
+      const freshCloze = clozeBank.filter((it) => !recent.includes(it.id));
+      pickedInf = shuffle(freshInf.length >= infCount ? freshInf : infBank).slice(0, infCount);
+      pickedCloze = shuffle(freshCloze.length >= clozeCount ? freshCloze : clozeBank).slice(0, clozeCount);
+      recordRecentPuzzleSigs(null, scopeKey, [...pickedInf, ...pickedCloze].map((it) => it.id), 24);
+    }
+    // Interleave nicely so kids alternate between cloze vignettes and multi-sentence Case-File Mysteries
+    chosen = [];
+    const maxLen = Math.max(pickedCloze.length, pickedInf.length);
+    for (let i = 0; i < maxLen; i++) {
+      if (pickedCloze[i]) chosen.push(pickedCloze[i]);
+      if (pickedInf[i]) chosen.push(pickedInf[i]);
+    }
   } else {
-    const recent = getRecentPuzzleSigs(null, scopeKey);
-    const fresh = bank.filter((it) => !recent.includes(it.id));
-    const pool = fresh.length >= 5 ? fresh : bank;
-    chosen = shuffle(pool).slice(0, 5);
-    recordRecentPuzzleSigs(null, scopeKey, chosen.map((it) => it.id), 20);
+    if (profile) {
+      chosen = selectSpacedWords(clozeBank, profile, 5, (it) => `sd:${it.id}`);
+    } else {
+      const recent = getRecentPuzzleSigs(null, scopeKey);
+      const fresh = clozeBank.filter((it) => !recent.includes(it.id));
+      const pool = fresh.length >= 5 ? fresh : clozeBank;
+      chosen = shuffle(pool).slice(0, 5);
+      recordRecentPuzzleSigs(null, scopeKey, chosen.map((it) => it.id), 20);
+    }
   }
 
   return chosen.map((item) => {
     const shuffledOptions = shuffle(item.options);
+    const isInf = item.kind === 'inference';
     return {
       ...item,
+      kind: isInf ? 'inference' : 'cloze',
+      subkind: isInf ? 'case-inference' : 'context-cloze',
       tier,
       wordKey: `sd:${item.id}`,
       shuffledOptions,
-      prompt: 'Read the mini-story and pick the missing word!',
-      speakPrompt: `${item.title}. ${item.before} blank ${item.after}. Choices: ${shuffledOptions.join(', ')}.`,
-      strategyTip: item.tip,
+      prompt: isInf
+        ? 'Case File Mystery! Read the clues and solve the inference!'
+        : 'Read the mini-story and pick the missing word!',
+      speakPrompt: isInf
+        ? `${item.title}. ${item.sentences.join(' ')} Question: ${item.question} Choices: ${shuffledOptions.join(', ')}.`
+        : `${item.title}. ${item.before} blank ${item.after}. Choices: ${shuffledOptions.join(', ')}.`,
+      strategyTip: isInf
+        ? item.tip
+        : 'Re-read the sentence right before and right after the blank — look for cause, contrast, or action clues!',
+      workedSteps: isInf
+        ? [
+            { label: 'Step 1 · Spot the key evidence sentence', text: `"${item.sentences[item.evidenceIdx]}"` },
+            { label: 'Step 2 · Draw the conclusion', text: `${item.evidenceNote} Answer: ${item.answer}.` },
+          ]
+        : [
+            { label: 'Step 1 · Use the context clue', text: item.tip },
+            { label: 'Step 2 · Fit it smoothly', text: `Placing "${item.answer}" makes the whole passage make crisp sense!` },
+          ],
+      teachBack: isInf
+        ? `Retell the "${item.title}" mystery at dinner and ask someone which single clue proved "${item.answer}"!`
+        : `Explain why "${item.answer}" fit the "${item.title}" story better than the other choices!`,
     };
   });
 }
@@ -217,17 +743,33 @@ export function renderRound(container, round, callbacks) {
   wrap.style.width = '100%';
 
   const card = document.createElement('div');
-  card.className = 'story-page-card';
-  card.innerHTML = `
-    <span class="game-pillar-tag wordcraft">${round.title}</span>
-    <p class="story-body">
-      ${round.before}<span class="inline-blank" id="sd-blank">______</span>${round.after}
-    </p>
-  `;
+  card.className = `story-page-card ${round.kind === 'inference' ? 'is-case-file' : ''}`;
+
+  if (round.kind === 'inference') {
+    card.innerHTML = `
+      <div class="sd-case-head">
+        <span class="game-pillar-tag wordcraft">🔎 Case File · ${round.title}</span>
+        <span class="sd-evidence-pill" id="sd-ev-pill" hidden>★ Key Evidence Highlighted</span>
+      </div>
+      <p class="story-body sd-case-body">
+        ${round.sentences
+          .map((s, idx) => `<span class="sd-sentence" data-sidx="${idx}">${s}</span>`)
+          .join(' ')}
+      </p>
+      <div class="sd-question-box">${round.question}</div>
+    `;
+  } else {
+    card.innerHTML = `
+      <span class="game-pillar-tag wordcraft">${round.title}</span>
+      <p class="story-body">
+        ${round.before}<span class="inline-blank" id="sd-blank">______</span>${round.after}
+      </p>
+    `;
+  }
 
   const grid = document.createElement('div');
   grid.className = 'choice-grid';
-  const showChoiceAudio = Boolean(callbacks.profile?.readAloud);
+  const showChoiceAudio = Boolean(callbacks.profile?.readAloud || round.tier === 1);
 
   round.shuffledOptions.forEach((opt) => {
     const btn = document.createElement('button');
@@ -239,20 +781,44 @@ export function renderRound(container, round, callbacks) {
       if (opt === round.answer) {
         solved = true;
         btn.classList.add('is-correct');
-        const blank = card.querySelector('#sd-blank');
-        if (blank) {
-          blank.textContent = opt;
-          blank.classList.add('filled-answer');
+        if (round.kind === 'inference') {
+          const evSpan = card.querySelector(`[data-sidx="${round.evidenceIdx}"]`);
+          if (evSpan) {
+            evSpan.classList.remove('is-clue-nudge');
+            evSpan.classList.add('is-evidence');
+          }
+          const evPill = card.querySelector('#sd-ev-pill');
+          if (evPill) evPill.hidden = false;
+        } else {
+          const blank = card.querySelector('#sd-blank');
+          if (blank) {
+            blank.textContent = opt;
+            blank.classList.add('filled-answer');
+          }
         }
         if (callbacks.profile) {
-          recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake);
+          // 2-recall mastery rule for recognition MCQ (Box 2 / +3d on 1st clean -> Box 3 / +7d on 2nd)
+          recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake, undefined, { constructed: false });
         }
-        callbacks.onCorrect(!hadMistake, `Case solved! ${round.tip}`);
+        const winText =
+          round.kind === 'inference'
+            ? `Case solved! ${round.evidenceNote}`
+            : `Case solved! ${round.tip}`;
+        callbacks.onCorrect(!hadMistake, winText, {
+          subtype: round.subkind,
+          teachBack: round.teachBack,
+        });
       } else {
         hadMistake = true;
         btn.classList.add('is-wrong');
         btn.disabled = true;
-        callbacks.onRetry(`Re-read the clue in the story: ${round.tip}`);
+        if (round.kind === 'inference') {
+          const evSpan = card.querySelector(`[data-sidx="${round.evidenceIdx}"]`);
+          if (evSpan) evSpan.classList.add('is-clue-nudge');
+          callbacks.onRetry(`Re-read the glowing evidence clue in the case file: ${round.tip}`);
+        } else {
+          callbacks.onRetry('Re-read the clue right before and after the blank — which choice fits the story meaning?');
+        }
       }
     });
 

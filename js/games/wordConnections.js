@@ -350,7 +350,7 @@ function buildSpeakText(item, shuffledOptions) {
   return `${item.prompt} ${item.definition} Choices: ${shuffledOptions.join(', ')}.`;
 }
 
-export function generateSession(tier = 1, profile = null) {
+export function generateSession(tier = 1, profile = null, skill = null) {
   const bank = tier === 1 ? TIER1_ITEMS : tier === 2 ? TIER2_ITEMS : tier === 3 ? TIER3_ITEMS : TIER4_ITEMS;
   const scopeKey = `word-connections:${tier}`;
   let chosen;
@@ -363,6 +363,19 @@ export function generateSession(tier = 1, profile = null) {
     const pool = fresh.length >= 5 ? fresh : bank;
     chosen = shuffle(pool).slice(0, 5);
     recordRecentPuzzleSigs(null, scopeKey, chosen.map((it) => it.id), 25);
+  }
+
+  // On Tiers 2-4 with higher subStage, ensure at least 1 active-construction Shades Ladder when available
+  if (tier >= 2 && skill && skill.subStage >= 2 && !chosen.some((it) => it.kind === 'ladder')) {
+    const ladders = bank.filter((it) => it.kind === 'ladder');
+    if (ladders.length > 0) {
+      const pickLadder = profile
+        ? selectSpacedWords(ladders, profile, 1, (it) => `wc:${it.id}`)[0]
+        : shuffle(ladders)[0];
+      if (pickLadder && !chosen.some((it) => it.id === pickLadder.id)) {
+        chosen = [...chosen.slice(0, 4), pickLadder];
+      }
+    }
   }
 
   return chosen.map((item) => {
@@ -380,19 +393,44 @@ export function generateSession(tier = 1, profile = null) {
       }
       return {
         ...item,
+        tier,
         wordKey,
         shuffledWords,
         speakPrompt: buildSpeakText(item, shuffledWords),
-        strategyTip: item.tip,
+        strategyTip: `Find the mildest word and the most extreme word first — then the middle word locks right in!`,
+        workedSteps: [
+          { label: 'Step 1 · Anchor the ends', text: `Spot the ${item.labels[0]} word (${item.ordered[0]}) and the ${item.labels[2]} word (${item.ordered[2]}).` },
+          { label: 'Step 2 · Check the ramp', text: `${item.ordered.join(' → ')}: ${item.tip}` },
+        ],
+        teachBack: `Use all three words (${item.ordered.join(', ')}) in order from mildest to strongest in a quick story!`,
       };
     }
     const shuffledOptions = shuffle(item.options);
+    const nonSpoilerTip =
+      item.subkind === 'analogy'
+        ? `Say a sentence linking "${item.pairA[0]}" and "${item.pairA[1]}" first, then plug "${item.pairBLeft}" into that exact same sentence!`
+        : item.subkind === 'opposite'
+          ? `Picture "${item.targetWord}" in action — then imagine the exact reverse!`
+          : item.subkind === 'synonym'
+            ? `Try swapping each choice into a sentence where "${item.targetWord}" belongs — which keeps the same meaning?`
+            : item.subkind === 'odd'
+              ? 'Look for the category shared by THREE of the four choices — the leftover one is the odd one out!'
+              : 'Read the whole sentence or clue and test which choice makes the meaning crisp and accurate!';
     return {
       ...item,
+      tier,
       wordKey,
       shuffledOptions,
       speakPrompt: buildSpeakText(item, shuffledOptions),
-      strategyTip: item.tip,
+      strategyTip: nonSpoilerTip,
+      workedSteps: [
+        { label: 'Step 1 · Spot the relationship', text: item.tip },
+        { label: 'Step 2 · Verify the match', text: `That connects directly to "${item.answer}"!` },
+      ],
+      teachBack:
+        item.subkind === 'analogy'
+          ? `Explain the hidden bridge: "${item.pairA[0]} → ${item.pairA[1]}" works the exact same way as "${item.pairBLeft} → ${item.answer}"!`
+          : `Use the word "${item.answer}" in a brand-new sentence of your own at dinner!`,
     };
   });
 }
@@ -444,7 +482,7 @@ function renderChoiceCardBody(round) {
 
 function buildSolvedMessage(round) {
   if (round.subkind === 'analogy') {
-    return `Great connection! ${round.pairA[0]} → ${round.pairA[1]}, just like ${round.pairBLeft} → ${round.answer}!`;
+    return `Great connection! ${round.pairA[0]} → ${round.pairA[1]}, just like ${round.pairBLeft} → ${round.answer}! (${round.tip})`;
   }
   if (round.subkind === 'opposite') {
     return `Yes! ${round.answer} is the opposite of ${round.targetWord.toLowerCase()}!`;
@@ -486,7 +524,7 @@ export function renderRound(container, round, callbacks) {
 
   const grid = document.createElement('div');
   grid.className = 'choice-grid';
-  const showChoiceAudio = Boolean(callbacks.profile?.readAloud);
+  const showChoiceAudio = Boolean(callbacks.profile?.readAloud || round.tier === 1);
 
   round.shuffledOptions.forEach((opt) => {
     const btn = document.createElement('button');
@@ -505,14 +543,22 @@ export function renderRound(container, round, callbacks) {
           blank.classList.add('filled-answer');
         }
         if (callbacks.profile) {
-          recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake);
+          // 2-recall mastery rule for recognition MCQ (Box 2 / +3d on 1st clean -> Box 3 / +7d on 2nd)
+          recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake, undefined, { constructed: false });
         }
-        callbacks.onCorrect(!hadMistake, buildSolvedMessage(round));
+        callbacks.onCorrect(!hadMistake, buildSolvedMessage(round), {
+          subtype: round.subkind || 'choice',
+          teachBack: round.teachBack,
+        });
       } else {
         hadMistake = true;
         btn.classList.add('is-wrong');
         btn.disabled = true;
-        callbacks.onRetry(`Think about the link: ${round.tip}`);
+        callbacks.onRetry(
+          round.subkind === 'analogy'
+            ? `Not "${opt}" — make a short bridge sentence linking "${round.pairA[0]}" to "${round.pairA[1]}" first!`
+            : `Not "${opt}" — check how the clue words connect!`
+        );
       }
     });
 
@@ -626,18 +672,23 @@ function renderLadderRound(container, round, callbacks) {
       if (isRight) {
         solved = true;
         if (callbacks.profile) {
-          recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake);
+          // Constructed ordering task earns full Box 3 (+7d) mastery on clean solve!
+          recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake, undefined, { constructed: true });
         }
         render();
         callbacks.onCorrect(
           !hadMistake,
-          `Spot on! ${round.ordered.join(' → ')} climbs smoothly in strength.`
+          `Spot on! ${round.ordered.join(' → ')} climbs smoothly in strength.`,
+          {
+            subtype: 'ladder',
+            teachBack: round.teachBack,
+          }
         );
       } else {
         hadMistake = true;
         picked = [];
         render();
-        callbacks.onRetry(`Almost! Resetting the ladder so you can try again — ${round.tip}`);
+        callbacks.onRetry(`Almost! Resetting the ladder — place the mildest (${round.labels[0]}) and strongest (${round.labels[2]}) words first!`);
       }
     });
   }

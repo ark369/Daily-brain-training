@@ -236,9 +236,12 @@ function makeMysteryRound(tier) {
 
   const clueTexts = chosen.map((cl) => buildClueText(cl, chars, items, theme.verb, theme.article));
   const sig = `cg${tier}:${theme.id}:${chars.join('-')}:${truth.join('')}`;
+  const solutionSummary = chars.map((c, i) => `${c} → ${items[truth[i]]}`).join(' · ');
 
   return {
     kind: tier === 1 ? 'direct-match' : 'logic-grid',
+    subkind: tier === 1 ? 'direct-match' : `grid-${n}x${n}`,
+    tier,
     signature: sig,
     size: n,
     themeId: theme.id,
@@ -254,23 +257,35 @@ function makeMysteryRound(tier) {
       tier === 1
         ? 'Start with the clue that tells you a SURE match first, then cross off what is left!'
         : 'Mark ✕ for every "NOT" clue first! When a row or column has only one open box left, that MUST be a ✓!',
+    workedSteps: [
+      { label: 'Step 1 · Mark your strongest clue', text: `Start with "${clueTexts[0]}" and mark ✕ in every box it rules out (or ✓ if it is a sure match).` },
+      { label: 'Step 2 · Spot the last open box', text: `Whenever a row or column has only 1 open box left, mark ✓ and cross off the rest of its row and column.` },
+      { label: 'Step 3 · Complete the case', text: `Following the clues uniquely solves it: ${solutionSummary}.` },
+    ],
+    teachBack: `Tell someone which clue in the ${theme.itemLabel} Mystery unlocked the very first match (${chars[0]} → ${items[truth[0]]})!`,
   };
 }
 
-export function generateSession(tier = 1, profile = null) {
+export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `clue-grid:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
   const sessionSigs = new Set();
   const rounds = [];
+  const subStage = skill?.subStage || 1;
+  const isRescue = Boolean(skill?.isRescue);
 
   for (let i = 0; i < 4; i++) {
     let chosen = null;
     let fallback = null;
     for (let a = 0; a < 18; a++) {
       const cand = makeMysteryRound(tier);
+      const compoundCount = cand.clues.filter((c) => c.type === 'either' || c.type === 'neither').length;
+      const matchesStage =
+        tier < 3 ||
+        (isRescue ? compoundCount <= 1 : subStage >= 3 ? compoundCount >= 1 : true);
       if (!sessionSigs.has(cand.signature) && !rounds.some((r) => r.themeId === cand.themeId)) {
         fallback = cand;
-        if (!recentSigs.includes(cand.signature)) {
+        if (!recentSigs.includes(cand.signature) && matchesStage) {
           chosen = cand;
           break;
         }
@@ -283,6 +298,16 @@ export function generateSession(tier = 1, profile = null) {
 
   recordRecentPuzzleSigs(profile, scopeKey, Array.from(sessionSigs), 24);
   return rounds;
+}
+
+export function renderWorkedExample(container, round) {
+  const steps = Array.isArray(round.workedSteps) ? round.workedSteps : [];
+  container.innerHTML = `
+    <div class="worked-ex-head">🔎 Detective Deduction Walkthrough</div>
+    <ol class="worked-ex-steps">
+      ${steps.map((st) => `<li><strong>${st.label}:</strong> ${st.text}</li>`).join('')}
+    </ol>
+  `;
 }
 
 export function renderRound(container, round, callbacks) {
@@ -299,7 +324,8 @@ export function renderRound(container, round, callbacks) {
 function renderDirectMatcher(container, round, callbacks) {
   const picks = Array(round.size).fill(-1);
   let solved = false;
-  let hadMistake = false;
+  let mistakeCount = 0;
+  let violatedIndices = new Set();
 
   const wrap = document.createElement('div');
   wrap.className = 'clue-stage';
@@ -311,7 +337,12 @@ function renderDirectMatcher(container, round, callbacks) {
       <div class="clue-list-card">
         <div class="clue-list-title">Detective Clues</div>
         <ul class="clue-list">
-          ${round.clueTexts.map((txt) => `<li>${txt}</li>`).join('')}
+          ${round.clueTexts
+            .map(
+              (txt, idx) =>
+                `<li class="${violatedIndices.has(idx) ? 'is-violated' : ''}">${violatedIndices.has(idx) ? '<span class="clue-warn-tag">⚠ Check</span> ' : ''}${txt}</li>`
+            )
+            .join('')}
         </ul>
       </div>
       <div class="matcher-rows">
@@ -344,6 +375,7 @@ function renderDirectMatcher(container, round, callbacks) {
       btn.addEventListener('click', () => {
         if (solved) return;
         callbacks.playClick();
+        violatedIndices.clear();
         const c = Number(btn.dataset.c);
         const it = Number(btn.dataset.i);
         // If another character currently holds this item, swap/clear cleanly
@@ -359,15 +391,26 @@ function renderDirectMatcher(container, round, callbacks) {
       const isRight = round.truth.every((val, idx) => picks[idx] === val);
       if (isRight) {
         solved = true;
+        violatedIndices.clear();
         render();
         const summary = round.chars.map((c, i) => `${c} → ${round.items[round.truth[i]]}`).join(' · ');
-        callbacks.onCorrect(!hadMistake, `Case closed! ${summary}`);
+        const quality = mistakeCount === 0 ? 1.0 : Math.max(0.42, Number((0.8 - mistakeCount * 0.15).toFixed(2)));
+        callbacks.onCorrect(mistakeCount === 0, `Case closed! ${summary}`, {
+          quality,
+          subtype: round.subkind,
+          teachBack: round.teachBack,
+        });
       } else {
-        hadMistake = true;
-        const brokenIdx = round.clues.findIndex((cl) => !satisfiesClue(picks, cl));
+        mistakeCount += 1;
+        violatedIndices = new Set();
+        round.clues.forEach((cl, idx) => {
+          if (!satisfiesClue(picks, cl)) violatedIndices.add(idx);
+        });
+        render();
+        const firstBad = Array.from(violatedIndices)[0];
         const hint =
-          brokenIdx !== -1
-            ? `Double-check this clue: "${round.clueTexts[brokenIdx]}"`
+          firstBad !== undefined
+            ? `Check the highlighted clue (#${firstBad + 1}): "${round.clueTexts[firstBad]}"`
             : 'Make sure every friend gets a different item and matches all clues!';
         callbacks.onRetry(hint);
       }
@@ -385,7 +428,8 @@ function renderLogicGrid(container, round, callbacks) {
   // 0 = blank, -1 = ruled out (✕), 1 = matched (✓)
   const marks = Array.from({ length: n }, () => Array(n).fill(0));
   let solved = false;
-  let hadMistake = false;
+  let mistakeCount = 0;
+  let violatedIndices = new Set();
 
   const wrap = document.createElement('div');
   wrap.className = 'clue-stage';
@@ -413,7 +457,12 @@ function renderLogicGrid(container, round, callbacks) {
       <div class="clue-list-card">
         <div class="clue-list-title">Detective Clues <span class="clue-tap-hint">· Tap box: ✕ out · ✓ match</span></div>
         <ul class="clue-list">
-          ${round.clueTexts.map((txt) => `<li>${txt}</li>`).join('')}
+          ${round.clueTexts
+            .map(
+              (txt, idx) =>
+                `<li class="${violatedIndices.has(idx) ? 'is-violated' : ''}">${violatedIndices.has(idx) ? '<span class="clue-warn-tag">⚠ Check</span> ' : ''}${txt}</li>`
+            )
+            .join('')}
         </ul>
       </div>
 
@@ -458,6 +507,7 @@ function renderLogicGrid(container, round, callbacks) {
       btn.addEventListener('click', () => {
         if (solved) return;
         callbacks.playClick();
+        violatedIndices.clear();
         const r = Number(btn.dataset.r);
         const c = Number(btn.dataset.c);
         // Cycle: blank (0) -> ruled out (-1) -> matched (1) -> blank (0)
@@ -480,6 +530,7 @@ function renderLogicGrid(container, round, callbacks) {
     wrap.querySelector('#btn-lg-clear').addEventListener('click', () => {
       if (solved) return;
       callbacks.playClick();
+      violatedIndices.clear();
       for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) marks[r][c] = 0;
       render();
     });
@@ -491,15 +542,26 @@ function renderLogicGrid(container, round, callbacks) {
       const ok = round.truth.every((val, idx) => perm[idx] === val);
       if (ok) {
         solved = true;
+        violatedIndices.clear();
         render();
         const summary = round.chars.map((c, i) => `${c} → ${round.items[round.truth[i]]}`).join(' · ');
-        callbacks.onCorrect(!hadMistake, `Case closed! ${summary}`);
+        const quality = mistakeCount === 0 ? 1.0 : Math.max(0.42, Number((0.8 - mistakeCount * 0.15).toFixed(2)));
+        callbacks.onCorrect(mistakeCount === 0, `Case closed! ${summary}`, {
+          quality,
+          subtype: round.subkind,
+          teachBack: round.teachBack,
+        });
       } else {
-        hadMistake = true;
-        const brokenIdx = round.clues.findIndex((cl) => !satisfiesClue(perm, cl));
+        mistakeCount += 1;
+        violatedIndices = new Set();
+        round.clues.forEach((cl, idx) => {
+          if (!satisfiesClue(perm, cl)) violatedIndices.add(idx);
+        });
+        render();
+        const firstBad = Array.from(violatedIndices)[0];
         const hint =
-          brokenIdx !== -1
-            ? `One match conflicts with this clue: "${round.clueTexts[brokenIdx]}"`
+          firstBad !== undefined
+            ? `Your ✓ marks conflict with the highlighted clue: "${round.clueTexts[firstBad]}"`
             : 'Check each clue carefully against your ✓ marks!';
         callbacks.onRetry(hint);
       }

@@ -638,11 +638,12 @@ function makeBeamRound(tier) {
   };
 }
 
-export function generateSession(tier = 1, profile = null) {
+export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `track-beam-lab:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
   const sessionSigs = new Set();
   const rounds = [];
+  const isRescue = Boolean(skill?.isRescue);
 
   const count = 4;
   for (let i = 0; i < count; i++) {
@@ -659,7 +660,21 @@ export function generateSession(tier = 1, profile = null) {
         }
       }
     }
-    const r = chosen || fallback || maker();
+    const r = { ...(chosen || fallback || maker()) };
+    // Faded scaffolding: Tiers 1–2 & Tier 3 Puzzle 1 (or rescue) stay always-live;
+    // Tier 3 Puzzles 2–4 and Tier 4 fade to Predict & Fire so kids mentally trace 45° reflections!
+    if (r.kind === 'beam') {
+      const usePredict = (tier === 3 && i >= 1 && !isRescue) || (tier >= 4 && !(isRescue && i === 0));
+      r.predictMode = usePredict;
+      if (usePredict) {
+        r.prompt =
+          tier >= 4
+            ? 'Aim Mirrors & Splitter, then Tap Fire Laser!'
+            : 'Aim the Mirrors in Your Head, then Fire Laser!';
+        r.speakPrompt = 'Mentally trace the 45 degree mirror bounces, flip the mirrors into place, and press Fire Laser!';
+        r.strategyTip = 'Start at the Cannon muzzle arrow and trace one 45° bounce at a time in your head before pressing Fire Laser!';
+      }
+    }
     sessionSigs.add(r.signature);
     rounds.push(r);
   }
@@ -786,7 +801,25 @@ function renderTrackCellSvg(cell, isLit, solved) {
 
 function renderTrackRound(container, round, callbacks) {
   let solved = false;
+  let taps = 0;
   const grid = cloneGrid(round.initialGrid);
+
+  // Compute par taps (minimum clockwise quarter-turns needed from initialGrid to solutionGrid)
+  let parTaps = 0;
+  if (round.solutionGrid) {
+    for (let r = 0; r < round.size; r++) {
+      for (let c = 0; c < round.size; c++) {
+        const cur = round.initialGrid[r][c];
+        const sol = round.solutionGrid[r][c];
+        if (!cur.locked && sol) {
+          const mod = cur.type === 'straight' ? 2 : 4;
+          const diff = (((sol.rot || 0) - (cur.rot || 0)) % mod + mod) % mod;
+          parTaps += diff;
+        }
+      }
+    }
+  }
+  parTaps = Math.max(2, parTaps);
 
   const wrap = document.createElement('div');
   wrap.className = 'tbl-wrap';
@@ -826,12 +859,21 @@ function renderTrackRound(container, round, callbacks) {
           btn.addEventListener('click', () => {
             if (solved) return;
             callbacks.playClick();
+            taps += 1;
             cell.rot = ((cell.rot || 0) + 1) % 4;
             const after = traceTrack(grid);
             if (after.solved) {
               solved = true;
               draw();
-              callbacks.onCorrect(true, 'Choo-choo! Every curve lined up smoothly into the station!');
+              const clean = taps <= parTaps + 4;
+              const quality = clean ? 1.0 : Math.max(0.5, 1.0 - (taps - (parTaps + 4)) * 0.06);
+              callbacks.onCorrect(clean, 'Choo-choo! Every curve lined up smoothly into the station!', {
+                subtype: 'track-route',
+                quality,
+                parMoves: parTaps,
+                actualMoves: taps,
+                teachBack: 'Trace a curvy train path on paper and ask someone how many turns it takes to reach the station!',
+              });
             } else {
               draw();
             }
@@ -988,12 +1030,41 @@ function renderBeamCellSvg(cell, { isHit, isMirrorHit, solved }) {
 function renderBeamRound(container, round, callbacks) {
   let solved = false;
   let flips = 0;
+  let fireAttempts = 0;
+  const isPredict = Boolean(round.predictMode);
+  let beamVisible = !isPredict;
   const grid = cloneGrid(round.initialGrid);
+
+  // Compute par flips (minimum mismatched mirrors/splitters between initialGrid and solutionGrid)
+  let parFlips = 0;
+  if (round.solutionGrid) {
+    for (let r = 0; r < round.size; r++) {
+      for (let c = 0; c < round.size; c++) {
+        const cur = round.initialGrid[r][c];
+        const sol = round.solutionGrid[r][c];
+        if (!cur.locked && sol && cur.orient !== sol.orient) parFlips += 1;
+      }
+    }
+  }
+  parFlips = Math.max(1, parFlips);
+
+  // Find emitter coordinates & direction so Predict mode always shows a clear muzzle sightline arrow
+  let emitR = -1;
+  let emitC = -1;
+  let emitDir = 1;
+  for (let r = 0; r < round.size; r++) {
+    for (let c = 0; c < round.size; c++) {
+      if (grid[r][c].type === 'emitter') {
+        emitR = r;
+        emitC = c;
+        emitDir = grid[r][c].dir;
+      }
+    }
+  }
 
   const wrap = document.createElement('div');
   wrap.className = 'tbl-wrap';
 
-  // Live compact goal status strip so kids always know what is lit & what to aim for
   const goalStrip = document.createElement('div');
   goalStrip.className = 'tbl-goal-strip';
   wrap.appendChild(goalStrip);
@@ -1016,16 +1087,47 @@ function renderBeamRound(container, round, callbacks) {
   const controls = document.createElement('div');
   controls.className = 'tbl-controls';
 
+  const fireBtn = document.createElement('button');
+  fireBtn.type = 'button';
+  fireBtn.className = 'btn btn-primary';
+  fireBtn.id = 'tbl-fire-btn';
+  fireBtn.textContent = '⚡ Fire Laser!';
+  fireBtn.hidden = !isPredict;
+
   const resetBtn = document.createElement('button');
   resetBtn.type = 'button';
   resetBtn.className = 'btn btn-secondary';
   resetBtn.id = 'tbl-reset-btn';
   resetBtn.textContent = 'Reset Mirrors';
 
+  controls.appendChild(fireBtn);
   controls.appendChild(resetBtn);
   wrap.appendChild(controls);
 
+  function drawMuzzlePreview() {
+    if (emitR < 0) {
+      overlaySvg.innerHTML = '';
+      return;
+    }
+    const x1 = emitC * 100 + 50 + DC[emitDir] * 38;
+    const y1 = emitR * 100 + 50 + DR[emitDir] * 38;
+    const x2 = x1 + DC[emitDir] * 42;
+    const y2 = y1 + DR[emitDir] * 42;
+    const deg = (emitDir - 1) * 90;
+    overlaySvg.innerHTML = `
+      <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,176,32,0.45)" stroke-width="11" stroke-linecap="round"/>
+      <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#FFB020" stroke-width="4.2" stroke-linecap="round" stroke-dasharray="8 6"/>
+      <g transform="translate(${x2} ${y2}) rotate(${deg})">
+        <polygon points="-7,-7 9,0 -7,7 -3,0" fill="#FFE082" stroke="#D97706" stroke-width="1.6" stroke-linejoin="round"/>
+      </g>
+    `;
+  }
+
   function drawOverlay(trace) {
+    if (!beamVisible) {
+      drawMuzzlePreview();
+      return;
+    }
     if (!trace || trace.segments.length === 0) {
       overlaySvg.innerHTML = '';
       return;
@@ -1043,7 +1145,6 @@ function renderBeamRound(container, round, callbacks) {
       const x2 = s.c2 * 100 + 50;
       const y2 = s.r2 * 100 + 50;
 
-      // Start the first segment directly at the Laser Cannon muzzle tip
       if (s.fromEmitter && s.dir !== undefined) {
         x1 += DC[s.dir] * 38;
         y1 += DR[s.dir] * 38;
@@ -1051,7 +1152,6 @@ function renderBeamRound(container, round, callbacks) {
 
       pathParts.push(`M${x1} ${y1}L${x2} ${y2}`);
 
-      // Place sleek directional flow chevrons at tile seams leaving emitter or mirrors
       const segDist = Math.hypot(s.c2 - s.c1, s.r2 - s.r1);
       if ((s.fromEmitter || s.fromMirror) && segDist >= 0.85 && s.dir !== undefined) {
         const mx = ((s.c1 + s.c2) / 2) * 100 + 50;
@@ -1065,7 +1165,6 @@ function renderBeamRound(container, round, callbacks) {
       }
     }
 
-    // Impact sparks where the beam stops at a wall or exits the board
     const sparkMarkup = (trace.impacts || [])
       .map((imp) => {
         const ix = imp.c * 100 + 50;
@@ -1098,9 +1197,15 @@ function renderBeamRound(container, round, callbacks) {
 
   function renderGoalStrip(trace) {
     const chips = [];
-    const starDone = trace.totalStars > 0 && trace.hitStars.size === trace.totalStars;
-    const targetsDone = trace.totalTargets > 0 && trace.hitTargets.size === trace.totalTargets;
+    const starDone = beamVisible && trace.totalStars > 0 && trace.hitStars.size === trace.totalStars;
+    const targetsDone = beamVisible && trace.totalTargets > 0 && trace.hitTargets.size === trace.totalTargets;
     const missedStarNudge = targetsDone && !starDone;
+
+    if (isPredict && !solved) {
+      chips.push(
+        `<span class="tbl-goal-chip is-predict">🧠 Aim First · Then Fire</span>`
+      );
+    }
 
     if (trace.totalStars > 0) {
       chips.push(
@@ -1112,7 +1217,7 @@ function renderBeamRound(container, round, callbacks) {
 
     const crystalLabel =
       trace.totalTargets > 1
-        ? `◆ Crystals ${trace.hitTargets.size}/${trace.totalTargets}`
+        ? `◆ Crystals ${beamVisible ? trace.hitTargets.size : 0}/${trace.totalTargets}`
         : '◆ Crystal';
     chips.push(
       `<span class="tbl-goal-chip ${targetsDone ? 'is-done is-crystal' : ''}">
@@ -1120,13 +1225,46 @@ function renderBeamRound(container, round, callbacks) {
       </span>`
     );
 
-    if (trace.solved) {
+    if (beamVisible && trace.solved) {
       chips.push(`<span class="tbl-goal-chip is-done is-crystal">⚡ All Lit!</span>`);
-    } else if (!missedStarNudge) {
+    } else if (!isPredict && !missedStarNudge) {
       chips.push(`<span class="tbl-goal-chip is-hint">↻ Tap tiles to flip</span>`);
     }
 
     goalStrip.innerHTML = chips.join('');
+  }
+
+  function completeBeamWin() {
+    solved = true;
+    beamVisible = true;
+    resetBtn.disabled = true;
+    fireBtn.disabled = true;
+    draw();
+
+    const clean = isPredict
+      ? fireAttempts <= 1 && flips <= parFlips + 2
+      : flips <= parFlips + 3;
+    const quality = isPredict
+      ? fireAttempts <= 1
+        ? flips <= parFlips + 2 ? 1.0 : 0.88
+        : Math.max(0.45, 0.8 - (fireAttempts - 2) * 0.15)
+      : flips <= parFlips + 2
+        ? 1.0
+        : Math.max(0.5, 0.92 - (flips - parFlips - 2) * 0.08);
+
+    callbacks.onCorrect(
+      clean,
+      round.tier >= 4
+        ? 'Bullseye! Your split laser beam lit up both Crystal Targets!'
+        : 'Bullseye! Every 45° bounce reflected straight into the Crystal!',
+      {
+        subtype: isPredict ? 'beam-predict' : 'beam-live',
+        quality,
+        parMoves: parFlips,
+        actualMoves: flips,
+        teachBack: 'Draw a 45° slanted mirror (/) on paper and ask someone which way a laser coming from the left bounces!',
+      }
+    );
   }
 
   function draw() {
@@ -1138,8 +1276,8 @@ function renderBeamRound(container, round, callbacks) {
       for (let c = 0; c < round.size; c++) {
         const cell = grid[r][c];
         const key = `${r},${c}`;
-        const isHit = trace.hitTargets.has(key) || trace.hitStars.has(key);
-        const isMirrorHit = trace.hitMirrors.has(key);
+        const isHit = beamVisible && (trace.hitTargets.has(key) || trace.hitStars.has(key));
+        const isMirrorHit = beamVisible && trace.hitMirrors.has(key);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `tbl-cell ${cell.locked ? 'is-locked' : 'is-rotatable'} ${isHit ? 'is-lit' : ''} ${isMirrorHit ? 'is-beam-active' : ''} type-${cell.type}`;
@@ -1159,17 +1297,16 @@ function renderBeamRound(container, round, callbacks) {
             callbacks.playClick();
             cell.orient = 1 - cell.orient;
             flips += 1;
+            if (isPredict) {
+              // Hide prior test beam cleanly as they re-aim in their head
+              beamVisible = false;
+              callbacks.clearFeedback?.();
+              draw();
+              return;
+            }
             const after = traceBeam(grid);
             if (after.solved) {
-              solved = true;
-              resetBtn.disabled = true;
-              draw();
-              callbacks.onCorrect(
-                true,
-                round.tier >= 4
-                  ? 'Bullseye! Your split laser beam lit up both Crystal Targets!'
-                  : 'Bullseye! Every 45° bounce reflected straight into the Crystal!'
-              );
+              completeBeamWin();
             } else {
               draw();
             }
@@ -1179,8 +1316,29 @@ function renderBeamRound(container, round, callbacks) {
       }
     }
     resetBtn.disabled = solved || flips === 0;
+    fireBtn.disabled = solved;
     drawOverlay(trace);
   }
+
+  fireBtn.addEventListener('click', () => {
+    if (solved || !isPredict) return;
+    fireAttempts += 1;
+    beamVisible = true;
+    const after = traceBeam(grid);
+    if (after.solved) {
+      completeBeamWin();
+    } else {
+      draw();
+      const hitAllCrystals = after.totalTargets > 0 && after.hitTargets.size === after.totalTargets;
+      const missedStar = hitAllCrystals && after.totalStars > 0 && after.hitStars.size < after.totalStars;
+      const msg = missedStar
+        ? 'Close! Your beam reached the Crystal, but missed the ★ Star — tweak a mirror to bounce through the Star too!'
+        : after.totalTargets > 1 && after.hitTargets.size === 1
+          ? 'Halfway there! One Crystal lit up — check your Violet Splitter angle to reach the second Crystal!'
+          : 'Watch where the golden beam stopped! Flip a mirror to redirect that bounce, then tap Fire Laser again!';
+      callbacks.onRetry(msg);
+    }
+  });
 
   resetBtn.addEventListener('click', () => {
     if (solved || flips === 0) return;
@@ -1191,6 +1349,7 @@ function renderBeamRound(container, round, callbacks) {
       }
     }
     flips = 0;
+    if (isPredict) beamVisible = false;
     draw();
   });
 
@@ -1205,3 +1364,4 @@ export function renderRound(container, round, callbacks) {
     renderBeamRound(container, round, callbacks);
   }
 }
+

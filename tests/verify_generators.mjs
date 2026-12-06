@@ -10,12 +10,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { GAMES, PILLARS } from '../js/games/index.js';
-import { getDailyMix, getMonthCalendarData } from '../js/daily.js';
+import { getDailyMix, getBonusMix, getMonthCalendarData } from '../js/daily.js';
 import {
   loadState,
   addProfile,
   recordFactAttempt,
   getTrickyFacts,
+  getDueFacts,
+  getVerifiedFactKeys,
   recordGameResult,
   recordWordAttempt,
   recordRoundTelemetry,
@@ -26,6 +28,12 @@ import {
   exportStateJson,
   importStateJson,
 } from '../js/storage.js';
+import {
+  getEffectiveSkill,
+  updateGameSkill,
+  setGameSkillOverride,
+  getDueReviewCount,
+} from '../js/adaptive.js';
 import { CHIRAL_SHAPES, cellsSignature, rotateCells90CW, flipCellsHorizontal } from '../js/games/shapeShifter.js';
 import { foldNet3D, VALID_CUBE_NETS, INVALID_CUBE_NETS } from '../js/games/shapeComposer.js';
 import { traceTrack, traceBeam } from '../js/games/trackBeamLab.js';
@@ -33,7 +41,7 @@ import { evalOp } from '../js/games/targetForge.js';
 import { countCageSolutions } from '../js/games/cageMath.js';
 import { countValidAssignments } from '../js/games/clueGrid.js';
 import { solveTrafficJam, DEEP_RUSH_BANKS } from '../js/games/trafficJam.js';
-import { evaluateCodeGuess, countConsistentCodes } from '../js/games/codeCracker.js';
+import { evaluateCodeGuess, countConsistentCodes, findContradictedRowIndex } from '../js/games/codeCracker.js';
 import { ALL_WORD_GROUP_BANKS } from '../js/games/wordGroups.js';
 
 let passed = 0;
@@ -721,14 +729,17 @@ check('All 490 curated WordCraft and Story Detective items pass structural, spac
     return Array.from(byKey.values());
   };
 
-  let wbTotal = 0;
+  let wbCoreTotal = 0;
+  let wbTransferTotal = 0;
   let wcTotal = 0;
-  let sdTotal = 0;
+  let sdClozeTotal = 0;
+  let sdInfTotal = 0;
   const seenSdIds = new Set();
 
   for (let tier = 1; tier <= 4; tier++) {
     for (const r of drainAll(wbMod, tier)) {
-      wbTotal += 1;
+      if (r.kind === 'transfer') wbTransferTotal += 1;
+      else wbCoreTotal += 1;
       assert.equal(new Set(r.shuffledOptions).size, 4, `WB ${r.wordKey} must have 4 unique options`);
       assert.ok(r.shuffledOptions.includes(r.answer), `WB ${r.wordKey} answer missing`);
       assert.ok(r.strategyTip && r.strategyTip.length >= 8, `WB ${r.wordKey} tip too short`);
@@ -757,13 +768,18 @@ check('All 490 curated WordCraft and Story Detective items pass structural, spac
     }
 
     for (const r of drainAll(sdMod, tier)) {
-      sdTotal += 1;
+      if (r.kind === 'inference') sdInfTotal += 1;
+      else sdClozeTotal += 1;
       assert.ok(r.id && !seenSdIds.has(r.id), `SD duplicate/missing id ${r.id}`);
       seenSdIds.add(r.id);
       assert.equal(new Set(r.shuffledOptions).size, 4, `SD ${r.id} must have 4 unique options`);
       assert.ok(r.shuffledOptions.includes(r.answer), `SD ${r.id} answer missing`);
       if (r.before) assert.match(r.before, /[\s“"‘'(]$/, `SD ${r.id} before spacing`);
       if (r.after) assert.match(r.after, /^[\s.,!?;:’'"”)]/, `SD ${r.id} after spacing`);
+      if (r.kind === 'inference') {
+        assert.ok(Array.isArray(r.sentences) && r.sentences.length >= 3, `SD inference ${r.id} needs >= 3 sentences`);
+        assert.ok(r.evidenceIdx >= 0 && r.evidenceIdx < r.sentences.length, `SD inference ${r.id} invalid evidenceIdx`);
+      }
       const ansLow = r.answer.toLowerCase();
       const titleTokens = r.title.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
       const ansStem = ansLow.length >= 5 ? ansLow.slice(0, 5) : null;
@@ -772,9 +788,11 @@ check('All 490 curated WordCraft and Story Detective items pass structural, spac
     }
   }
 
-  assert.equal(wbTotal, 182, 'Word Builder bank must have all 182 items');
+  assert.equal(wbCoreTotal, 182, 'Word Builder bank must have all 182 core items');
+  assert.ok(wbTransferTotal >= 18, `Word Builder must drain >= 18 Novel Word Transfer items, got ${wbTransferTotal}`);
   assert.equal(wcTotal, 180, 'Word Connections bank must have all 180 items');
-  assert.equal(sdTotal, 128, 'Story Detective bank must have all 128 stories');
+  assert.equal(sdClozeTotal, 128, 'Story Detective bank must have all 128 cloze stories');
+  assert.equal(sdInfTotal, 30, 'Story Detective bank must have all 30 multi-sentence Case-File inference mysteries');
 });
 
 // 10. Verify Backup JSON export/import, legacy v1 migration, malformed rejection & unique profile IDs
@@ -961,6 +979,199 @@ check('All 5 new games avoid back-to-back repeats and sustain high multi-week un
       );
     }
   }
+});
+
+// 16. Continuous per-game adaptive skill engine (promotion hysteresis, rescue demotion, parent override, v1->v2 migration)
+check('Continuous per-game adaptive engine promotes smoothly, rescues wheel-spinning, supports overrides, and migrates v1 backups', () => {
+  const st = loadState();
+  const kid = st.profiles[1]; // Explorer (Tier 2 seed ~2.22)
+  const day = '2026-12-06';
+
+  const startSkill = getEffectiveSkill(kid, 'balance-lab', 'analyze', day);
+  assert.equal(startSkill.tier, 2);
+  assert.ok(startSkill.rating >= 2.0 && startSkill.rating < 3.0);
+
+  // Sustained clean solves climb continuously across Tier 2 -> Tier 3 boundary
+  let promoted = false;
+  for (let i = 0; i < 14; i++) {
+    const upd = updateGameSkill(kid, 'balance-lab', { quality: 1.0, firstTry: true, pillarId: 'analyze' }, day);
+    if (upd.crossedUp) promoted = true;
+  }
+  const afterUp = getEffectiveSkill(kid, 'balance-lab', 'analyze', day);
+  assert.equal(promoted, true, 'Sustained clean solves must auto-promote across tier boundary');
+  assert.equal(afterUp.tier, 3, `Expected auto-promotion to Tier 3, got ${afterUp.rating}`);
+
+  // Two consecutive misses trigger mid-session rescue flag (isRescue) and pull rating down
+  const beforeMiss = afterUp.rating;
+  updateGameSkill(kid, 'balance-lab', { quality: 0.25, firstTry: false, pillarId: 'analyze' }, day);
+  updateGameSkill(kid, 'balance-lab', { quality: 0.25, firstTry: false, pillarId: 'analyze' }, day);
+  const afterMiss = getEffectiveSkill(kid, 'balance-lab', 'analyze', day);
+  assert.ok(afterMiss.rating < beforeMiss, 'Struggle must lower continuous rating');
+  assert.equal(afterMiss.isRescue, true, 'Two consecutive misses must activate isRescue');
+
+  // Parent manual override works cleanly
+  setGameSkillOverride(kid, 'balance-lab', 1.6);
+  const overridden = getEffectiveSkill(kid, 'balance-lab', 'analyze', day);
+  assert.equal(overridden.rating, 1.6);
+  assert.equal(overridden.tier, 1);
+
+  // v1 -> v2 backup migration populates gameSkills, labMode, and dueDay on legacy factHistory
+  const legacyV1 = JSON.stringify({
+    version: 1,
+    activeProfileId: 'p-v1',
+    profiles: [
+      {
+        id: 'p-v1',
+        name: 'Nova',
+        tier: 4,
+        factHistory: { '7x8': { box: 1, attempts: 2, misses: 1, lastSeenDay: '2026-12-01' } },
+      },
+    ],
+  });
+  const migrated = importStateJson(legacyV1);
+  assert.equal(migrated.version, 2);
+  assert.equal(migrated.profiles[0].labMode, true, 'Tier 4 profile must default labMode ON');
+  assert.ok(migrated.profiles[0].factHistory['7x8'].dueDay, 'Legacy factHistory must gain dueDay on migration');
+  assert.ok(migrated.profiles[0].gameSkills && typeof migrated.profiles[0].gameSkills === 'object');
+});
+
+// 17. Learner-aware Daily Mix (overdue SRS prioritization, duration budget <=2 Heavy) & Fresh Bonus Mix
+check('Learner-aware Daily Mix prioritizes overdue reviews, caps Heavy games, and Bonus Mix serves 4 different games', () => {
+  const st = loadState();
+  const kid = st.profiles[1];
+  const day = '2026-12-06';
+
+  // Seed overdue Word Builder items so Word Builder has urgent due reviews
+  kid.wordHistory['wb:t2-unhappy'] = { box: 1, attempts: 2, misses: 1, lastSeenDay: '2026-12-01', dueDay: '2026-12-02' };
+  kid.wordHistory['wb:t2-reread'] = { box: 1, attempts: 2, misses: 1, lastSeenDay: '2026-12-01', dueDay: '2026-12-02' };
+  kid.wordHistory['wb:t2-preheat'] = { box: 1, attempts: 2, misses: 1, lastSeenDay: '2026-12-01', dueDay: '2026-12-02' };
+  const dueWb = getDueReviewCount(kid, 'word-builder', day);
+  assert.ok(dueWb.total >= 3 && dueWb.box1 >= 3);
+
+  const mix = getDailyMix(day, kid);
+  assert.equal(mix.length, 4);
+  assert.equal(new Set(mix.map((g) => g.meta.pillar)).size, 4, 'Learner-aware Daily Mix must span all 4 pillars');
+  assert.ok(mix.some((g) => g.meta.id === 'word-builder'), 'Daily Mix must prioritize game with overdue Box-1 reviews');
+
+  // Fresh Bonus Mix must return 4 games across all 4 pillars with ZERO overlap against today's Daily Mix!
+  const dailyIds = mix.map((g) => g.meta.id);
+  const bonus = getBonusMix(day, kid, dailyIds);
+  assert.equal(bonus.length, 4);
+  assert.equal(new Set(bonus.map((g) => g.meta.pillar)).size, 4, 'Bonus Mix must cover all 4 pillars');
+  for (const g of bonus) {
+    assert.ok(!dailyIds.includes(g.meta.id), `Bonus Mix repeated daily game ${g.meta.id}`);
+  }
+});
+
+// 18. Zero Spoiler Tips in Balance Lab & Fact Studio
+check('Balance Lab and Fact Studio strategy tips never spoil exact final answers', () => {
+  const balMod = GAMES.find((g) => g.meta.id === 'balance-lab');
+  const factMod = GAMES.find((g) => g.meta.id === 'fact-studio');
+
+  for (let tier = 1; tier <= 4; tier++) {
+    for (let run = 0; run < 20; run++) {
+      for (const r of balMod.generateSession(tier, null)) {
+        if (typeof r.answer === 'number') {
+          const spoilerPattern = new RegExp(`(=|→)\\s*${r.answer}(\\b|!|\\.)`);
+          assert.equal(
+            spoilerPattern.test(r.strategyTip),
+            false,
+            `Balance Lab T${tier} (${r.signature}) strategyTip leaked answer ${r.answer}: "${r.strategyTip}"`
+          );
+        }
+        if (r.kind === 'function-machine') {
+          assert.ok(
+            !r.strategyTip.includes(r.ruleLabel),
+            `Function Machine T${tier} strategyTip leaked exact rule "${r.ruleLabel}": "${r.strategyTip}"`
+          );
+        }
+      }
+      const fsSession = factMod.generateSession(tier, null)[0];
+      for (const w of fsSession.warmups) {
+        const spoilerPattern = new RegExp(`=\\s*${w.answer}(\\b|!|\\.)`);
+        assert.equal(
+          spoilerPattern.test(w.strategyTip || ''),
+          false,
+          `Fact Studio T${tier} warmup (${w.factKey}) tip leaked answer ${w.answer}: "${w.strategyTip}"`
+        );
+      }
+    }
+  }
+});
+
+// 19. Strict IES Rec. 6 Accuracy-Before-Speed Sprint Gate in Fact Studio
+check('Fact Studio blocks timed sprint until >=10 untimed verified facts exist, then sprints ONLY verified facts', () => {
+  const factMod = GAMES.find((g) => g.meta.id === 'fact-studio');
+  const kid = { id: 'ies-kid', tier: 3, calmMode: false, factHistory: {}, wordHistory: {}, gameStats: {}, recentPuzzles: {} };
+  const day = '2026-12-06';
+
+  // Fresh Tier 3 learner has 0 verified facts -> MUST be Untimed Mastery (useTimedSprint: false)!
+  const sBefore = factMod.generateSession(3, kid)[0];
+  assert.equal(sBefore.useTimedSprint, false, 'Must NOT unlock 60s sprint with 0 verified facts');
+  assert.equal(sBefore.verifiedCount, 0);
+
+  // Verify 12 facts untimed (even at a calm 4.5s pace!) from the Tier 3 pool
+  const sampleFacts = sBefore.fluencyQueue.slice(0, 12);
+  for (const f of sampleFacts) {
+    recordFactAttempt(kid, f.factKey, true, 4500, day, { isUntimed: true });
+  }
+  const verifiedSet = getVerifiedFactKeys(kid);
+  assert.ok(verifiedSet.size >= 12);
+
+  // Now Tier 3 learner has >= 10 verified facts -> unlocks Sprint drawing ONLY verified facts!
+  const sAfter = factMod.generateSession(3, kid)[0];
+  assert.equal(sAfter.useTimedSprint, true, 'Should unlock 60s sprint once >= 10 facts are verified untimed');
+  assert.ok(sAfter.fluencyQueue.length >= 10);
+  for (const f of sAfter.fluencyQueue) {
+    assert.ok(verifiedSet.has(f.factKey), `Sprint deck included unverified fact ${f.factKey}`);
+  }
+
+  // Due-fact spacing check: missed fact becomes due tomorrow
+  recordFactAttempt(kid, '7x8', false, 4100, '2026-12-01', { isUntimed: true });
+  const due = getDueFacts(kid, '2026-12-06');
+  assert.ok(due.some((d) => d.key === '7x8'), 'Missed fact from Dec 1 must be due on Dec 6');
+});
+
+// 20. 2-Recall WordCraft Mastery, Code Cracker Consistency Coach & Track & Beam Faded Scaffolding
+check('WordCraft enforces 2-recall MCQ vs constructed Box-3 mastery, Code Cracker catches contradictions, and Track & Beam fades laser scaffolding', () => {
+  const kid = { id: 'wc-kid', wordHistory: {} };
+
+  // Recognition MCQ: 1st clean recall -> Box 2 (+3d), 2nd clean recall -> Box 3 (+7d)
+  recordWordAttempt(kid, 'sd:s2-01', true, '2026-12-01', { constructed: false });
+  assert.equal(kid.wordHistory['sd:s2-01'].box, 2, '1st clean MCQ recall should land in Box 2 (+3d)');
+  assert.equal(kid.wordHistory['sd:s2-01'].dueDay, '2026-12-04');
+  recordWordAttempt(kid, 'sd:s2-01', true, '2026-12-04', { constructed: false });
+  assert.equal(kid.wordHistory['sd:s2-01'].box, 3, '2nd clean MCQ recall should graduate to Box 3 (+7d)');
+  assert.equal(kid.wordHistory['sd:s2-01'].dueDay, '2026-12-11');
+
+  // Constructed assembly/ladder: 1st clean build -> Box 3 (+7d) directly!
+  recordWordAttempt(kid, 'wb:t3-telescope', true, '2026-12-01', { constructed: true });
+  assert.equal(kid.wordHistory['wb:t3-telescope'].box, 3, 'Constructed clean solve earns Box 3 immediately');
+
+  // Code Cracker consistency coach catches contradiction against Row #1
+  const secret = ['star', 'drop', 'sun'];
+  const row1Guess = ['star', 'drop', 'moon'];
+  const hist = [{ guess: row1Guess, eval: evaluateCodeGuess(secret, row1Guess) }];
+  assert.equal(
+    findContradictedRowIndex(['moon', 'leaf', 'gem'], hist, 'summary'),
+    0,
+    'Guess contradicting Row #1 (2 exact) must flag row index 0'
+  );
+  assert.equal(
+    findContradictedRowIndex(secret, hist, 'summary'),
+    -1,
+    'Logically consistent candidate must return -1'
+  );
+
+  // Track & Beam Lab faded scaffolding: T3 P1 live (false), T3 P2..4 & T4 Predict & Fire (true)
+  const tblMod = GAMES.find((g) => g.meta.id === 'track-beam-lab');
+  const t3Rounds = tblMod.generateSession(3, null);
+  assert.equal(t3Rounds[0].predictMode, false, 'Tier 3 Puzzle 1 must keep live laser warm-up');
+  assert.equal(t3Rounds[1].predictMode, true, 'Tier 3 Puzzle 2+ must fade to Predict & Fire');
+  const t4Rounds = tblMod.generateSession(4, null);
+  assert.equal(t4Rounds[0].predictMode, true, 'Tier 4 Beam Lab must default to Predict & Fire');
+  const t3Rescue = tblMod.generateSession(3, null, { tier: 3, subStage: 1, isRescue: true });
+  assert.equal(t3Rescue[0].predictMode, false, 'Rescue mode must keep live beam scaffolding on');
 });
 
 console.log(`ALL ${passed} GENERATOR & LOGIC VERIFICATION CHECKS PASSED!`);

@@ -321,10 +321,12 @@ function makeTileFitRound(tier) {
   };
 }
 
-export function generateSession(tier = 1, profile = null) {
+export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `shape-composer:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
   const sessionSigs = new Set();
+  const subStage = skill?.subStage || 1;
+  const isRescue = Boolean(skill?.isRescue);
 
   const blueprints = {
     1: [
@@ -338,7 +340,7 @@ export function generateSession(tier = 1, profile = null) {
       () => makeTileFitRound(2),
       () => makeTileFitRound(2),
       () => makeTileFitRound(2),
-      () => makeTileFitRound(2),
+      () => (subStage >= 3 && !isRescue ? makeCubeNetValidRound(3) : makeTileFitRound(2)),
       () => makeTileFitRound(2),
     ],
     3: [
@@ -346,14 +348,14 @@ export function generateSession(tier = 1, profile = null) {
       () => makeCubeNetValidRound(3),
       () => makeCubeNetOppositeRound(3),
       () => makeTileFitRound(3),
-      () => makeCubeNetValidRound(3),
+      () => (subStage >= 2 && !isRescue ? makeCubeNetOppositeRound(3) : makeCubeNetValidRound(3)),
     ],
     4: [
       () => makeCubeNetOppositeRound(4),
       () => makeCubeNetValidRound(4),
       () => makeTileFitRound(4),
       () => makeCubeNetOppositeRound(4),
-      () => makeCubeNetValidRound(4),
+      () => (subStage >= 2 ? makeCubeNetValidRound(4) : makeTileFitRound(4)),
     ],
   };
 
@@ -393,7 +395,7 @@ function renderMiniPieceSvg(cells, color, cellPx = 20) {
   return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${rects}</svg>`;
 }
 
-function renderCubeNetSvg(cells, faceLabels = null, highlightLabel = null, revealFold = false) {
+function renderCubeNetSvg(cells, faceLabels = null, highlightLabel = null, revealFold = false, foldStep = 3) {
   const maxR = Math.max(...cells.map(([r]) => r));
   const maxC = Math.max(...cells.map(([, c]) => c));
   const s = 46;
@@ -410,40 +412,61 @@ function renderCubeNetSvg(cells, faceLabels = null, highlightLabel = null, revea
       const y = pad + r * s;
       const isStar = faceLabels && faceLabels[idx] === '★';
       const isWin = highlightLabel && faceLabels && faceLabels[idx] === highlightLabel;
-      const isCollide = revealFold && collideSet.has(idx);
       const role = foldInfo && foldInfo.faceRoles[idx];
-      const isFloor = revealFold && !isCollide && role === 'Floor';
-      const isLid = revealFold && !isCollide && role === 'Lid';
+      const isFloor = revealFold && role === 'Floor';
+      const isWall = revealFold && ['North', 'South', 'East', 'West'].includes(role);
+      const isLid = revealFold && role === 'Lid';
+      const isCollide = revealFold && foldStep >= 3 && collideSet.has(idx);
 
       let fill = isStar ? '#FFE499' : isWin ? '#D6F3E3' : '#E3F3F2';
       let stroke = isStar ? '#C98A10' : isWin ? '#2F9E66' : '#2E9690';
-      if (isCollide) {
-        fill = '#FAD9CF';
-        stroke = '#D94E2A';
-      } else if (isLid) {
-        fill = '#C9F0DB';
-        stroke = '#238252';
-      } else if (isFloor) {
-        fill = '#FFE499';
-        stroke = '#C98A10';
+      if (revealFold) {
+        if (isCollide) {
+          fill = '#FAD9CF';
+          stroke = '#D94E2A';
+        } else if (isFloor && foldStep >= 1) {
+          fill = '#FFE499';
+          stroke = '#C98A10';
+        } else if (isWall && foldStep >= 2) {
+          fill = '#CBEBE8';
+          stroke = '#1F7A74';
+        } else if (isLid && foldStep >= 3) {
+          fill = '#C9F0DB';
+          stroke = '#238252';
+        }
       }
+
+      const tag =
+        revealFold && isCollide
+          ? 'HIT!'
+          : revealFold && isFloor && foldStep >= 1
+            ? 'BASE'
+            : revealFold && isLid && foldStep >= 3
+              ? 'TOP'
+              : revealFold && isWall && foldStep >= 2
+                ? 'WALL'
+                : '';
 
       let innerText = '';
       if (faceLabels) {
-        const yOff = revealFold ? s / 2 + 1 : s / 2 + 6;
+        const yOff = tag ? s / 2 + 1 : s / 2 + 6;
         const textFill = isCollide ? '#9C2D12' : isStar || isFloor ? '#8C5800' : isWin || isLid ? '#18623D' : '#1A4E4B';
         innerText += `<text x="${x + s / 2}" y="${y + yOff}" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="${isStar ? 20 : 17}" font-weight="700" fill="${textFill}">${faceLabels[idx]}</text>`;
-        if (revealFold) {
-          const tag = isCollide ? 'HIT!' : isFloor ? 'BASE' : isLid ? 'TOP' : 'WALL';
+        if (tag) {
           innerText += `<text x="${x + s / 2}" y="${y + s - 6}" text-anchor="middle" font-family="Lexend, sans-serif" font-size="8" font-weight="700" fill="${textFill}">${tag}</text>`;
         }
-      } else if (revealFold) {
-        const tag = isCollide ? 'HIT!' : isFloor ? 'BASE' : isLid ? 'TOP' : 'WALL';
+      } else if (tag) {
         const textFill = isCollide ? '#9C2D12' : isFloor ? '#8C5800' : isLid ? '#18623D' : '#1A4E4B';
         innerText = `<text x="${x + s / 2}" y="${y + s / 2 + 4}" text-anchor="middle" font-family="Lexend, sans-serif" font-size="10.5" font-weight="700" fill="${textFill}">${tag}</text>`;
       }
 
-      return `<rect x="${x + 1.5}" y="${y + 1.5}" width="${s - 3}" height="${s - 3}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="${isCollide || isLid ? 2.6 : 2.2}"/>${innerText}`;
+      const activeStep =
+        revealFold &&
+        ((foldStep === 1 && isFloor) ||
+          (foldStep === 2 && isWall) ||
+          (foldStep >= 3 && (isLid || isCollide)));
+
+      return `<g class="${activeStep ? 'sc-fold-active' : ''}"><rect x="${x + 1.5}" y="${y + 1.5}" width="${s - 3}" height="${s - 3}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="${isCollide || isLid || activeStep ? 2.7 : 2.2}"/>${innerText}</g>`;
     })
     .join('');
 
@@ -491,6 +514,32 @@ function renderFoldedResultBadge(isValid, topLabel = 'TOP') {
   `;
 }
 
+export function renderWorkedExample(boxEl, round) {
+  if (round.kind === 'tile-fit') {
+    boxEl.innerHTML = `
+      <div class="worked-ex-head">Step-by-Step Tiling Strategy</div>
+      <ol class="worked-ex-steps">
+        <li><strong>Anchor the biggest piece:</strong> Drop the largest or L-shaped piece into a tight corner first.</li>
+        <li><strong>Match the leftover hole:</strong> Look at the exact empty silhouette left behind and rotate the next piece to fit!</li>
+      </ol>
+    `;
+    return;
+  }
+  const foldInfo = foldNet3D(round.cells);
+  boxEl.innerHTML = `
+    <div class="worked-ex-head">3D Mental-Folding Walkthrough</div>
+    <ol class="worked-ex-steps">
+      <li><strong>Step 1 · Pin the Base (★):</strong> Imagine the Gold square staying flat on the table.</li>
+      <li><strong>Step 2 · Fold the 4 Walls Up:</strong> Every square sharing an edge with ★ swings straight up 90°.</li>
+      <li><strong>Step 3 · Close the Lid:</strong> ${
+        foldInfo.valid
+          ? 'The remaining square folds flat across the top—directly opposite the Base!'
+          : 'Watch for two flaps trying to occupy the exact same wall—that causes a collision!'
+      }</li>
+    </ol>
+  `;
+}
+
 export function renderRound(container, round, callbacks) {
   if (round.kind === 'tile-fit') {
     renderTileFitRound(container, round, callbacks);
@@ -499,6 +548,12 @@ export function renderRound(container, round, callbacks) {
 
   let solved = false;
   let hadMistake = false;
+  let foldTimers = [];
+
+  callbacks.registerCleanup?.(() => {
+    foldTimers.forEach(clearTimeout);
+    foldTimers = [];
+  });
 
   const wrap = document.createElement('div');
   wrap.style.display = 'flex';
@@ -512,9 +567,35 @@ export function renderRound(container, round, callbacks) {
   card.innerHTML = `
     <span class="game-pillar-tag visualize">${round.kind === 'cube-net-valid' ? '3D Cube Net Test' : '3D Opposite Face'}</span>
     <div id="net-svg-slot">${renderCubeNetSvg(round.cells, round.faceLabels || null)}</div>
+    <div id="net-fold-caption" class="net-fold-caption" hidden></div>
     <div id="net-fold-slot"></div>
   `;
   wrap.appendChild(card);
+
+  function playAnimatedFoldSequence(faceLabels, highlightLabel, isValid, topLabel) {
+    const slot = card.querySelector('#net-svg-slot');
+    const cap = card.querySelector('#net-fold-caption');
+    const badgeSlot = card.querySelector('#net-fold-slot');
+    const steps = [
+      { step: 1, text: '1/3 · Pin the Gold BASE flat on the table…' },
+      { step: 2, text: '2/3 · Fold the Teal WALLS up 90°…' },
+      {
+        step: 3,
+        text: isValid ? '3/3 · Close the Green TOP LID cleanly!' : '3/3 · Two flaps collide on the same 3D spot!',
+      },
+    ];
+    if (cap) cap.hidden = false;
+    steps.forEach((st, idx) => {
+      const tid = setTimeout(() => {
+        if (slot) slot.innerHTML = renderCubeNetSvg(round.cells, faceLabels, highlightLabel, true, st.step);
+        if (cap) cap.textContent = st.text;
+        if (st.step === 3 && badgeSlot) {
+          badgeSlot.innerHTML = renderFoldedResultBadge(isValid, topLabel);
+        }
+      }, idx * 290);
+      foldTimers.push(tid);
+    });
+  }
 
   const grid = document.createElement('div');
   grid.className = round.kind === 'cube-net-valid' ? 'choice-grid' : 'choice-grid cols-4';
@@ -534,15 +615,16 @@ export function renderRound(container, round, callbacks) {
         if (opt.key === round.isValid) {
           solved = true;
           btn.classList.add('is-correct');
-          const slot = card.querySelector('#net-svg-slot');
-          const badgeSlot = card.querySelector('#net-fold-slot');
-          if (slot) slot.innerHTML = renderCubeNetSvg(round.cells, null, null, true);
-          if (badgeSlot) badgeSlot.innerHTML = renderFoldedResultBadge(round.isValid, 'TOP');
+          playAnimatedFoldSequence(null, null, round.isValid, 'TOP');
           callbacks.onCorrect(
             !hadMistake,
             round.isValid
               ? 'Yes! Every flap folds cleanly around to form all 6 faces of a cube.'
-              : 'Good eye! Two squares overlap when folded, so it cannot close into a cube.'
+              : 'Good eye! Two squares overlap when folded, so it cannot close into a cube.',
+            {
+              subtype: 'cube-net-valid',
+              teachBack: 'Cut a 6-square shape out of scrap paper and challenge someone to predict whether it folds into a cube!',
+            }
           );
         } else {
           hadMistake = true;
@@ -564,11 +646,15 @@ export function renderRound(container, round, callbacks) {
         if (letter === round.answer) {
           solved = true;
           btn.classList.add('is-correct');
-          const slot = card.querySelector('#net-svg-slot');
-          const badgeSlot = card.querySelector('#net-fold-slot');
-          if (slot) slot.innerHTML = renderCubeNetSvg(round.cells, round.faceLabels, letter, true);
-          if (badgeSlot) badgeSlot.innerHTML = renderFoldedResultBadge(true, letter);
-          callbacks.onCorrect(!hadMistake, `Awesome 3D folding! Face ${letter} lands right on top, opposite the ★.`);
+          playAnimatedFoldSequence(round.faceLabels, letter, true, letter);
+          callbacks.onCorrect(
+            !hadMistake,
+            `Awesome 3D folding! Face ${letter} lands right on top, opposite the ★.`,
+            {
+              subtype: 'cube-net-opposite',
+              teachBack: 'Draw a T-shaped 6-square cube net on paper and ask someone which face lands on top!',
+            }
+          );
         } else {
           hadMistake = true;
           btn.classList.add('is-wrong');

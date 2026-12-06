@@ -168,8 +168,14 @@ function makeCompareRound(tier) {
     label: WEIGHT_ITEMS[k].label,
   }));
 
+  const hLbl = WEIGHT_ITEMS[heaviest].short;
+  const mLbl = WEIGHT_ITEMS[middle].short;
+  const lLbl = WEIGHT_ITEMS[lightest].short;
+
   return {
     kind: 'compare',
+    subkind: 'transitive-compare',
+    tier,
     signature: `cmp:${askLightest ? 'L' : 'H'}:${heaviest}-${middle}-${lightest}`,
     scales,
     options,
@@ -179,8 +185,13 @@ function makeCompareRound(tier) {
       ? 'Look at both balance scales. Which object is the lightest?'
       : 'Look at both balance scales. Remember, the heavier side goes DOWN! Which object is the heaviest?',
     strategyTip: askLightest
-      ? 'The heavier side pushes DOWN and the lighter side rises UP! Find the one that goes UP and never pushes another down.'
-      : 'The heavier side pushes DOWN! Find the object that pushes down on one scale and never gets beaten on the other.',
+      ? 'The heavier side pushes DOWN and the lighter side rises UP! Find the one that rises UP and never pushes another down.'
+      : 'The heavier side pushes DOWN! Find the object that pushes down on one scale and never gets lifted on the other.',
+    workedSteps: [
+      { label: 'Step 1 · Read Scale 1 & Scale 2', text: `Find which object sits in the middle: ${hLbl} > ${mLbl} and ${mLbl} > ${lLbl}.` },
+      { label: 'Step 2 · Link the chain', text: `Order from heaviest to lightest: ${hLbl} > ${mLbl} > ${lLbl}. So the ${askLightest ? 'lightest' : 'heaviest'} is the ${WEIGHT_ITEMS[answerKind].label}!` },
+    ],
+    teachBack: `Explain the "chain trick" (${hLbl} > ${mLbl} > ${lLbl}) — how can you tell which is ${askLightest ? 'lightest' : 'heaviest'} without weighing them directly?`,
   };
 }
 
@@ -227,17 +238,27 @@ function makeMissingWeightRound(tier) {
   const tilt = mysteryOnLeft ? 1 : -1;
   const fullSide = mysteryOnLeft ? 'right' : 'left';
   const mysterySide = mysteryOnLeft ? 'left' : 'right';
+  const fullSumText = fullPan.length === 2 ? `${fullPan[0].value} + ${fullPan[1].value} = ${total}` : `${total}`;
 
   return {
     kind: 'numeric',
+    subkind: 'missing-addend',
+    tier,
     signature: `miss:${total}:${missing}:${fullPan.map((p) => p.value).join('+')}`,
     scales: [{ left, right, tilt }],
     solvedScale: { left: solvedLeft, right: solvedRight, tilt: 0 },
     choices: makeNumericChoices(missing, 4, 1, 4),
     answer: missing,
+    diagMeta: { total, known },
     prompt: 'Which weight balances both pans evenly?',
-    speakPrompt: `Make both sides equal! The ${fullSide} side totals ${total}. The ${mysterySide} side has ${known} plus mystery weight. What number makes it balance?`,
-    strategyTip: `Find the total on the ${fullSide} side (${total}), then ask: ${known} plus what equals ${total}?`,
+    speakPrompt: `Make both sides equal! Add up the ${fullSide} pan, then find what weight goes with ${known} on the ${mysterySide} pan to balance it.`,
+    strategyTip: `Find the total on the full ${fullSide} pan first, then ask what weight joins ${known} to make both pans equal!`,
+    solvedNote: `Both pans total ${total}: ${known} + ${missing} = ${total}!`,
+    workedSteps: [
+      { label: `Step 1 · Total the ${fullSide} pan`, text: `The ${fullSide} pan weighs ${fullSumText}.` },
+      { label: 'Step 2 · Balance the mystery pan', text: `Take away the ${known} already there: ${total} − ${known} = ${missing}.` },
+    ],
+    teachBack: `Show how you balanced ${known} + ? = ${fullPan.map((p) => p.value).join(' + ')} by making both sides equal ${total}!`,
   };
 }
 
@@ -256,22 +277,31 @@ function makeEqualGroupRound(tier, preferredKind = null) {
 
   return {
     kind: 'numeric',
+    subkind: 'equal-groups',
+    tier,
     signature: `eqgrp:${count}:${xVal}`,
     scales: [{ left, right, tilt: 0 }],
     choices: makeNumericChoices(xVal, 4, 1, 4),
     answer: xVal,
+    diagMeta: { count, total, shapeName: info.short, shapePlural: info.plural },
     prompt: `The scale is balanced! How much does 1 ${info.short} weigh?`,
     speakPrompt: `The scale is balanced! ${count} matching ${info.plural} balance ${total}. How much does 1 ${info.short} weigh?`,
-    strategyTip: `Share ${total} equally among the ${count} matching ${info.plural}: ${total} ÷ ${count} = ${xVal}!`,
+    strategyTip: `All ${count} ${info.plural} weigh the exact same amount — share ${total} into ${count} equal groups!`,
+    solvedNote: `${count} matching ${info.plural} share ${total} equally: ${total} ÷ ${count} = ${xVal}!`,
+    workedSteps: [
+      { label: 'Step 1 · Count equal shapes', text: `There are ${count} identical ${info.plural} balancing ${total}.` },
+      { label: 'Step 2 · Split equally', text: `Divide ${total} into ${count} equal parts: ${total} ÷ ${count} = ${xVal}.` },
+    ],
+    teachBack: `Ask someone: if ${count} identical ${info.plural} balance ${total}, how much does 1 ${info.short} weigh?`,
   };
 }
 
 function makeVisualAlgebraRound(tier = 3, preferredKind = null) {
   const shapeKind = preferredKind || pickOne(ALL_KINDS);
   const info = WEIGHT_ITEMS[shapeKind];
-  const xVal = tier >= 4 ? randInt(4, 12) : randInt(2, 10);
+  const xVal = tier >= 4 ? randInt(4, 12) : tier <= 2 ? randInt(2, 7) : randInt(2, 10);
   const count = pickOne([2, 3]);
-  const extra = tier >= 4 ? randInt(3, 15) : randInt(1, 9);
+  const extra = tier >= 4 ? randInt(3, 15) : tier <= 2 ? randInt(1, 6) : randInt(1, 9);
   const rightTotal = count * xVal + extra;
 
   const shapePan = [
@@ -288,33 +318,50 @@ function makeVisualAlgebraRound(tier = 3, preferredKind = null) {
   const cancelSteps = [
     {
       label: `✂ Take ${extra} off BOTH pans`,
+      scaleIndex: 0,
       nextScale: { left: flip ? simpNumPan : simpShapePan, right: flip ? simpShapePan : simpNumPan, tilt: 0 },
     },
   ];
 
   return {
     kind: 'numeric',
+    subkind: 'visual-algebra',
+    tier,
     signature: `alg:${count}:${xVal}:${extra}`,
     scales: [{ left, right, tilt: 0 }],
     cancelSteps,
     choices: makeNumericChoices(xVal, 4, 1, 4),
     answer: xVal,
+    diagMeta: { count, extra, rightTotal, remainder: rightTotal - extra, shapeName: info.short, shapePlural: info.plural },
     prompt: `The scale is balanced! How much does 1 ${info.short} weigh?`,
     speakPrompt: `The scale is balanced! ${count} ${info.plural} plus ${extra} balance ${rightTotal}. How much does 1 ${info.short} weigh?`,
-    strategyTip: `Take ${extra} off BOTH sides so it stays balanced! That leaves ${count} ${info.plural} = ${rightTotal - extra}, so 1 ${info.short} = ${xVal}.`,
+    strategyTip: `Keep the scale level by taking the same extra number off BOTH pans first, then split what stays equally among the ${count} ${info.plural}!`,
+    solvedNote: `Taking ${extra} off both pans leaves ${count} ${info.plural} = ${rightTotal - extra}, so 1 ${info.short} = ${xVal}!`,
+    workedSteps: [
+      { label: `Step 1 · Simplify both pans`, text: `Take ${extra} off BOTH pans so the scale stays balanced: ${rightTotal} − ${extra} = ${rightTotal - extra}.` },
+      { label: `Step 2 · Share equally`, text: `Now ${count} ${info.plural} = ${rightTotal - extra}, so divide by ${count}: ${rightTotal - extra} ÷ ${count} = ${xVal}.` },
+    ],
+    reflection: {
+      question: `Why did taking ${extra} off BOTH pans keep the scale level?`,
+      options: [
+        { label: 'Changing both sides equally keeps them balanced', good: true, reply: 'Exact algebra rule! Whatever you take off one pan, take off the other!' },
+        { label: 'It makes the shapes weigh less', good: false, reply: 'The shapes stay the same weight — removing the same number from both sides just cleans up the equation!' },
+      ],
+    },
+    teachBack: `Show how you solved ${count} ${info.plural} + ${extra} = ${rightTotal} by taking ${extra} off BOTH sides first!`,
   };
 }
 
-function makeCancelBothSidesRound(tier = 3, preferredKind = null) {
+function makeCancelBothSidesRound(tier = 3, preferredKind = null, gentle = false) {
   const shapeKind = preferredKind || pickOne(ALL_KINDS);
   const info = WEIGHT_ITEMS[shapeKind];
   // Tier 4 always requires multi-step cancellation + division while staying <= 4 items per pan:
   // 70%: 3x + smallNum = x + bigNum (cancel x, cancel smallNum, ÷2)
   // 30%: 4x = x + bigNum (cancel x, ÷3 with larger xVal)
-  const useThreeDiv = tier >= 4 && Math.random() < 0.3;
+  const useThreeDiv = tier >= 4 && !gentle && Math.random() < 0.3;
   const extraShapes = tier >= 4 ? (useThreeDiv ? 3 : 2) : Math.random() < 0.65 ? 1 : 2;
-  const xVal = tier >= 4 ? (useThreeDiv ? randInt(7, 15) : randInt(5, 14)) : randInt(3, 10);
-  const smallNum = tier >= 4 ? (useThreeDiv ? 0 : randInt(3, 14)) : extraShapes === 2 ? 0 : randInt(1, 7);
+  const xVal = tier >= 4 ? (useThreeDiv ? randInt(6, 13) : randInt(4, gentle ? 10 : 14)) : randInt(3, 10);
+  const smallNum = tier >= 4 ? (useThreeDiv ? 0 : randInt(3, gentle ? 9 : 14)) : extraShapes === 2 ? 0 : randInt(1, 7);
   const bigNum = smallNum + extraShapes * xVal;
 
   const sideA = [
@@ -327,7 +374,7 @@ function makeCancelBothSidesRound(tier = 3, preferredKind = null) {
   const left = flip ? sideB : sideA;
   const right = flip ? sideA : sideB;
 
-  // Interactive step-by-step pan simplification!
+  // Interactive step-by-step pan simplification (never directly reveals 1 shape = answer!)
   const step1A = [
     ...Array.from({ length: extraShapes }, () => ({ type: 'shape', kind: shapeKind })),
     ...(smallNum > 0 ? [{ type: 'num', value: smallNum }] : []),
@@ -336,46 +383,70 @@ function makeCancelBothSidesRound(tier = 3, preferredKind = null) {
   const cancelSteps = [
     {
       label: `✂ Take 1 ${info.short} off BOTH pans`,
+      scaleIndex: 0,
       nextScale: { left: flip ? step1B : step1A, right: flip ? step1A : step1B, tilt: 0 },
     },
   ];
-  if (smallNum > 0) {
+  if (smallNum > 0 && extraShapes >= 2) {
     const step2A = Array.from({ length: extraShapes }, () => ({ type: 'shape', kind: shapeKind }));
     const step2B = [{ type: 'num', value: bigNum - smallNum }];
     cancelSteps.push({
       label: `✂ Take ${smallNum} off BOTH pans`,
+      scaleIndex: 0,
       nextScale: { left: flip ? step2B : step2A, right: flip ? step2A : step2B, tilt: 0 },
     });
   }
 
-  const numStep = smallNum > 0 ? ` and take ${smallNum} off BOTH sides` : '';
-  const finalStep =
+  const numStep = smallNum > 0 ? ` and remove ${smallNum} from both pans` : '';
+  const solvedFinal =
     extraShapes === 1
       ? `That leaves 1 ${info.short} = ${xVal}!`
       : `That leaves ${extraShapes} ${info.plural} = ${extraShapes * xVal}, so 1 ${info.short} = ${xVal}!`;
 
   return {
     kind: 'numeric',
+    subkind: 'cancel-both-sides',
+    tier,
     signature: `cancel:${extraShapes}:${xVal}:${smallNum}`,
     scales: [{ left, right, tilt: 0 }],
     cancelSteps,
     choices: makeNumericChoices(xVal, 4, 1, tier >= 4 ? 3 : 4),
     answer: xVal,
+    diagMeta: {
+      count: extraShapes,
+      extra: smallNum,
+      rightTotal: bigNum,
+      remainder: extraShapes * xVal,
+      shapeName: info.short,
+      shapePlural: info.plural,
+    },
     prompt: `The scale is balanced! How much does 1 ${info.short} weigh?`,
-    speakPrompt: `Both pans have ${info.plural}! Try removing one ${info.short} from each pan to see what is left. How much does 1 ${info.short} weigh?`,
-    strategyTip: `Remove 1 ${info.short} from BOTH pans${numStep}! ${finalStep}`,
+    speakPrompt: `Both pans have ${info.plural}! Try taking one ${info.short} off each pan to see what is left. How much does 1 ${info.short} weigh?`,
+    strategyTip: `Spot matching items on BOTH pans! Use the "Take off BOTH pans" tool to clear duplicates while keeping the scale level.`,
+    solvedNote: `Removing 1 ${info.short} from both pans${numStep}: ${solvedFinal}`,
+    workedSteps: [
+      { label: `Step 1 · Cancel matching shapes`, text: `Take 1 ${info.short} off BOTH pans. That leaves ${extraShapes} ${extraShapes === 1 ? info.short : info.plural}${smallNum > 0 ? ` + ${smallNum}` : ''} = ${bigNum}.` },
+      ...(smallNum > 0
+        ? [{ label: `Step 2 · Cancel the extra number`, text: `Take ${smallNum} off BOTH pans: ${bigNum} − ${smallNum} = ${extraShapes * xVal}.` }]
+        : []),
+      {
+        label: `Step ${smallNum > 0 ? 3 : 2} · Find 1 ${info.short}`,
+        text: extraShapes === 1 ? `1 ${info.short} = ${xVal}!` : `Split ${extraShapes * xVal} ÷ ${extraShapes} = ${xVal}!`,
+      },
+    ],
+    teachBack: `Explain how cancelling 1 ${info.short} from BOTH pans turned a tricky scale into a much simpler puzzle!`,
   };
 }
 
-function makeTwoScaleSystemRound(tier = 4) {
+function makeTwoScaleSystemRound(tier = 4, gentle = false) {
   const [kindA, kindB] = shuffle(ALL_KINDS).slice(0, 2);
   const infoA = WEIGHT_ITEMS[kindA];
   const infoB = WEIGHT_ITEMS[kindB];
-  const valA = randInt(tier >= 4 ? 4 : 2, tier >= 4 ? 11 : 7);
-  const valB = randInt(tier >= 4 ? 4 : 2, tier >= 4 ? 12 : 8);
+  const valA = randInt(tier >= 4 ? (gentle ? 3 : 4) : 2, tier >= 4 ? (gentle ? 9 : 11) : 7);
+  const valB = randInt(tier >= 4 ? (gentle ? 3 : 4) : 2, tier >= 4 ? (gentle ? 9 : 12) : 8);
   const countA = pickOne([2, 3]);
   // Tier 4 always requires solving Scale 1 with an offset AND Scale 2 with countB >= 2 (kept <= 4 items/pan!)
-  const extraA = tier >= 4 ? randInt(3, 11) : 0;
+  const extraA = tier >= 4 ? randInt(3, gentle ? 8 : 11) : 0;
   const countB = tier >= 4 ? pickOne([2, 3]) : pickOne([1, 2]);
   const countAInS2 = tier >= 4 ? (countB === 3 ? 1 : pickOne([1, 2])) : 1;
 
@@ -392,6 +463,17 @@ function makeTwoScaleSystemRound(tier = 4) {
     tilt: 0,
   };
 
+  const cancelSteps = [];
+  if (extraA > 0) {
+    const s1CleanShapes = Array.from({ length: countA }, () => ({ type: 'shape', kind: kindA }));
+    const s1CleanNum = [{ type: 'num', value: countA * valA }];
+    cancelSteps.push({
+      label: `✂ Take ${extraA} off BOTH pans (Scale 1)`,
+      scaleIndex: 0,
+      nextScale: { left: flip1 ? s1CleanNum : s1CleanShapes, right: flip1 ? s1CleanShapes : s1CleanNum, tilt: 0 },
+    });
+  }
+
   const s2Shapes = [
     ...Array.from({ length: countAInS2 }, () => ({ type: 'shape', kind: kindA })),
     ...Array.from({ length: countB }, () => ({ type: 'shape', kind: kindB })),
@@ -405,25 +487,43 @@ function makeTwoScaleSystemRound(tier = 4) {
     tilt: 0,
   };
 
-  const s1Hint =
+  const s1Worked =
     extraA > 0
-      ? `Scale 1: ${s1Total} − ${extraA} = ${countA * valA}, ÷ ${countA} → 1 ${infoA.short} = ${valA}.`
-      : `Scale 1: ${countA} ${infoA.plural} = ${s1Total}, so 1 ${infoA.short} = ${valA}.`;
+      ? `Take ${extraA} off Scale 1 (${s1Total} − ${extraA} = ${countA * valA}), then ÷ ${countA} → 1 ${infoA.short} = ${valA}.`
+      : `${countA} ${infoA.plural} = ${s1Total}, so 1 ${infoA.short} = ${valA}.`;
   const aContrib = countAInS2 * valA;
-  const bStep =
+  const s2Worked =
     countB === 1
-      ? `${s2Total} − ${aContrib} = ${valB}!`
-      : `${s2Total} − ${aContrib} = ${countB * valB}, then ÷ ${countB} → ${valB}!`;
+      ? `Replace ${countAInS2} ${infoA.short} with ${aContrib}: ${s2Total} − ${aContrib} = ${valB}!`
+      : `Replace ${countAInS2} ${countAInS2 === 1 ? infoA.short : infoA.plural} with ${aContrib}: ${s2Total} − ${aContrib} = ${countB * valB}, then ÷ ${countB} → ${valB}!`;
 
   return {
     kind: 'numeric',
+    subkind: 'two-scale-system',
+    tier,
     signature: `sys:${countA}:${valA}:${extraA}:${countAInS2}:${countB}:${valB}`,
     scales: [scale1, scale2],
+    cancelSteps,
     choices: makeNumericChoices(valB, 4, 1, tier >= 4 ? 3 : 4),
     answer: valB,
+    diagMeta: {
+      valA,
+      valB,
+      countB,
+      bTotal: countB * valB,
+      shapeA: infoA.short,
+      shapeB: infoB.short,
+      shapeBPlural: infoB.plural,
+    },
     prompt: `Both scales are balanced! How much does 1 ${infoB.short} weigh?`,
     speakPrompt: `Both scales are balanced. Use the top scale to find the ${infoA.short} first, then solve for 1 ${infoB.short}.`,
-    strategyTip: `${s1Hint} Plug into Scale 2: ${bStep}`,
+    strategyTip: `Solve the top scale first to discover what 1 ${infoA.short} weighs, then swap each ${infoA.short} on the bottom scale with that number!`,
+    solvedNote: `Scale 1 gives 1 ${infoA.short} = ${valA}; plugging into Scale 2 gives 1 ${infoB.short} = ${valB}!`,
+    workedSteps: [
+      { label: `Step 1 · Solve Scale 1 (${infoA.short})`, text: s1Worked },
+      { label: `Step 2 · Substitute into Scale 2 (${infoB.short})`, text: s2Worked },
+    ],
+    teachBack: `Explain your 2-scale substitution! First you found 1 ${infoA.short} = ${valA}, then how did that unlock 1 ${infoB.short} = ${valB}?`,
   };
 }
 
@@ -436,7 +536,7 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
   let fn;
   let ruleLabel;
   let sig;
-  let tip;
+  let workedRule;
   let inputs;
   let probeCandidates;
 
@@ -450,7 +550,7 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
           sig: `fm1:+${k}`,
           inputs: shuffle([1, 2, 3, 4, 5, 6]).slice(0, 4),
           probeCandidates: [0, 7, 8, 9, 10],
-          tip: `Every number going in gets +${k} added to it!`,
+          workedRule: `Every number going in gets +${k} added to it.`,
         };
       },
       () => {
@@ -461,7 +561,7 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
           sig: `fm1:-${k}`,
           inputs: shuffle([3, 4, 5, 6, 7, 8]).slice(0, 4),
           probeCandidates: [2, 9, 10],
-          tip: `The machine takes away ${k} from every number!`,
+          workedRule: `The machine subtracts ${k} from every input.`,
         };
       },
       () => ({
@@ -470,10 +570,10 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
         sig: 'fm1:x2',
         inputs: shuffle([1, 2, 3, 4, 5, 6]).slice(0, 4),
         probeCandidates: [0, 7, 8, 10],
-        tip: 'The machine DOUBLES every number (adds it to itself)!',
+        workedRule: 'The machine DOUBLES every input (× 2).',
       }),
     ];
-    ({ fn, ruleLabel, sig, inputs, probeCandidates, tip } = pickOne(ops)());
+    ({ fn, ruleLabel, sig, inputs, probeCandidates, workedRule } = pickOne(ops)());
   } else if (tier === 2) {
     const ops = [
       () => {
@@ -484,7 +584,7 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
           sig: `fm2:+${k}`,
           inputs: shuffle([3, 5, 7, 9, 12, 15]).slice(0, 4),
           probeCandidates: [0, 1, 10, 20],
-          tip: `Compare each IN and OUT: the machine always adds +${k}!`,
+          workedRule: `The machine adds +${k} to every input.`,
         };
       },
       () => {
@@ -495,7 +595,7 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
           sig: `fm2:-${k}`,
           inputs: shuffle([10, 12, 15, 18, 20, 24]).slice(0, 4),
           probeCandidates: [9, 11, 14, 30],
-          tip: `The output is always ${k} LESS than the input!`,
+          workedRule: `The machine subtracts ${k} from every input.`,
         };
       },
       () => {
@@ -506,11 +606,11 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
           sig: `fm2:x${m}`,
           inputs: shuffle([2, 3, 4, 5, 6, 7, 8]).slice(0, 4),
           probeCandidates: [0, 1, 9, 10],
-          tip: `Every input gets multiplied by ${m}!`,
+          workedRule: `The machine multiplies every input by ${m}.`,
         };
       },
     ];
-    ({ fn, ruleLabel, sig, inputs, probeCandidates, tip } = pickOne(ops)());
+    ({ fn, ruleLabel, sig, inputs, probeCandidates, workedRule } = pickOne(ops)());
   } else if (tier === 3) {
     const ops = [
       () => {
@@ -522,7 +622,7 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
           sig: `fm3:${m}x+${b}`,
           inputs: shuffle([2, 3, 4, 5, 6, 7, 8]).slice(0, 4),
           probeCandidates: [0, 1, 10, 12],
-          tip: `Two-step rule! Multiply the input by ${m}, then add ${b}!`,
+          workedRule: `Two-step rule: multiply the input by ${m}, then add ${b}.`,
         };
       },
       () => {
@@ -534,7 +634,7 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
           sig: `fm3:${m}x-${b}`,
           inputs: shuffle([2, 3, 4, 5, 6, 7, 8]).slice(0, 4),
           probeCandidates: [1, 9, 10, 11],
-          tip: `Two-step rule! Multiply the input by ${m}, then subtract ${b}!`,
+          workedRule: `Two-step rule: multiply the input by ${m}, then subtract ${b}.`,
         };
       },
       () => {
@@ -545,11 +645,11 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
           sig: `fm3:half+${b}`,
           inputs: shuffle([4, 6, 8, 10, 12, 14]).slice(0, 4),
           probeCandidates: [0, 2, 16, 20],
-          tip: `Take half of the input (÷ 2), then add ${b}!`,
+          workedRule: `Take half of the input (÷ 2), then add ${b}.`,
         };
       },
     ];
-    ({ fn, ruleLabel, sig, inputs, probeCandidates, tip } = pickOne(ops)());
+    ({ fn, ruleLabel, sig, inputs, probeCandidates, workedRule } = pickOne(ops)());
   } else {
     // Tier 4: 5 distinct algebraic families (linear, quadratic +c, quadratic -c, pronic n(n+1), double quadratic)
     const families = {
@@ -563,7 +663,7 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
           sig: `fm4:${m}x+${b}`,
           inputs: shuffle([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4),
           probeCandidates: [1, 10, 11, 12],
-          tip: `Linear function! Multiply by ${m}, then ${sign}.`,
+          workedRule: `Linear function: multiply by ${m}, then ${sign}.`,
         };
       },
       sqPlus: () => {
@@ -574,7 +674,7 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
           sig: `fm4:sq+${c}`,
           inputs: shuffle([2, 3, 4, 5, 6, 7]).slice(0, 4),
           probeCandidates: [0, 1, 8, 10],
-          tip: `Square the input (n × n), then add ${c}!`,
+          workedRule: `Square the input (n × n), then add ${c}.`,
         };
       },
       sqMinus: () => {
@@ -585,7 +685,7 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
           sig: `fm4:sq-${c}`,
           inputs: shuffle([3, 4, 5, 6, 7, 8]).slice(0, 4),
           probeCandidates: [2, 9, 10, 11],
-          tip: `Square the input (n × n), then subtract ${c}!`,
+          workedRule: `Square the input (n × n), then subtract ${c}.`,
         };
       },
       pronic: () => ({
@@ -594,7 +694,7 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
         sig: 'fm4:n(n+1)',
         inputs: shuffle([2, 3, 4, 5, 6, 7, 8]).slice(0, 4),
         probeCandidates: [0, 1, 9, 10],
-        tip: 'Multiply the input by the very next whole number: n × (n + 1)!',
+        workedRule: 'Multiply the input by the very next whole number: n × (n + 1).',
       }),
       doubleSq: () => {
         const b = pickOne([-1, 1, 2]);
@@ -605,12 +705,12 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
           sig: `fm4:2sq+${b}`,
           inputs: shuffle([2, 3, 4, 5, 6]).slice(0, 4),
           probeCandidates: [1, 7, 8, 10],
-          tip: `Square the input, double it (2n²), then ${sign}!`,
+          workedRule: `Square the input, double it (2n²), then ${sign}.`,
         };
       },
     };
     const famKey = preferredFamily && families[preferredFamily] ? preferredFamily : pickOne(Object.keys(families));
-    ({ fn, ruleLabel, sig, inputs, probeCandidates, tip } = families[famKey]());
+    ({ fn, ruleLabel, sig, inputs, probeCandidates, workedRule } = families[famKey]());
   }
 
   const examples = inputs.slice(0, 3).sort((a, b) => a - b).map((x) => ({ inVal: x, outVal: fn(x) }));
@@ -624,8 +724,20 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
   const spread = answer > 30 ? 6 : 4;
   const choices = makeNumericChoices(answer, 4, 1, spread);
 
+  // Pure non-spoiler investigative strategy nudges! (Exact rule lives only in workedSteps!)
+  const nonSpoilerTip =
+    tier === 1
+      ? 'Compare IN and OUT on every row — does the number grow by the same amount, shrink, or double? Try your Free Test!'
+      : tier === 2
+        ? 'Check if the difference between IN and OUT stays the same. If it changes, test multiplication — or probe 0 or 1!'
+        : tier === 3
+          ? 'Look at how much OUT jumps when IN grows by 1 (that hints at the multiplier!), and run your Free Test on 0 or 1!'
+          : 'Compare how fast OUT grows: steady steps mean a linear rule (mn + b), while accelerating jumps hint at squares (n²)!';
+
   return {
     kind: 'function-machine',
+    subkind: 'function-machine',
+    tier,
     signature: `${sig}:in=${testIn}`,
     examples,
     testIn,
@@ -635,7 +747,12 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
     choices,
     prompt: 'Mystery Machine! What comes OUT?',
     speakPrompt: `Look at how the Mystery Machine changes each number going in. If ${testIn} goes in, what number comes out?`,
-    strategyTip: tip,
+    strategyTip: nonSpoilerTip,
+    workedSteps: [
+      { label: 'Step 1 · Spot the rule', text: workedRule },
+      { label: `Step 2 · Apply to ${testIn}`, text: `Put ${testIn} through "${ruleLabel}" → ${answer} comes OUT!` },
+    ],
+    teachBack: `Quiz someone with the Mystery Machine rule "${ruleLabel}" — give them 3 inputs and see if they can predict what comes out for ${testIn}!`,
   };
 }
 
@@ -653,13 +770,15 @@ function generateUniqueRound(makerFn, sessionSigs, recentSigs) {
   return fallback || makerFn();
 }
 
-export function generateSession(tier = 1, profile = null) {
+export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `balance-lab:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
   const sessionSigs = new Set();
   const shapeOrder = shuffle(ALL_KINDS);
   let shapeCursor = 0;
   const nextShape = () => shapeOrder[shapeCursor++ % shapeOrder.length];
+  const subStage = skill?.subStage || 1;
+  const isRescue = Boolean(skill?.isRescue);
 
   const blueprints = {
     1: [
@@ -673,21 +792,37 @@ export function generateSession(tier = 1, profile = null) {
       () => makeCompareRound(2),
       () => makeMissingWeightRound(2),
       () => makeEqualGroupRound(2, nextShape()),
-      () => makeMissingWeightRound(2),
+      () => (subStage >= 3 && !isRescue ? makeVisualAlgebraRound(2, nextShape()) : makeMissingWeightRound(2)),
       () => makeFunctionMachineRound(2),
     ],
-    3: [
-      () => makeVisualAlgebraRound(3, nextShape()),
-      () => makeCancelBothSidesRound(3, nextShape()),
-      () => makeVisualAlgebraRound(3, nextShape()),
-      () => makeTwoScaleSystemRound(3),
-      () => makeFunctionMachineRound(3),
-    ],
+    3: isRescue
+      ? [
+          () => makeEqualGroupRound(3, nextShape()),
+          () => makeVisualAlgebraRound(3, nextShape()),
+          () => makeVisualAlgebraRound(3, nextShape()),
+          () => makeCancelBothSidesRound(3, nextShape()),
+          () => makeFunctionMachineRound(3),
+        ]
+      : subStage >= 3
+        ? [
+            () => makeVisualAlgebraRound(3, nextShape()),
+            () => makeCancelBothSidesRound(3, nextShape()),
+            () => makeTwoScaleSystemRound(3),
+            () => makeTwoScaleSystemRound(3),
+            () => makeFunctionMachineRound(3),
+          ]
+        : [
+            () => makeVisualAlgebraRound(3, nextShape()),
+            () => makeCancelBothSidesRound(3, nextShape()),
+            () => makeVisualAlgebraRound(3, nextShape()),
+            () => makeTwoScaleSystemRound(3),
+            () => makeFunctionMachineRound(3),
+          ],
     4: [
-      () => makeTwoScaleSystemRound(4),
-      () => makeCancelBothSidesRound(4, nextShape()),
-      () => makeTwoScaleSystemRound(4),
-      () => makeCancelBothSidesRound(4, nextShape()),
+      () => makeTwoScaleSystemRound(4, isRescue),
+      () => makeCancelBothSidesRound(4, nextShape(), isRescue),
+      () => makeTwoScaleSystemRound(4, isRescue),
+      () => makeCancelBothSidesRound(4, nextShape(), isRescue),
       () => makeFunctionMachineRound(4),
     ],
   };
@@ -701,6 +836,150 @@ export function generateSession(tier = 1, profile = null) {
 
   recordRecentPuzzleSigs(profile, scopeKey, Array.from(sessionSigs), 30);
   return rounds;
+}
+
+function diagnoseBalanceMiss(round, guess) {
+  const m = round.diagMeta;
+  if (!m) {
+    return 'Not quite balanced yet — test your answer back on the scale to check if both sides match!';
+  }
+  if (round.subkind === 'missing-addend') {
+    if (guess === m.total) {
+      return `${m.total} is the total of the whole pan! Take away the ${m.known} already sitting on the mystery pan.`;
+    }
+    if (guess === m.total + m.known) {
+      return `Careful — adding ${m.total} and ${m.known} makes that pan way heavier! Subtract ${m.known} from ${m.total} instead.`;
+    }
+  }
+  if (round.subkind === 'equal-groups') {
+    if (guess === m.total) {
+      return `${m.total} is ALL ${m.count} ${m.shapePlural} together — share ${m.total} equally among ${m.count} to find just ONE!`;
+    }
+  }
+  if (round.subkind === 'visual-algebra' || round.subkind === 'cancel-both-sides') {
+    if (m.count > 1 && guess === m.remainder) {
+      return `Nice progress! ${m.remainder} is what ALL ${m.count} ${m.shapePlural} weigh together — divide by ${m.count} to find just ONE ${m.shapeName}!`;
+    }
+    if (m.extra > 0 && m.count > 1 && Math.abs(guess - Math.round(m.rightTotal / m.count)) <= 0) {
+      return `Remember to take the extra ${m.extra} off BOTH pans BEFORE dividing by ${m.count}!`;
+    }
+    if (m.extra > 0 && guess === m.rightTotal + m.extra) {
+      return `Oops — adding ${m.extra} makes the scale tip! Take ${m.extra} AWAY from both pans instead.`;
+    }
+  }
+  if (round.subkind === 'two-scale-system') {
+    if (guess === m.valA) {
+      return `Nice — ${m.valA} is what 1 ${m.shapeA} weighs on Scale 1! Now plug ${m.valA} into Scale 2 to find 1 ${m.shapeB}!`;
+    }
+    if (m.countB > 1 && guess === m.bTotal) {
+      return `Almost! ${m.bTotal} is what all ${m.countB} ${m.shapeBPlural} weigh together — divide by ${m.countB} for just ONE ${m.shapeB}!`;
+    }
+  }
+  return guess > round.answer
+    ? `${guess} would make the shape pan too heavy — try a smaller value!`
+    : `${guess} would be too light to balance the pan — try a larger value!`;
+}
+
+function buildBalanceKeypad(labelText, onSubmit, callbacks) {
+  let typed = '';
+  let locked = false;
+
+  const box = document.createElement('div');
+  box.className = 'bal-keypad-wrap';
+  box.innerHTML = `
+    <div class="bal-entry-row">
+      <span class="bal-entry-label">${labelText}</span>
+      <div class="bal-entry-display" id="bal-display" aria-live="polite">?</div>
+    </div>
+    <div class="bal-keypad-grid">
+      ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button type="button" class="bal-key" data-digit="${d}">${d}</button>`).join('')}
+      <button type="button" class="bal-key is-util" data-action="back" aria-label="Backspace">⌫</button>
+      <button type="button" class="bal-key" data-digit="0">0</button>
+      <button type="button" class="bal-key is-go" data-action="go" id="bal-go-btn" disabled>Check =</button>
+    </div>
+  `;
+
+  const displayEl = box.querySelector('#bal-display');
+  const goBtn = box.querySelector('#bal-go-btn');
+
+  function sync() {
+    displayEl.textContent = typed || '?';
+    displayEl.classList.toggle('has-val', typed.length > 0);
+    goBtn.disabled = locked || typed.length === 0;
+  }
+
+  function pushDigit(d) {
+    if (locked || typed.length >= 3) return;
+    callbacks.playClick();
+    typed = typed === '0' ? String(d) : typed + String(d);
+    sync();
+  }
+
+  function backspace() {
+    if (locked || !typed) return;
+    callbacks.playClick();
+    typed = typed.slice(0, -1);
+    sync();
+  }
+
+  function submit() {
+    if (locked || !typed) return;
+    const val = Number(typed);
+    const ok = onSubmit(val);
+    if (ok) {
+      locked = true;
+      displayEl.classList.add('is-correct');
+      box.querySelectorAll('.bal-key').forEach((b) => {
+        b.disabled = true;
+      });
+    } else {
+      displayEl.classList.add('is-wrong');
+      setTimeout(() => {
+        displayEl.classList.remove('is-wrong');
+        typed = '';
+        sync();
+      }, 360);
+    }
+  }
+
+  box.querySelectorAll('[data-digit]').forEach((btn) => {
+    btn.addEventListener('click', () => pushDigit(btn.dataset.digit));
+  });
+  box.querySelector('[data-action="back"]').addEventListener('click', backspace);
+  goBtn.addEventListener('click', submit);
+
+  const onKey = (e) => {
+    if (locked) return;
+    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    if (document.getElementById('modal-root')?.childElementCount) return;
+    if (/^[0-9]$/.test(e.key)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      pushDigit(e.key);
+    } else if (e.key === 'Backspace') {
+      e.preventDefault();
+      backspace();
+    } else if (e.key === 'Enter' && typed.length > 0) {
+      e.preventDefault();
+      submit();
+    }
+  };
+  window.addEventListener('keydown', onKey, true);
+  if (callbacks.registerCleanup) {
+    callbacks.registerCleanup(() => window.removeEventListener('keydown', onKey, true));
+  }
+
+  return box;
+}
+
+export function renderWorkedExample(container, round) {
+  const steps = Array.isArray(round.workedSteps) ? round.workedSteps : [];
+  container.innerHTML = `
+    <div class="worked-ex-head">⚖️ Step-by-Step Balance Walkthrough</div>
+    <ol class="worked-ex-steps">
+      ${steps.map((st) => `<li><strong>${st.label}:</strong> ${st.text}</li>`).join('')}
+    </ol>
+  `;
 }
 
 function renderFunctionMachineRound(container, round, callbacks) {
@@ -790,47 +1069,66 @@ function renderFunctionMachineRound(container, round, callbacks) {
     wrap.appendChild(probeBar);
   }
 
-  const grid = document.createElement('div');
-  grid.className = 'choice-grid cols-4';
-  round.choices.forEach((val) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'choice-btn';
-    btn.textContent = String(val);
-    btn.addEventListener('click', () => {
-      if (solved) return;
-      if (val === round.answer) {
-        solved = true;
-        btn.classList.add('is-correct');
-        const m = card.querySelector('#fm-mystery');
-        if (m) {
-          m.textContent = String(val);
-          m.classList.remove('mystery');
-          m.classList.add('solved');
-        }
-        const rp = card.querySelector('#fm-rule-pill');
-        if (rp) {
-          rp.textContent = `✓ Rule: ${round.ruleLabel}`;
-          rp.classList.add('revealed');
-        }
-        card.querySelectorAll('.fm-box').forEach((b) => {
-          b.textContent = round.ruleLabel;
-          b.classList.add('revealed');
-        });
-        wrap.querySelectorAll('.fm-probe-btn').forEach((b) => {
-          b.disabled = true;
-        });
-        callbacks.onCorrect(!hadMistake, `Cracked the Function Machine! Rule: ${round.ruleLabel}.`);
-      } else {
-        hadMistake = true;
-        btn.classList.add('is-wrong');
-        btn.disabled = true;
-        callbacks.onRetry('Test the same rule on every IN → OUT row (or run a test input above) to be sure it matches!');
+  function handleMachineAnswer(val) {
+    if (solved) return true;
+    if (val === round.answer) {
+      solved = true;
+      const m = card.querySelector('#fm-mystery');
+      if (m) {
+        m.textContent = String(val);
+        m.classList.remove('mystery');
+        m.classList.add('solved');
       }
+      const rp = card.querySelector('#fm-rule-pill');
+      if (rp) {
+        rp.textContent = `✓ Rule: ${round.ruleLabel}`;
+        rp.classList.add('revealed');
+      }
+      card.querySelectorAll('.fm-box').forEach((b) => {
+        b.textContent = round.ruleLabel;
+        b.classList.add('revealed');
+      });
+      wrap.querySelectorAll('.fm-probe-btn').forEach((b) => {
+        b.disabled = true;
+      });
+      callbacks.onCorrect(!hadMistake, `Cracked the Function Machine! Rule: ${round.ruleLabel}.`, {
+        subtype: 'function-machine',
+        teachBack: round.teachBack,
+      });
+      return true;
+    }
+    hadMistake = true;
+    callbacks.onRetry(
+      `Not ${val} — check that your rule works on EVERY IN → OUT row${!probeUsed ? ' (or use your Free Test above!)' : '!'}`
+    );
+    return false;
+  }
+
+  if (round.tier >= 2) {
+    wrap.appendChild(buildBalanceKeypad(`When ${round.testIn} goes in, OUT =`, handleMachineAnswer, callbacks));
+  } else {
+    const grid = document.createElement('div');
+    grid.className = 'choice-grid cols-4';
+    round.choices.forEach((val) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'choice-btn';
+      btn.textContent = String(val);
+      btn.addEventListener('click', () => {
+        if (solved) return;
+        const ok = handleMachineAnswer(val);
+        if (ok) {
+          btn.classList.add('is-correct');
+        } else {
+          btn.classList.add('is-wrong');
+          btn.disabled = true;
+        }
+      });
+      grid.appendChild(btn);
     });
-    grid.appendChild(btn);
-  });
-  wrap.appendChild(grid);
+    wrap.appendChild(grid);
+  }
+
   container.appendChild(wrap);
 }
 
@@ -855,7 +1153,7 @@ export function renderRound(container, round, callbacks) {
     return card;
   });
 
-  // Optional tactile "Simplify Both Pans" interactive toolbar for algebra rounds
+  // Tactile "Take Off BOTH Pans" interactive toolbar for algebra & 2-scale rounds
   if (round.cancelSteps && round.cancelSteps.length > 0 && scaleCards[0]) {
     let stepIdx = 0;
     const simpBar = document.createElement('div');
@@ -863,9 +1161,7 @@ export function renderRound(container, round, callbacks) {
 
     const simpBtn = document.createElement('button');
     simpBtn.type = 'button';
-    simpBtn.className = 'btn btn-secondary';
-    simpBtn.style.minHeight = '42px';
-    simpBtn.style.fontSize = '0.9rem';
+    simpBtn.className = 'btn btn-secondary bal-cancel-btn';
     simpBtn.textContent = round.cancelSteps[0].label;
     simpBtnRef = simpBtn;
 
@@ -882,7 +1178,8 @@ export function renderRound(container, round, callbacks) {
       if (solved || stepIdx >= round.cancelSteps.length) return;
       callbacks.playClick();
       const step = round.cancelSteps[stepIdx];
-      scaleCards[0].innerHTML = renderScaleSvg(step.nextScale);
+      const targetCard = scaleCards[step.scaleIndex || 0];
+      if (targetCard) targetCard.innerHTML = renderScaleSvg(step.nextScale);
       stepIdx += 1;
       resetBtn.hidden = false;
       if (stepIdx < round.cancelSteps.length) {
@@ -897,7 +1194,9 @@ export function renderRound(container, round, callbacks) {
       if (solved) return;
       callbacks.playClick();
       stepIdx = 0;
-      scaleCards[0].innerHTML = renderScaleSvg(round.scales[0]);
+      round.scales.forEach((sc, idx) => {
+        if (scaleCards[idx]) scaleCards[idx].innerHTML = renderScaleSvg(sc);
+      });
       simpBtn.textContent = round.cancelSteps[0].label;
       simpBtn.disabled = false;
       resetBtn.hidden = true;
@@ -908,10 +1207,9 @@ export function renderRound(container, round, callbacks) {
     wrap.appendChild(simpBar);
   }
 
-  const gridEl = document.createElement('div');
-  gridEl.className = round.kind === 'compare' ? 'choice-grid cols-3' : 'choice-grid cols-4';
-
   if (round.kind === 'compare') {
+    const gridEl = document.createElement('div');
+    gridEl.className = 'choice-grid cols-3';
     round.options.forEach((opt) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -927,7 +1225,10 @@ export function renderRound(container, round, callbacks) {
         if (opt.key === round.answerKey) {
           solved = true;
           btn.classList.add('is-correct');
-          callbacks.onCorrect(!hadMistake, `Correct! Putting both scales together proves it is the ${opt.label}.`);
+          callbacks.onCorrect(!hadMistake, `Correct! Putting both scales together proves it is the ${opt.label}.`, {
+            subtype: round.subkind,
+            teachBack: round.teachBack,
+          });
         } else {
           hadMistake = true;
           btn.classList.add('is-wrong');
@@ -937,34 +1238,59 @@ export function renderRound(container, round, callbacks) {
       });
       gridEl.appendChild(btn);
     });
+    wrap.appendChild(gridEl);
   } else {
-    round.choices.forEach((val) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'choice-btn';
-      btn.textContent = String(val);
-      btn.addEventListener('click', () => {
-        if (solved) return;
-        if (val === round.answer) {
-          solved = true;
-          btn.classList.add('is-correct');
-          if (simpBtnRef) simpBtnRef.disabled = true;
-          if (resetBtnRef) resetBtnRef.disabled = true;
-          if (round.solvedScale && scaleCards[0]) {
-            scaleCards[0].innerHTML = renderScaleSvg(round.solvedScale);
-          }
-          callbacks.onCorrect(!hadMistake, `Balanced! ${round.strategyTip}`);
-        } else {
-          hadMistake = true;
-          btn.classList.add('is-wrong');
-          btn.disabled = true;
-          callbacks.onRetry('Not quite balanced yet — try the strategy tip to simplify both pans!');
+    function handleNumericAnswer(val) {
+      if (solved) return true;
+      if (val === round.answer) {
+        solved = true;
+        if (simpBtnRef) simpBtnRef.disabled = true;
+        if (resetBtnRef) resetBtnRef.disabled = true;
+        if (round.solvedScale && scaleCards[0]) {
+          scaleCards[0].innerHTML = renderScaleSvg(round.solvedScale);
         }
+        callbacks.onCorrect(!hadMistake, `Balanced! ${round.solvedNote || ''}`, {
+          subtype: round.subkind,
+          teachBack: round.teachBack,
+          reflection: round.reflection,
+        });
+        return true;
+      }
+      hadMistake = true;
+      callbacks.onRetry(diagnoseBalanceMiss(round, val));
+      return false;
+    }
+
+    if (round.tier >= 2) {
+      const targetLabel = round.diagMeta?.shapeB
+        ? `1 ${round.diagMeta.shapeB} =`
+        : round.diagMeta?.shapeName
+          ? `1 ${round.diagMeta.shapeName} =`
+          : 'Mystery ? =';
+      wrap.appendChild(buildBalanceKeypad(targetLabel, handleNumericAnswer, callbacks));
+    } else {
+      const gridEl = document.createElement('div');
+      gridEl.className = 'choice-grid cols-4';
+      round.choices.forEach((val) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'choice-btn';
+        btn.textContent = String(val);
+        btn.addEventListener('click', () => {
+          if (solved) return;
+          const ok = handleNumericAnswer(val);
+          if (ok) {
+            btn.classList.add('is-correct');
+          } else {
+            btn.classList.add('is-wrong');
+            btn.disabled = true;
+          }
+        });
+        gridEl.appendChild(btn);
       });
-      gridEl.appendChild(btn);
-    });
+      wrap.appendChild(gridEl);
+    }
   }
 
-  wrap.appendChild(gridEl);
   container.appendChild(wrap);
 }

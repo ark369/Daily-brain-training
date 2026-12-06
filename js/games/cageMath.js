@@ -374,16 +374,18 @@ function makeCageRound(tier, forcedSize = null) {
   };
 }
 
-export function generateSession(tier = 1, profile = null) {
+export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `cage-math:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
   const sessionSigs = new Set();
+  const subStage = skill?.subStage || 1;
+  const isRescue = Boolean(skill?.isRescue);
 
   const sizesByTier = {
-    1: [3, 3, 3],
-    2: [3, 3, 4],
-    3: [4, 4, 4],
-    4: [4, 5],
+    1: subStage >= 3 && !isRescue ? [3, 3, 4] : [3, 3, 3],
+    2: isRescue ? [3, 3, 3] : subStage >= 3 ? [3, 4, 4] : [3, 3, 4],
+    3: isRescue ? [3, 4, 4] : subStage >= 3 ? [4, 4, 5] : [4, 4, 4],
+    4: isRescue ? [4, 4, 5] : [4, 5],
   };
 
   const sizes = sizesByTier[tier] || sizesByTier[4];
@@ -418,7 +420,9 @@ const ICON_PENCIL = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden
 export function renderRound(container, round, callbacks) {
   let solved = false;
   let hadMistake = false;
+  let placementCount = 0;
   const n = round.size;
+  const parPlacements = n * n;
   const notesEnabled = round.tier >= 3 || n >= 4;
   let noteMode = false;
   const values = Array.from({ length: n }, () => Array(n).fill(0));
@@ -707,9 +711,32 @@ export function renderRound(container, round, callbacks) {
     }
   }
 
+  function finishCageSolved() {
+    lockSolvedUi();
+    draw();
+    const efficient = !hadMistake && placementCount <= Math.ceil(parPlacements * 1.6);
+    const quality = !hadMistake
+      ? placementCount <= Math.ceil(parPlacements * 1.45)
+        ? 1.0
+        : Math.max(0.62, 0.94 - (placementCount - parPlacements * 1.45) * 0.04)
+      : 0.55;
+    callbacks.onCorrect(
+      efficient,
+      `Spotless ${n}×${n} Cage Math! Every row, column, and math cage balanced cleanly.`,
+      {
+        subtype: `cage-${n}x${n}`,
+        quality,
+        parMoves: parPlacements,
+        actualMoves: placementCount,
+        teachBack: `Tell someone which math cage gave you the very first guaranteed clue on your ${n}×${n} board!`,
+      }
+    );
+  }
+
   function placeDigitAt(r, c, d, { advanceSelection = false } = {}) {
     if (solved) return;
     callbacks.playClick();
+    if (d > 0 && values[r][c] !== d) placementCount += 1;
     values[r][c] = d;
     if (d > 0) {
       notes[r][c].clear();
@@ -718,12 +745,7 @@ export function renderRound(container, round, callbacks) {
     lastPlacedKey = d > 0 ? `${r},${c}` : '';
     const state = evaluateBoardState();
     if (state.isSolved) {
-      lockSolvedUi();
-      draw();
-      callbacks.onCorrect(
-        !hadMistake,
-        `Spotless ${n}×${n} Cage Math! Every row, column, and math cage balanced cleanly.`
-      );
+      finishCageSolved();
       return;
     }
 
@@ -755,6 +777,7 @@ export function renderRound(container, round, callbacks) {
       draw();
       return;
     }
+    placementCount += 1;
     const movingVal = values[fromR][fromC];
     const targetVal = values[toR][toC];
     values[toR][toC] = movingVal;
@@ -770,12 +793,7 @@ export function renderRound(container, round, callbacks) {
 
     const state = evaluateBoardState();
     if (state.isSolved) {
-      lockSolvedUi();
-      draw();
-      callbacks.onCorrect(
-        !hadMistake,
-        `Spotless ${n}×${n} Cage Math! Every row, column, and math cage balanced cleanly.`
-      );
+      finishCageSolved();
       return;
     }
     draw();

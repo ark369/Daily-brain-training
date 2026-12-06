@@ -1,17 +1,26 @@
 /**
- * Fact Studio (Compute Pillar — Strategy-First Math Fluency + Spaced Retrieval)
- * Directly implements:
- *  - Phase 1 (Always Untimed): 3 visual strategy warm-ups (Ten-Frames for Make-10/Doubles,
- *    Split-Area Multiplication Arrays for distributive reasoning).
- *  - Phase 2 (Fluency Practice):
- *      * Tier 1 (Sprout) OR Calm Mode ON -> Strictly untimed 6-item practice.
- *      * Tiers 2–4 (Calm Mode OFF) -> Evidence-backed 60-second self-referenced Fluency Sprint
- *        (IES Practice Guide 2021, Recommendation 6) with calm progress bar and
- *        background latency tracking to resurface hesitant/missed facts on future days.
+ * Fact Studio (Compute Pillar — Strict IES Rec. 6 Accuracy-Before-Speed + Spaced Retrieval)
+ * - Phase 1 (Always Untimed, Active Construction): 3 interactive strategy warm-ups
+ *   (tap to bridge dots into a 10-frame, tap to slice a multiplication array into friendly chunks,
+ *   or mental decomposition shortcuts) answered on the keypad — ZERO 4-choice guessing & ZERO spoiler tips!
+ * - Phase 2 (Accuracy-Before-Speed Gate — IES Practice Guide 2021, Rec. 6):
+ *     * Untimed Mastery Deck: New/unverified facts are practiced calmly untimed until verified accurate.
+ *     * Calm 60-Second Fluency Sprint: Automatically unlocks on Tiers 2–4 (when Calm Mode is OFF)
+ *       ONLY once >= 10 facts in this skill band are verified accurate, drawing strictly from verified
+ *       facts + up to 2 freshly warmed-up facts, with a 1.4s corrective encoding pause on misses and
+ *       true multi-day dueDay spacing (1d -> 2d -> 7d -> 14d -> 30d)!
  */
 
 import { randInt, pickOne, shuffle } from './utils.js';
-import { recordFactAttempt, getTrickyFacts, getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+import {
+  recordFactAttempt,
+  getTrickyFacts,
+  getDueFacts,
+  getVerifiedFactKeys,
+  getTodayKey,
+  getRecentPuzzleSigs,
+  recordRecentPuzzleSigs,
+} from '../storage.js';
 
 export const meta = {
   id: 'fact-studio',
@@ -19,13 +28,12 @@ export const meta = {
   pillar: 'compute',
   pillarLabel: 'Compute',
   shortDesc: 'Build fast, calm math facts with visual tricks!',
-  scienceNote: 'Strategy + brief self-referenced fluency builds automatic recall that frees working memory (IES 2021).',
-  timed: true, // Tier 2–4 fluency phase uses calm 60s sprint unless Calm Mode is enabled
+  scienceNote: 'Strategy + accuracy-before-speed fluency builds automatic recall without anxiety (IES 2021).',
+  timed: true,
 };
 
-// Tracks recently shown warm-up and fluency facts per profile+tier so replays stay fresh
-const recentWarmupMap = new Map();
 const recentFluencyMap = new Map();
+const SPRINT_UNLOCK_MIN_VERIFIED = 10;
 
 function getRecentSet(map, key) {
   if (!map.has(key)) map.set(key, new Set());
@@ -36,7 +44,6 @@ function buildWarmupPool(tier) {
   const pool = [];
 
   if (tier === 1) {
-    // Procedural Make-10 (sums 11–15) & Doubles (3+3 through 8+8) with Ten-Frame visuals
     for (let a = 6; a <= 9; a++) {
       for (let b = 2; b <= Math.min(6, a - 1); b++) {
         if (a + b >= 11 && a + b <= 15) {
@@ -46,8 +53,9 @@ function buildWarmupPool(tier) {
             factKey: `${a}+${b}`,
             equation: `${a} + ${b} = ?`,
             answer: a + b,
-            visual: { type: 'tenframe', a, b },
-            strategyTip: `Fill the 10-frame! Take ${need} from ${b} to make 10, then add the ${rem} left → ${a + b}.`,
+            visual: { type: 'tenframe', a, b, need, rem },
+            strategyTip: `Fill the first 10-frame! Move ${need} from ${b} to make a full 10, then count the extra dots!`,
+            teachLine: `Show someone how to solve ${a} + ${b} by making 10 first (${a} + ${need}, then + ${rem})!`,
           });
         }
       }
@@ -55,21 +63,21 @@ function buildWarmupPool(tier) {
     for (let d = 3; d <= 8; d++) {
       const tip =
         d <= 5
-          ? `Doubles! Two equal groups of ${d} make ${d + d}.`
-          : `Doubles! (5 + 5) makes 10, plus (${d - 5} + ${d - 5}) makes ${d + d}!`;
+          ? `Doubles! Count two equal groups of ${d}.`
+          : `Split each ${d} into 5 plus ${d - 5}: put the two 5s together to make 10, then add the extra dots!`;
       pool.push({
         factKey: `${d}+${d}`,
         equation: `${d} + ${d} = ?`,
         answer: d + d,
-        visual: { type: 'tenframe', a: d, b: d },
+        visual: { type: 'tenframe', a: d, b: d, need: Math.max(0, 10 - d), rem: Math.max(0, d - (10 - d)) },
         strategyTip: tip,
+        teachLine: `Ask someone for the quick Doubles trick for ${d} + ${d}!`,
       });
     }
     return pool;
   }
 
   if (tier === 2) {
-    // Aligned with Tier 2 curriculum: Bridge-10 addition (sums 13–17) + foundational 2,3,4,5 multiplication arrays
     for (const [a, b] of [[8, 6], [8, 7], [9, 6], [9, 7], [9, 8], [7, 6], [7, 5], [8, 5]]) {
       const need = 10 - a;
       const rem = b - need;
@@ -77,16 +85,17 @@ function buildWarmupPool(tier) {
         factKey: `${a}+${b}`,
         equation: `${a} + ${b} = ?`,
         answer: a + b,
-        visual: { type: 'tenframe', a, b },
-        strategyTip: `Bridge through 10! Take ${need} from ${b} to make 10, plus ${rem} left → ${a + b}.`,
+        visual: { type: 'tenframe', a, b, need, rem },
+        strategyTip: `Bridge through 10! Take ${need} from ${b} to reach 10, then add the leftover ${rem}.`,
+        teachLine: `Show someone how to bridge through 10 on ${a} + ${b}!`,
       });
     }
     const splits = [
-      { cols: 4, splitA: 2, splitB: 2, makeTip: (r) => `Double-double! (2 × ${r}) = ${2 * r}, double it → ${4 * r}!` },
-      { cols: 6, splitA: 5, splitB: 1, makeTip: (r) => `Split 6 × ${r} into (5 × ${r}) + (1 × ${r}) = ${5 * r} + ${r} = ${6 * r}!` },
-      { cols: 7, splitA: 5, splitB: 2, makeTip: (r) => `Split 7 × ${r} into (5 × ${r}) + (2 × ${r}) = ${5 * r} + ${2 * r} = ${7 * r}!` },
-      { cols: 8, splitA: 5, splitB: 3, makeTip: (r) => `Split 8 × ${r} into (5 × ${r}) + (3 × ${r}) = ${5 * r} + ${3 * r} = ${8 * r}!` },
-      { cols: 9, splitA: 5, splitB: 4, makeTip: (r) => `Think (10 × ${r}) − ${r} = ${10 * r} − ${r} = ${9 * r}!` },
+      { cols: 4, splitA: 2, splitB: 2, makeTip: (r) => `Double-double! Find 2 × ${r} first, then double that chunk.` },
+      { cols: 6, splitA: 5, splitB: 1, makeTip: (r) => `Slice 6 columns into 5 + 1! Find (5 × ${r}) and add one more ${r}.` },
+      { cols: 7, splitA: 5, splitB: 2, makeTip: (r) => `Slice 7 columns into 5 + 2! Combine (5 × ${r}) plus (2 × ${r}).` },
+      { cols: 8, splitA: 5, splitB: 3, makeTip: (r) => `Slice 8 columns into 5 + 3 (or double 4 × ${r})!` },
+      { cols: 9, splitA: 5, splitB: 4, makeTip: (r) => `Try (10 × ${r}) minus one group of ${r} — or slice into 5 + 4!` },
     ];
     for (let rows = 2; rows <= 5; rows++) {
       for (const s of splits) {
@@ -97,6 +106,7 @@ function buildWarmupPool(tier) {
           answer: s.cols * rows,
           visual: { type: 'splitarray', rows, colsA: s.splitA, colsB: s.splitB },
           strategyTip: s.makeTip(rows),
+          teachLine: `Show someone how slicing ${s.cols} × ${rows} into (${s.splitA} × ${rows}) + (${s.splitB} × ${rows}) makes it easy!`,
         });
       }
     }
@@ -104,13 +114,12 @@ function buildWarmupPool(tier) {
   }
 
   if (tier === 3) {
-    // Procedural Split-Area multiplication warm-ups across hard pairs (4–9 × 4–9)
     const splits = [
-      { cols: 4, splitA: 2, splitB: 2, makeTip: (r) => `Double-double! 2 × ${r} = ${2 * r}, then double again → ${4 * r}!` },
-      { cols: 6, splitA: 5, splitB: 1, makeTip: (r) => `Split 6 × ${r} into (5 × ${r}) + (1 × ${r}) = ${5 * r} + ${r} = ${6 * r}!` },
-      { cols: 7, splitA: 5, splitB: 2, makeTip: (r) => `Split 7 × ${r} into (5 × ${r}) + (2 × ${r}) = ${5 * r} + ${2 * r} = ${7 * r}!` },
-      { cols: 8, splitA: 5, splitB: 3, makeTip: (r) => `Split 8 × ${r} into (5 × ${r}) + (3 × ${r}) = ${5 * r} + ${3 * r} = ${8 * r}!` },
-      { cols: 9, splitA: 5, splitB: 4, makeTip: (r) => `Think (10 × ${r}) − ${r} = ${10 * r} − ${r} = ${9 * r}, or (5 × ${r}) + (4 × ${r})!` },
+      { cols: 4, splitA: 2, splitB: 2, makeTip: (r) => `Double-double! Compute 2 × ${r}, then double that result.` },
+      { cols: 6, splitA: 5, splitB: 1, makeTip: (r) => `Slice 6 columns into 5 + 1: compute (5 × ${r}) then add 1 more ${r}.` },
+      { cols: 7, splitA: 5, splitB: 2, makeTip: (r) => `Slice 7 columns into 5 + 2: compute (5 × ${r}) + (2 × ${r}).` },
+      { cols: 8, splitA: 5, splitB: 3, makeTip: (r) => `Slice 8 columns into 5 + 3 — or double (4 × ${r})!` },
+      { cols: 9, splitA: 5, splitB: 4, makeTip: (r) => `Think (10 × ${r}) minus one ${r}, or slice the array into 5 + 4!` },
     ];
     for (let rows = 4; rows <= 9; rows++) {
       for (const s of splits) {
@@ -121,13 +130,14 @@ function buildWarmupPool(tier) {
           answer: s.cols * rows,
           visual: { type: 'splitarray', rows, colsA: s.splitA, colsB: s.splitB },
           strategyTip: s.makeTip(rows),
+          teachLine: `Explain how to crack ${s.cols} × ${rows} by splitting it into (${s.splitA} × ${rows}) + (${s.splitB} × ${rows})!`,
         });
       }
     }
     return pool;
   }
 
-  // Tier 4: Uniformly 11+ mental decomposition shortcuts (~44 items, zero easy 12x4 or 49+36!)
+  // Tier 4: Mental decomposition shortcuts (strictly zero answer spoilers in tips!)
   for (const a of [13, 14, 15, 16, 17, 18, 19]) {
     for (const b of [6, 7, 8, 9]) {
       const ones = a - 10;
@@ -135,8 +145,9 @@ function buildWarmupPool(tier) {
         factKey: `${a}x${b}`,
         equation: `${a} × ${b} = ?`,
         answer: a * b,
-        visual: { type: 'text', label: `Split ${a} into 10 + ${ones}` },
-        strategyTip: `Split ${a} into 10 + ${ones}: (10 × ${b}) + (${ones} × ${b}) = ${10 * b} + ${ones * b} = ${a * b}.`,
+        visual: { type: 'decompose', label: `Split ${a} into 10 + ${ones}`, partA: `10 × ${b}`, partB: `${ones} × ${b}` },
+        strategyTip: `Distribute! Split ${a} into 10 + ${ones}, multiply each chunk by ${b}, and add the two partial products.`,
+        teachLine: `Challenge someone to do ${a} × ${b} mentally by splitting ${a} into 10 + ${ones}!`,
       });
     }
   }
@@ -145,8 +156,9 @@ function buildWarmupPool(tier) {
       factKey: `${even}x5`,
       equation: `${even} × 5 = ?`,
       answer: even * 5,
-      visual: { type: 'text', label: `Half of ${even}, then × 10` },
-      strategyTip: `Half of ${even} is ${even / 2}; times 10 is ${even * 5}!`,
+      visual: { type: 'decompose', label: `Half of ${even}, then × 10`, partA: `${even} ÷ 2`, partB: `then × 10` },
+      strategyTip: `Multiplying by 5 is the same as taking half first and then multiplying by 10!`,
+      teachLine: `Teach someone the "half then × 10" shortcut for ${even} × 5!`,
     });
   }
   for (const mult4 of [8, 12, 16, 20, 24]) {
@@ -154,8 +166,9 @@ function buildWarmupPool(tier) {
       factKey: `25x${mult4}`,
       equation: `25 × ${mult4} = ?`,
       answer: 25 * mult4,
-      visual: { type: 'text', label: `Divide ${mult4} by 4, then × 100` },
-      strategyTip: `Since 25 × 4 = 100, compute (${mult4} ÷ 4) × 100 = ${mult4 / 4} × 100 = ${25 * mult4}!`,
+      visual: { type: 'decompose', label: `Divide ${mult4} by 4, then × 100`, partA: `${mult4} ÷ 4`, partB: `then × 100` },
+      strategyTip: `Since 25 × 4 makes 100, divide ${mult4} into groups of 4, then multiply by 100!`,
+      teachLine: `Teach someone the "÷ 4 then × 100" trick for 25 × ${mult4}!`,
     });
   }
   for (const [base, adj, add] of [
@@ -171,8 +184,9 @@ function buildWarmupPool(tier) {
       factKey: `${base}+${add}`,
       equation: `${base} + ${add} = ?`,
       answer: base + add,
-      visual: { type: 'text', label: `Add ${rounded}, then − ${adj}` },
-      strategyTip: `Add ${rounded} + ${add} = ${rounded + add}, then subtract ${adj} → ${base + add}!`,
+      visual: { type: 'decompose', label: `Add ${rounded}, then − ${adj}`, partA: `${rounded} + ${add}`, partB: `then − ${adj}` },
+      strategyTip: `Compensation! Round ${base} up to ${rounded}, add ${add}, then subtract the extra ${adj}.`,
+      teachLine: `Show someone the compensation shortcut for ${base} + ${add} (round to ${rounded}, then adjust)!`,
     });
   }
   return pool;
@@ -201,42 +215,43 @@ function selectWarmupItems(tier, profile) {
   return chosen.map((p) => ({ ...p, phase: 'warmup' }));
 }
 
-function buildFactPool(tier) {
+function buildFactPool(tier, subStage = 1) {
   const map = new Map();
   const add = (item) => {
     if (!map.has(item.factKey)) map.set(item.factKey, item);
   };
 
   if (tier === 1) {
-    // Addition within 14 & gentle subtraction within 12 (~85 unique facts)
+    const maxSum = subStage >= 3 ? 16 : subStage === 2 ? 14 : 11;
     for (let a = 1; a <= 9; a++) {
       for (let b = 1; b <= 9; b++) {
-        if (a + b <= 14) {
+        if (a + b <= maxSum) {
           add({ factKey: `${a}+${b}`, equation: `${a} + ${b} = ?`, answer: a + b, a, b, op: '+' });
         }
       }
     }
-    for (let a = 4; a <= 12; a++) {
+    const maxSub = subStage >= 2 ? 12 : 9;
+    for (let a = 4; a <= maxSub; a++) {
       for (let b = 1; b <= Math.min(5, a - 1); b++) {
         add({ factKey: `${a}-${b}`, equation: `${a} − ${b} = ?`, answer: a - b, a, b, op: '-' });
       }
     }
   } else if (tier === 2) {
-    // Add/sub within 20 + foundational multiplication (2, 3, 4, 5, 10) (~96 unique facts)
     for (let a = 5; a <= 9; a++) {
       for (let b = 3; b <= 9; b++) {
         add({ factKey: `${a}+${b}`, equation: `${a} + ${b} = ?`, answer: a + b, a, b, op: '+' });
         add({ factKey: `${a + b}-${a}`, equation: `${a + b} − ${a} = ?`, answer: b, a: a + b, b: a, op: '-' });
       }
     }
-    for (const m of [2, 3, 4, 5, 10]) {
+    const mults = subStage >= 2 ? [2, 3, 4, 5, 10] : [2, 5, 10];
+    for (const m of mults) {
       for (let k = 2; k <= 9; k++) {
         add({ factKey: `${m}x${k}`, equation: `${m} × ${k} = ?`, answer: m * k, a: m, b: k, op: 'x' });
       }
     }
   } else if (tier === 3) {
-    // Full multiplication & division; tag research-identified hard pairs (4–9 × 4–9) without duplicating keys
-    for (let a = 3; a <= 9; a++) {
+    const minFactor = subStage >= 3 ? 4 : 3;
+    for (let a = minFactor; a <= 9; a++) {
       for (let b = 3; b <= 9; b++) {
         if (a === 3 && b === 3) continue;
         add({
@@ -260,7 +275,6 @@ function buildFactPool(tier) {
       }
     }
   } else {
-    // Tier 4: Uniformly 11+ multiplication/division (6–12 × 6–12 skipping trivial ×10!), 13–19 × 3–6, & 2-digit mental add/sub
     const factors = [6, 7, 8, 9, 11, 12];
     for (const a of factors) {
       for (const b of factors) {
@@ -287,19 +301,58 @@ function buildFactPool(tier) {
   return Array.from(map.values());
 }
 
-function selectFluencyQueue(tier, profile, warmupKeys = new Set(), count = 60) {
-  const pool = buildFactPool(tier);
+/**
+ * IES Rec. 6 Accuracy-Before-Speed Queue Builder:
+ * - If sprintEligible (tier >= 2, !calmMode, and >= 10 verified facts in this pool):
+ *   draws STRICTLY from verified accurate facts (prioritizing multi-day dueDay retention checks)
+ *   interspersed with at most 2 freshly warmed-up facts.
+ * - Otherwise (Untimed Mastery mode):
+ *   prioritizes overdue Box 1-2 tricky facts + unverified pool facts so the child calmly verifies
+ *   them untimed and earns them into their verified Sprint Deck!
+ */
+function selectFluencyQueue(tier, profile, warmups = [], subStage = 1, count = 60) {
+  const pool = buildFactPool(tier, subStage);
   const byKey = new Map(pool.map((f) => [f.factKey, f]));
+  const warmupKeys = new Set(warmups.map((w) => w.factKey));
+  const todayKey = getTodayKey();
+  const verifiedSet = getVerifiedFactKeys(profile);
+
+  const verifiedInPool = pool.filter((f) => verifiedSet.has(f.factKey));
+  const sprintEligible =
+    tier >= 2 &&
+    !(profile && profile.calmMode) &&
+    verifiedInPool.length >= SPRINT_UNLOCK_MIN_VERIFIED;
+
   const scopeKey = `${profile?.id || 'anon'}:${tier}`;
   const recent = getRecentSet(recentFluencyMap, scopeKey);
 
-  // 1. Gather up to 5 genuinely tricky facts (missed or hesitant >3.2s), skipping ones just done in warm-up
+  if (sprintEligible) {
+    // STRICT IES REC. 6: Only verified accurate facts (+ at most 2 warm-ups solved right before!) enter timed sprint
+    const dueVerified = getDueFacts(profile, todayKey, 12)
+      .filter((d) => verifiedSet.has(d.key) && byKey.has(d.key))
+      .map((d) => byKey.get(d.key));
+    const dueKeys = new Set(dueVerified.map((x) => x.factKey));
+    const otherVerified = shuffle(verifiedInPool.filter((f) => !dueKeys.has(f.factKey)));
+    const base = [...dueVerified, ...otherVerified];
+    // Repeat verified deck cleanly so a fast solver never runs out during 60 seconds
+    const queue = [];
+    while (queue.length < count && base.length > 0) {
+      queue.push(...shuffle(base));
+    }
+    return {
+      queue: queue.slice(0, count),
+      useTimedSprint: true,
+      verifiedCount: verifiedInPool.length,
+    };
+  }
+
+  // UNTIMED MASTERY MODE: prioritize overdue/tricky facts + brand-new unverified facts to verify them!
   const trickyItems = [];
   const usedKeys = new Set();
   if (profile) {
-    const tricky = getTrickyFacts(profile, 8);
-    for (const tf of tricky) {
-      if (trickyItems.length >= 5) break;
+    const dueList = [...getDueFacts(profile, todayKey, 8), ...getTrickyFacts(profile, 8)];
+    for (const tf of dueList) {
+      if (trickyItems.length >= 4) break;
       if (byKey.has(tf.key) && !warmupKeys.has(tf.key) && !usedKeys.has(tf.key)) {
         trickyItems.push(byKey.get(tf.key));
         usedKeys.add(tf.key);
@@ -307,138 +360,167 @@ function selectFluencyQueue(tier, profile, warmupKeys = new Set(), count = 60) {
     }
   }
 
-  // 2. Partition remaining pool into fresh (not recently seen) vs earlier-seen so replays feel brand-new
-  const remaining = pool.filter((item) => !usedKeys.has(item.factKey) && !warmupKeys.has(item.factKey));
-  let fresh = remaining.filter((item) => !recent.has(item.factKey));
-  let older = remaining.filter((item) => recent.has(item.factKey));
-  if (fresh.length < 18) {
-    recent.clear();
-    fresh = remaining;
-    older = [];
-  }
+  const unverifiedFresh = shuffle(
+    pool.filter(
+      (f) => !usedKeys.has(f.factKey) && !warmupKeys.has(f.factKey) && !verifiedSet.has(f.factKey) && !recent.has(f.factKey)
+    )
+  );
+  const restFresh = shuffle(
+    pool.filter((f) => !usedKeys.has(f.factKey) && !warmupKeys.has(f.factKey) && !unverifiedFresh.includes(f))
+  );
+  const combined = [...unverifiedFresh, ...restFresh];
+  const queue = combined.slice(0, Math.max(0, count - trickyItems.length));
 
-  // In Tier 3, weight research-identified hard pairs (4–9 × 4–9) ~65% without any duplicates
-  const orderBucket = (bucket) => {
-    if (tier !== 3) return shuffle(bucket);
-    const hard = shuffle(bucket.filter((f) => f.isHardPair));
-    const other = shuffle(bucket.filter((f) => !f.isHardPair));
-    const mixed = [];
-    let hi = 0;
-    let oi = 0;
-    while (hi < hard.length || oi < other.length) {
-      if (hi < hard.length) mixed.push(hard[hi++]);
-      if (hi < hard.length) mixed.push(hard[hi++]);
-      if (oi < other.length) mixed.push(other[oi++]);
-    }
-    return mixed;
-  };
-
-  const baseOrder = [...orderBucket(fresh), ...orderBucket(older)];
-  const targetLen = Math.min(count, baseOrder.length + trickyItems.length);
-  const queue = baseOrder.slice(0, Math.max(0, targetLen - trickyItems.length));
-
-  // 3. Interleave genuinely tricky facts at spaced positions (#2, #6, #10, #14, #18) instead of clumping at #0
-  const spacedSlots = [2, 6, 10, 14, 18];
+  const spacedSlots = [1, 3, 5, 7];
   trickyItems.forEach((item, idx) => {
     const pos = Math.min(queue.length, spacedSlots[idx] ?? queue.length);
     queue.splice(pos, 0, item);
   });
 
-  return queue;
+  return {
+    queue,
+    useTimedSprint: false,
+    verifiedCount: verifiedInPool.length,
+  };
 }
 
-export function generateSession(tier = 1, profile = null) {
+export function generateSession(tier = 1, profile = null, skill = null) {
+  const subStage = skill?.subStage || 1;
   const warmups = selectWarmupItems(tier, profile);
-  const warmupKeys = new Set(warmups.map((w) => w.factKey));
-  const fluencyQueue = selectFluencyQueue(tier, profile, warmupKeys, 60);
-  const useTimedSprint = tier >= 2 && !(profile && profile.calmMode);
+  const { queue: fluencyQueue, useTimedSprint, verifiedCount } = selectFluencyQueue(
+    tier,
+    profile,
+    warmups,
+    subStage,
+    60
+  );
   const prevBest = profile?.gameStats?.[meta.id]?.bestScore || 0;
 
   return [
     {
       kind: 'fact-studio-flow',
       tier,
+      subStage,
       scopeKey: `${profile?.id || 'anon'}:${tier}`,
       warmups,
       fluencyQueue,
       useTimedSprint,
+      verifiedCount,
+      sprintTargetVerified: SPRINT_UNLOCK_MIN_VERIFIED,
       prevBest,
-      prompt: 'Strategy Warm-Up (Untimed)',
-      speakPrompt: 'First, let us do 3 quick untimed strategy warm-ups!',
+      prompt: 'Interactive Strategy Warm-Up (Untimed)',
+      speakPrompt: 'First, let us build 3 quick visual math tricks — untimed!',
       strategyTip:
         tier === 1
-          ? 'Look at how the dots fill a full 10-frame first — making 10 makes adding super clear!'
-          : 'Break tricky facts into friendlier pieces (like 5s and 2s, or 10s minus 1s)!',
+          ? 'Tap "Fill 10!" to move dots into a full 10-frame, then type the total on the keypad!'
+          : 'Tap the visual split trick first to break the fact into friendlier pieces, then type the total!',
     },
   ];
 }
 
-function renderTenFrameHtml(a, b) {
-  // Show two 10-frames for sums > 10, or one 10-frame for <= 10
-  const total = a + b;
-  const framesCount = total > 10 ? 2 : 1;
-  let html = '<div class="split-array-wrap">';
-  for (let f = 0; f < framesCount; f++) {
-    html += '<div class="ten-frame" aria-hidden="true">';
-    for (let i = 0; i < 10; i++) {
-      const idx = f * 10 + i;
-      let dot = '';
-      if (idx < a) dot = '<span class="ten-dot a"></span>';
-      else if (idx < total) dot = '<span class="ten-dot b"></span>';
-      html += `<div class="ten-cell">${dot}</div>`;
-    }
-    html += '</div>';
-  }
-  html += '</div>';
-  return html;
-}
+function renderInteractiveTenFrame(a, b, bridged) {
+  const need = Math.max(0, 10 - a);
+  const frame1Count = bridged ? Math.min(10, a + b) : a;
+  const frame2Count = bridged ? Math.max(0, a + b - 10) : b;
 
-function renderSplitArrayHtml(rows, colsA, colsB) {
-  const makeGrid = (cols, cls) => {
-    const dots = Array(rows * cols)
-      .fill(`<span class="array-dot ${cls}"></span>`)
-      .join('');
-    return `
-      <div style="text-align:center;">
-        <div class="dot-array" style="grid-template-columns: repeat(${cols}, 14px);">${dots}</div>
-        <div style="font-size:0.8rem;font-weight:600;color:var(--ink-secondary);margin-top:4px;">${cols} × ${rows} = ${cols * rows}</div>
-      </div>
-    `;
+  const drawFrame = (primary, moved, label) => {
+    let cells = '';
+    for (let i = 0; i < 10; i++) {
+      let dot = '';
+      if (i < primary) dot = '<span class="ten-dot a"></span>';
+      else if (i < primary + moved) dot = '<span class="ten-dot b is-bridged"></span>';
+      cells += `<div class="ten-cell">${dot}</div>`;
+    }
+    return `<div class="ten-frame-col"><div class="ten-frame" aria-hidden="true">${cells}</div><span class="ten-frame-cap">${label}</span></div>`;
   };
+
+  if (a + b <= 10) {
+    return `<div class="split-array-wrap">${drawFrame(a, b, `${a} + ${b}`)}</div>`;
+  }
   return `
     <div class="split-array-wrap">
-      ${makeGrid(colsA, 'part-a')}
-      <span class="morpheme-plus">+</span>
-      ${makeGrid(colsB, 'part-b')}
+      ${bridged ? drawFrame(a, need, `Full 10!`) : drawFrame(a, 0, `${a} dots`)}
+      ${bridged ? drawFrame(0, frame2Count, `+ ${frame2Count} more`) : drawFrame(0, b, `${b} dots`)}
+    </div>
+  `;
+}
+
+function renderInteractiveSplitArray(rows, colsA, colsB, isSliced) {
+  const totalCols = colsA + colsB;
+  const drawGrid = (cols, cls) => {
+    const dots = Array.from({ length: rows * cols }, () => `<span class="array-dot ${cls}"></span>`).join('');
+    return `<div class="array-grid" style="grid-template-columns:repeat(${cols}, 14px);">${dots}</div>`;
+  };
+
+  if (!isSliced) {
+    return `
+      <div class="split-array-wrap">
+        <div class="array-chunk">
+          ${drawGrid(totalCols, 'a')}
+          <span class="array-label">${totalCols} columns × ${rows} rows</span>
+        </div>
+      </div>
+    `;
+  }
+  return `
+    <div class="split-array-wrap is-sliced">
+      <div class="array-chunk">
+        ${drawGrid(colsA, 'a')}
+        <span class="array-label">${colsA} × ${rows}</span>
+      </div>
+      <span style="font-weight:700;font-size:1.2rem;color:var(--ink-muted);">+</span>
+      <div class="array-chunk">
+        ${drawGrid(colsB, 'b')}
+        <span class="array-label">${colsB} × ${rows}</span>
+      </div>
     </div>
   `;
 }
 
 export function renderRound(container, round, callbacks) {
-  let stagePhase = 'warmup'; // 'warmup' -> 'transition' -> 'fluency'
+  let stagePhase = 'warmup';
   let warmupIdx = 0;
+  let warmupClean = 0;
   let fluencyIdx = 0;
   let fluencyCorrect = 0;
   let fluencyAttempts = 0;
-  let warmupClean = 0;
-  let typedVal = '';
-  let itemStartTs = performance.now();
+  let secondsLeft = 60;
   let sprintTimerId = null;
   let stepTimeoutId = null;
-  let secondsLeft = 60;
+  let pauseLock = false;
+  let activeKeyHandler = null;
+  let itemStartTs = performance.now();
+  let typedVal = '';
   let finished = false;
-  let keydownHandler = null;
+  let dynamicUseTimedSprint = Boolean(round.useTimedSprint);
+  let verifiedNow = round.verifiedCount || 0;
 
   const root = document.createElement('div');
-  root.style.display = 'flex';
-  root.style.flexDirection = 'column';
-  root.style.alignItems = 'center';
-  root.style.gap = '12px';
-  root.style.width = '100%';
+  root.className = 'fact-flow';
   container.appendChild(root);
+
+  function clearKeyHandler() {
+    if (activeKeyHandler) {
+      window.removeEventListener('keydown', activeKeyHandler);
+      activeKeyHandler = null;
+    }
+  }
+
+  function bindGlobalKeyHandler(fn) {
+    clearKeyHandler();
+    activeKeyHandler = (e) => {
+      if (finished) return;
+      if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      const modalRoot = document.getElementById('modal-root');
+      if (modalRoot && modalRoot.childElementCount > 0) return;
+      fn(e);
+    };
+    window.addEventListener('keydown', activeKeyHandler);
+  }
 
   function cleanup() {
     finished = true;
+    clearKeyHandler();
     if (sprintTimerId) {
       clearInterval(sprintTimerId);
       sprintTimerId = null;
@@ -447,172 +529,230 @@ export function renderRound(container, round, callbacks) {
       clearTimeout(stepTimeoutId);
       stepTimeoutId = null;
     }
-    if (keydownHandler) {
-      window.removeEventListener('keydown', keydownHandler);
-      keydownHandler = null;
-    }
   }
-  if (callbacks.registerCleanup) callbacks.registerCleanup(cleanup);
 
-  function isModalOrInputFocused(e) {
-    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return true;
-    const modalRoot = document.getElementById('modal-root');
-    return Boolean(modalRoot && modalRoot.childElementCount > 0);
-  }
+  callbacks.registerCleanup(cleanup);
 
   function finishWholeGame() {
     if (finished) return;
     cleanup();
-    const totalCorrect = warmupClean + fluencyCorrect;
-    const totalAttempts = round.warmups.length + Math.max(1, fluencyAttempts);
-    const note = round.useTimedSprint
-      ? `Fluency Sprint: ${fluencyCorrect} accurate answers in 60s!`
-      : `Completed Strategy Warm-Up + ${fluencyCorrect} untimed fluency facts!`;
+    const totalCorrect = dynamicUseTimedSprint ? fluencyCorrect : warmupClean + fluencyCorrect;
+    const totalAtt = dynamicUseTimedSprint ? Math.max(1, fluencyAttempts) : round.warmups.length + fluencyAttempts;
+    const acc = totalAtt > 0 ? totalCorrect / totalAtt : 0;
+    const note = dynamicUseTimedSprint
+      ? `${fluencyCorrect} verified facts smoothly recalled in 60s (${Math.round(acc * 100)}% accuracy)!`
+      : `${warmupClean}/3 strategy builds + ${fluencyCorrect}/${Math.max(1, fluencyAttempts)} mastery facts verified!`;
+    const sampleWarmup = round.warmups[0];
     callbacks.onCustomComplete({
-      correct: round.useTimedSprint ? fluencyCorrect : totalCorrect,
-      attempts: totalAttempts,
+      correct: totalCorrect,
+      attempts: totalAtt,
+      qualityAvg: acc,
       masteryNote: note,
+      teachBack: sampleWarmup?.teachLine || 'Show someone your favorite mental-math splitting trick from today!',
     });
   }
 
-  function bindGlobalKeyHandler(fn) {
-    if (keydownHandler) {
-      window.removeEventListener('keydown', keydownHandler);
-    }
-    keydownHandler = (e) => {
-      if (finished || isModalOrInputFocused(e)) return;
-      fn(e);
-    };
-    window.addEventListener('keydown', keydownHandler);
-  }
-
+  // PHASE 1: INTERACTIVE STRATEGY WARM-UP (Active construction + keypad, ZERO MCQ / ZERO spoilers!)
   function renderWarmup() {
     if (finished) return;
+    stagePhase = 'warmup';
     const item = round.warmups[warmupIdx];
-    typedVal = '';
-    itemStartTs = performance.now();
     let hadMistake = false;
     let answered = false;
+    let visualActivated = false;
+    let wTyped = '';
+    const wStartTs = performance.now();
 
-    const warmupTitle =
-      round.tier === 1
-        ? `Warm-Up ${warmupIdx + 1}/${round.warmups.length} · How many dots in all?`
-        : `Warm-Up ${warmupIdx + 1}/${round.warmups.length} · Solve with a quick trick!`;
     callbacks.setPrompt(
-      warmupTitle,
+      `Strategy Build (${warmupIdx + 1}/${round.warmups.length})`,
       item.strategyTip,
-      `Warm up: what is ${item.equation.replace('×', 'times').replace('−', 'minus').replace('÷', 'divided by').replace('?', '')}?`
+      `Build the trick, then solve ${item.equation.replace('?', '')}`
     );
 
-    let scaffoldHtml = '';
-    if (item.visual.type === 'tenframe') {
-      scaffoldHtml = renderTenFrameHtml(item.visual.a, item.visual.b);
-    } else if (item.visual.type === 'splitarray') {
-      scaffoldHtml = renderSplitArrayHtml(item.visual.rows, item.visual.colsA, item.visual.colsB);
-    } else if (item.visual.type === 'text' && item.visual.label) {
-      scaffoldHtml = `<div class="fact-strategy-pill">Shortcut: <strong>${item.visual.label}</strong></div>`;
-    }
+    function drawWarmup() {
+      let visualHtml = '';
+      let actionBtnHtml = '';
+      if (item.visual.type === 'tenframe') {
+        visualHtml = renderInteractiveTenFrame(item.visual.a, item.visual.b, visualActivated);
+        if (item.visual.a + item.visual.b > 10) {
+          actionBtnHtml = `<button type="button" class="btn btn-secondary fact-trick-btn" id="btn-do-trick">
+            ${visualActivated ? '↺ Reset Dots' : `✨ Move ${item.visual.need} to Make 10!`}
+          </button>`;
+        }
+      } else if (item.visual.type === 'splitarray') {
+        visualHtml = renderInteractiveSplitArray(
+          item.visual.rows,
+          item.visual.colsA,
+          item.visual.colsB,
+          visualActivated
+        );
+        actionBtnHtml = `<button type="button" class="btn btn-secondary fact-trick-btn" id="btn-do-trick">
+          ${visualActivated ? '↺ Join Array' : `✂️ Slice into ${item.visual.colsA} + ${item.visual.colsB}`}
+        </button>`;
+      } else if (item.visual.type === 'decompose') {
+        visualHtml = visualActivated
+          ? `<div class="fact-decomp-steps animate-pop">
+               <span class="fact-decomp-chip">${item.visual.partA}</span>
+               <span class="fact-decomp-plus">→</span>
+               <span class="fact-decomp-chip">${item.visual.partB}</span>
+             </div>`
+          : `<div class="fact-strategy-pill">Strategy: <strong>${item.visual.label}</strong></div>`;
+        actionBtnHtml = `<button type="button" class="btn btn-secondary fact-trick-btn" id="btn-do-trick">
+          ${visualActivated ? 'Hide Steps' : '✨ Show Breakdown Steps'}
+        </button>`;
+      }
 
-    const choices = shuffle(
-      Array.from(
-        new Set([
-          item.answer,
-          Math.max(1, item.answer - 1),
-          item.answer + 1,
-          item.answer + 2,
-          Math.max(2, item.answer - 2),
-          item.answer + 10,
-        ])
-      ).slice(0, 4)
-    );
-    if (!choices.includes(item.answer)) choices[0] = item.answer;
+      root.innerHTML = `
+        <div class="fact-equation">${item.equation}</div>
+        <div class="fact-visual-scaffold">${visualHtml}</div>
+        ${actionBtnHtml ? `<div class="fact-trick-row">${actionBtnHtml}</div>` : ''}
+        <div class="fact-answer-display" id="warmup-input" aria-live="polite">${wTyped || '\u00A0'}</div>
+        <div id="warmup-msg" class="fact-msg-slot"></div>
+        <div class="fact-keypad" id="warmup-keypad">
+          ${['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'Go']
+            .map((k) => `<button type="button" class="keypad-btn ${k === 'Go' ? 'action-go' : ''}" data-key="${k}">${k}</button>`)
+            .join('')}
+        </div>
+      `;
 
-    root.innerHTML = `
-      <div class="fact-equation">${item.equation}</div>
-      ${scaffoldHtml ? `<div class="fact-visual-scaffold">${scaffoldHtml}</div>` : ''}
-      <div class="choice-grid cols-4" id="warmup-choices"></div>
-      <div id="warmup-msg" class="fact-msg-slot"></div>
-    `;
+      const inputEl = root.querySelector('#warmup-input');
+      const msgBox = root.querySelector('#warmup-msg');
 
-    const choiceBox = root.querySelector('#warmup-choices');
-    const msgBox = root.querySelector('#warmup-msg');
+      const trickBtn = root.querySelector('#btn-do-trick');
+      if (trickBtn) {
+        trickBtn.addEventListener('click', () => {
+          if (answered || finished) return;
+          callbacks.playClick();
+          visualActivated = !visualActivated;
+          drawWarmup();
+        });
+      }
 
-    choices.sort((a, b) => a - b).forEach((val) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'choice-btn';
-      btn.textContent = String(val);
-      btn.addEventListener('click', () => {
-        if (answered || finished) return;
-        if (val === item.answer) {
+      function submitWarmup() {
+        if (answered || finished || wTyped === '') return;
+        const guess = Number(wTyped);
+        if (guess === item.answer) {
           answered = true;
           callbacks.playCorrect();
-          btn.classList.add('is-correct');
           if (!hadMistake) warmupClean += 1;
-          msgBox.innerHTML = `<div class="feedback-banner correct">${item.strategyTip}</div>`;
-          Array.from(choiceBox.querySelectorAll('button')).forEach((b) => (b.disabled = true));
+          if (callbacks.profile) {
+            recordFactAttempt(callbacks.profile, item.factKey, !hadMistake, performance.now() - wStartTs, getTodayKey(), {
+              isUntimed: true,
+            });
+            if (!hadMistake) verifiedNow += 1;
+          }
+          msgBox.innerHTML = `<div class="feedback-banner correct">✓ ${item.equation.replace('?', item.answer)}! ${item.strategyTip}</div>`;
           stepTimeoutId = setTimeout(() => {
             if (finished) return;
             warmupIdx += 1;
             if (warmupIdx < round.warmups.length) {
               renderWarmup();
             } else {
+              // Re-check sprint eligibility now that warm-ups verified up to 3 fresh facts!
+              if (round.tier >= 2 && !(callbacks.profile && callbacks.profile.calmMode)) {
+                const vKeys = getVerifiedFactKeys(callbacks.profile);
+                const pool = buildFactPool(round.tier, round.subStage);
+                const vInPool = pool.filter((f) => vKeys.has(f.factKey));
+                verifiedNow = vInPool.length;
+                if (vInPool.length >= SPRINT_UNLOCK_MIN_VERIFIED && !dynamicUseTimedSprint) {
+                  dynamicUseTimedSprint = true;
+                  round.fluencyQueue = [];
+                  while (round.fluencyQueue.length < 60) {
+                    round.fluencyQueue.push(...shuffle(vInPool));
+                  }
+                  round.fluencyQueue = round.fluencyQueue.slice(0, 60);
+                }
+              }
               renderTransition();
             }
           }, 950);
         } else {
           hadMistake = true;
           callbacks.playRetry();
-          btn.classList.add('is-wrong');
-          btn.disabled = true;
-          msgBox.innerHTML = `<div class="feedback-banner retry">Hint: ${item.strategyTip}</div>`;
-        }
-      });
-      choiceBox.appendChild(btn);
-    });
-
-    bindGlobalKeyHandler((e) => {
-      if (stagePhase !== 'warmup' || answered) return;
-      if (/^[1-4]$/.test(e.key)) {
-        const btns = Array.from(choiceBox.querySelectorAll('.choice-btn'));
-        const target = btns[Number(e.key) - 1];
-        if (target && !target.disabled) {
-          e.preventDefault();
-          target.click();
+          if (!visualActivated && trickBtn) {
+            visualActivated = true;
+            drawWarmup();
+            const mb = root.querySelector('#warmup-msg');
+            if (mb) mb.innerHTML = `<div class="feedback-banner retry">Try using the visual split! ${item.strategyTip}</div>`;
+          } else {
+            wTyped = '';
+            if (inputEl) inputEl.textContent = '\u00A0';
+            msgBox.innerHTML = `<div class="feedback-banner retry">Not ${guess} — ${item.strategyTip}</div>`;
+          }
         }
       }
-    });
+
+      function handleKey(k) {
+        if (answered || finished) return;
+        if (k === '⌫') {
+          wTyped = wTyped.slice(0, -1);
+          inputEl.textContent = wTyped || '\u00A0';
+          callbacks.playClick();
+        } else if (k === 'Go') {
+          submitWarmup();
+        } else if (/^\d$/.test(k) && wTyped.length < 3) {
+          wTyped += k;
+          inputEl.textContent = wTyped;
+          callbacks.playClick();
+        }
+      }
+
+      root.querySelectorAll('#warmup-keypad .keypad-btn').forEach((btn) => {
+        btn.addEventListener('click', () => handleKey(btn.dataset.key));
+      });
+
+      bindGlobalKeyHandler((e) => {
+        if (stagePhase !== 'warmup' || answered) return;
+        if (/^\d$/.test(e.key)) {
+          e.preventDefault();
+          handleKey(e.key);
+        } else if (e.key === 'Backspace') {
+          e.preventDefault();
+          handleKey('⌫');
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          handleKey('Go');
+        }
+      });
+    }
+
+    drawWarmup();
   }
 
   function renderTransition() {
     if (finished) return;
     stagePhase = 'transition';
+    const needMore = Math.max(0, SPRINT_UNLOCK_MIN_VERIFIED - verifiedNow);
+    const showUnlockProgress = round.tier >= 2 && !(callbacks.profile && callbacks.profile.calmMode) && !dynamicUseTimedSprint;
+
     callbacks.setPrompt(
-      round.useTimedSprint ? 'Ready for a Calm 60s Sprint?' : 'Ready for 6 Quick Facts?',
-      'Remember: smooth & accurate beats rushing! Tricky facts come back gently later.',
-      round.useTimedSprint
-        ? 'Great warm up! Ready for a calm 60 second fluency sprint? Try to be accurate and smooth.'
-        : 'Great warm up! Now let us practice 6 smooth facts with no timer.'
+      dynamicUseTimedSprint ? 'Verified Deck Sprint (60s)' : 'Untimed Mastery Practice',
+      'Accuracy always comes before speed! Only facts you know accurately enter timed sprints.',
+      dynamicUseTimedSprint
+        ? 'Great warm up! Ready for a calm 60 second sprint using facts you already know accurately?'
+        : 'Great warm up! Let us smoothly practice 8 untimed facts to build your mastery deck.'
     );
 
     const bestLine =
-      round.useTimedSprint && round.prevBest > 0
+      dynamicUseTimedSprint && round.prevBest > 0
         ? `<p style="color:var(--visualize-dark);font-weight:600;">Personal best: ${round.prevBest} accurate</p>`
-        : '';
+        : showUnlockProgress
+          ? `<p style="color:var(--visualize-dark);font-weight:600;">Accuracy first: ${verifiedNow}/${SPRINT_UNLOCK_MIN_VERIFIED} facts verified to unlock optional 60s Sprint (${needMore} more!)</p>`
+          : '';
 
     root.innerHTML = `
       <div class="word-stage-card animate-pop">
-        <h3>${round.useTimedSprint ? 'Accurate & Smooth!' : 'Take Your Time!'}</h3>
+        <h3>${dynamicUseTimedSprint ? 'Verified Facts · Calm 60s Sprint!' : 'Build Your Mastery Deck!'}</h3>
         <p class="word-clue">
           ${
-            round.useTimedSprint
-              ? 'Answer as many facts accurately as you comfortably can in 60 seconds — tap the keypad or type!'
-              : 'Solve 6 mixed math facts at your own pace — tap the keypad or type your answer!'
+            dynamicUseTimedSprint
+              ? 'Every fact in this 60s sprint is one you have ALREADY solved accurately — build smooth recall!'
+              : 'Solve 8 mixed facts calmly with no timer. Every accurate fact unlocks into your smooth recall deck!'
           }
         </p>
         ${bestLine}
         <button type="button" class="btn btn-warm btn-lg" id="btn-start-fluency">
-          ${round.useTimedSprint ? 'Start 60-Second Sprint' : 'Start Practice'}
+          ${dynamicUseTimedSprint ? 'Start Calm 60s Sprint' : 'Start Untimed Practice'}
         </button>
       </div>
     `;
@@ -639,18 +779,19 @@ export function renderRound(container, round, callbacks) {
     fluencyAttempts = 0;
     secondsLeft = 60;
     typedVal = '';
+    pauseLock = false;
 
     callbacks.setPrompt(
-      round.useTimedSprint ? 'Calm Fluency Sprint' : 'Untimed Fact Practice',
+      dynamicUseTimedSprint ? 'Calm Fluency Sprint (Verified Deck)' : 'Untimed Mastery Practice',
       'Use your thinking strategies! Accuracy always comes before speed.',
       ''
     );
 
-    const untimedTarget = 6;
+    const untimedTarget = round.tier === 1 ? 6 : 8;
 
     root.innerHTML = `
       ${
-        round.useTimedSprint
+        dynamicUseTimedSprint
           ? `<div class="calm-timer-wrap">
               <div class="calm-timer-head">
                 <span id="fluency-score-lbl">Accurate: 0</span>
@@ -702,7 +843,7 @@ export function renderRound(container, round, callbacks) {
     }
 
     function submitAnswer() {
-      if (finished || typedVal === '') return;
+      if (finished || pauseLock || typedVal === '') return;
       const f = currentFact();
       const guess = Number(typedVal);
       const elapsed = performance.now() - itemStartTs;
@@ -710,7 +851,9 @@ export function renderRound(container, round, callbacks) {
 
       const isRight = guess === f.answer;
       if (callbacks.profile) {
-        recordFactAttempt(callbacks.profile, f.factKey, isRight, elapsed);
+        recordFactAttempt(callbacks.profile, f.factKey, isRight, elapsed, getTodayKey(), {
+          isUntimed: !dynamicUseTimedSprint,
+        });
       }
 
       if (isRight) {
@@ -719,20 +862,26 @@ export function renderRound(container, round, callbacks) {
         fbEl.innerHTML = `<div class="feedback-banner correct" style="padding:6px 14px;">Nice! ${f.equation.replace('?', f.answer)}</div>`;
         if (scoreLbl) scoreLbl.textContent = `Accurate: ${fluencyCorrect}`;
         fluencyIdx += 1;
-        if (!round.useTimedSprint && fluencyIdx >= untimedTarget) {
+        if (!dynamicUseTimedSprint && fluencyIdx >= untimedTarget) {
           stepTimeoutId = setTimeout(finishWholeGame, 450);
           return;
         }
         showCurrentFact();
       } else {
         callbacks.playRetry();
-        fbEl.innerHTML = `<div class="feedback-banner retry" style="padding:6px 14px;">Good try — ${f.equation.replace('?', f.answer)}. Let's keep going!</div>`;
-        if (round.useTimedSprint) {
-          // Non-punitive: show the right answer and move smoothly to the next fact
-          fluencyIdx += 1;
-          showCurrentFact();
+        fbEl.innerHTML = `<div class="feedback-banner retry" style="padding:6px 14px;">Remember: <strong>${f.equation.replace('?', f.answer)}</strong> (we'll review this one tomorrow!)</div>`;
+        if (dynamicUseTimedSprint) {
+          // 1.4s corrective encoding pause so the brain actually encodes the correct pair!
+          pauseLock = true;
+          eqEl.textContent = f.equation.replace('?', String(f.answer));
+          stepTimeoutId = setTimeout(() => {
+            if (finished) return;
+            pauseLock = false;
+            fluencyIdx += 1;
+            showCurrentFact();
+          }, 1400);
         } else {
-          // Untimed: let them type the right answer to reinforce it
+          // Untimed: let the child type the right answer once to reinforce encoding
           typedVal = '';
           inputEl.textContent = '\u00A0';
         }
@@ -740,7 +889,7 @@ export function renderRound(container, round, callbacks) {
     }
 
     function handleKey(k) {
-      if (finished) return;
+      if (finished || pauseLock) return;
       if (k === '⌫') {
         typedVal = typedVal.slice(0, -1);
         inputEl.textContent = typedVal || '\u00A0';
@@ -772,10 +921,11 @@ export function renderRound(container, round, callbacks) {
       }
     });
 
-    if (round.useTimedSprint) {
+    if (dynamicUseTimedSprint) {
       sprintTimerId = setInterval(() => {
         const modalRoot = document.getElementById('modal-root');
-        if (modalRoot && modalRoot.childElementCount > 0) return; // Pause calmly if Parent Corner is open!
+        if (modalRoot && modalRoot.childElementCount > 0) return;
+        if (pauseLock) return; // Don't burn timer during 1.4s corrective encoding pause!
         secondsLeft -= 1;
         if (timeLbl) timeLbl.textContent = `${Math.max(0, secondsLeft)}s left`;
         if (barEl) barEl.style.width = `${Math.max(0, (secondsLeft / 60) * 100)}%`;

@@ -255,17 +255,17 @@ function generateRotateRound(tier, preferredShape = null) {
   };
 }
 
-export function generateSession(tier = 1, profile = null) {
+export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `shape-shifter:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
-  const stage = getGameStage(profile, meta.id);
+  const stage = skill?.isRescue ? 1 : (skill?.subStage || getGameStage(profile, meta.id));
   const sessionSigs = new Set();
 
   const eligibleShapes = shuffle(getEligibleShapesForTier(tier, tier >= 2));
   let shapeIdx = 0;
   const nextShape = () => eligibleShapes[shapeIdx++ % eligibleShapes.length];
 
-  const mirrorAxis1 = tier >= 4 ? 'diagonal' : 'vertical';
+  const mirrorAxis1 = tier >= 4 && !skill?.isRescue ? 'diagonal' : 'vertical';
   const mirrorAxis2 =
     tier === 1
       ? 'vertical'

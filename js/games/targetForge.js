@@ -204,15 +204,62 @@ export function evalOp(a, op, b) {
   return a * b;
 }
 
-export function generateSession(tier = 1, profile = null) {
+function countDistinctSolutions(round) {
+  const isThree = round.kind === 'three-card';
+  const sols = new Set();
+  const cards = round.cards;
+  const ops = round.ops;
+  const canonPair = (a, op, b) => (op === '+' || op === '×' ? `${Math.min(a, b)}${op}${Math.max(a, b)}` : `${a}${op}${b}`);
+
+  if (!isThree) {
+    for (let i = 0; i < cards.length; i++) {
+      for (let j = 0; j < cards.length; j++) {
+        if (i === j) continue;
+        for (const op of ops) {
+          if (evalOp(cards[i], op, cards[j]) === round.target) {
+            sols.add(canonPair(cards[i], op, cards[j]));
+          }
+        }
+      }
+    }
+  } else {
+    for (let i = 0; i < cards.length; i++) {
+      for (let j = 0; j < cards.length; j++) {
+        if (i === j) continue;
+        for (let k = 0; k < cards.length; k++) {
+          if (k === i || k === j) continue;
+          for (const o1 of ops) {
+            const mid = evalOp(cards[i], o1, cards[j]);
+            for (const o2 of ops) {
+              if (evalOp(mid, o2, cards[k]) === round.target) {
+                sols.add(`(${canonPair(cards[i], o1, cards[j])})${o2}${cards[k]}`);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return sols.size;
+}
+
+export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `target-forge:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
   const sessionSigs = new Set();
+  const subStage = skill?.subStage || 1;
+  const isRescue = Boolean(skill?.isRescue);
 
   const blueprints = {
     1: [makeBondRound, makeBondRound, makeBondRound, makeBondRound, makeBondRound],
     2: [makeAddSubRound, makeAddSubRound, makeAddSubRound, makeAddSubRound, makeAddSubRound],
-    3: [makeFactorRound, () => makeThreeCardRound(3), makeFactorRound, () => makeThreeCardRound(3), () => makeThreeCardRound(3)],
+    3: [
+      makeFactorRound,
+      () => makeThreeCardRound(3),
+      makeFactorRound,
+      () => makeThreeCardRound(3),
+      () => (subStage >= 3 && !isRescue ? makeThreeCardRound(4, 'mulAddSub') : makeThreeCardRound(3)),
+    ],
     4: [
       () => makeThreeCardRound(4, 'mulAddSub'),
       () => makeThreeCardRound(4, 'addThenMul'),
@@ -222,7 +269,8 @@ export function generateSession(tier = 1, profile = null) {
     ],
   };
 
-  const rounds = (blueprints[tier] || blueprints[4]).map((fn) => {
+  let taggedSecondWay = false;
+  const rounds = (blueprints[tier] || blueprints[4]).map((fn, idx) => {
     let fallback = null;
     for (let a = 0; a < 24; a++) {
       const cand = fn();
@@ -237,6 +285,17 @@ export function generateSession(tier = 1, profile = null) {
     const chosen = fallback || fn();
     sessionSigs.add(chosen.signature);
     return chosen;
+  }).map((r, idx) => {
+    // On Tiers 2–4 (when not in rescue), tag 1 multi-solution puzzle as a "Forge a 2nd Way!" bonus challenge!
+    if (tier >= 2 && !isRescue && !taggedSecondWay && idx >= 1 && countDistinctSolutions(r) >= 2) {
+      taggedSecondWay = true;
+      return {
+        ...r,
+        requireSecondWay: true,
+        prompt: `${r.prompt} (2 Ways!)`,
+      };
+    }
+    return r;
   });
 
   recordRecentPuzzleSigs(profile, scopeKey, Array.from(sessionSigs), 28);
@@ -250,6 +309,8 @@ export function renderRound(container, round, callbacks) {
   let op2 = '+';
   let solved = false;
   let hadMistake = false;
+  let firstWayCanon = null;
+  let firstWayExpr = '';
 
   const wrap = document.createElement('div');
   wrap.className = 'forge-stage';
@@ -262,6 +323,14 @@ export function renderRound(container, round, callbacks) {
     const mid = evalOp(v0, op1, v1);
     if (!isThree) return mid;
     return evalOp(mid, op2, round.cards[slots[2]]);
+  }
+
+  function canonicalCurrent() {
+    const v0 = round.cards[slots[0]];
+    const v1 = round.cards[slots[1]];
+    const c1 = op1 === '+' || op1 === '×' ? `${Math.min(v0, v1)}${op1}${Math.max(v0, v1)}` : `${v0}${op1}${v1}`;
+    if (!isThree) return c1;
+    return `(${c1})${op2}${round.cards[slots[2]]}`;
   }
 
   function render() {
@@ -296,6 +365,14 @@ export function renderRound(container, round, callbacks) {
         <span class="forge-target-num">${round.target}</span>
       </div>
 
+      ${
+        firstWayExpr
+          ? `<div class="forge-first-way animate-pop">✓ Way 1: <strong>${firstWayExpr}</strong> — Now forge <strong>${round.target}</strong> a DIFFERENT way!</div>`
+          : round.requireSecondWay
+            ? `<div class="forge-multi-badge">✨ Flex Challenge: Find 2 different equations for ${round.target}!</div>`
+            : ''
+      }
+
       <div class="forge-equation-card">
         ${isThree ? '<span class="forge-paren">(</span>' : ''}
         ${slotBtn(0)}
@@ -322,7 +399,9 @@ export function renderRound(container, round, callbacks) {
 
       <div class="rotate-controls">
         <button type="button" class="btn btn-secondary" id="btn-forge-clear" ${usedSet.size === 0 || solved ? 'disabled' : ''}>Clear Cards</button>
-        <button type="button" class="btn btn-primary" id="btn-forge-check" ${curResult === null || solved ? 'disabled' : ''}>Forge It!</button>
+        <button type="button" class="btn btn-primary" id="btn-forge-check" ${curResult === null || solved ? 'disabled' : ''}>
+          ${firstWayExpr ? 'Forge Way #2!' : 'Forge It!'}
+        </button>
       </div>
     `;
 
@@ -373,12 +452,36 @@ export function renderRound(container, round, callbacks) {
       if (solved) return;
       const val = computeCurrent();
       if (val === round.target) {
-        solved = true;
-        render();
         const expr = isThree
           ? `(${round.cards[slots[0]]} ${op1} ${round.cards[slots[1]]}) ${op2} ${round.cards[slots[2]]} = ${round.target}`
           : `${round.cards[slots[0]]} ${op1} ${round.cards[slots[1]]} = ${round.target}`;
-        callbacks.onCorrect(!hadMistake, `Forged! ${expr}!`);
+        const canon = canonicalCurrent();
+
+        if (round.requireSecondWay && !firstWayCanon) {
+          callbacks.playSwitch();
+          callbacks.clearFeedback?.();
+          firstWayCanon = canon;
+          firstWayExpr = expr;
+          slots = isThree ? [null, null, null] : [null, null];
+          render();
+          return;
+        }
+        if (round.requireSecondWay && canon === firstWayCanon) {
+          callbacks.onRetry(`You already built ${expr} — try different cards or a different operator for Way #2!`);
+          return;
+        }
+
+        solved = true;
+        render();
+        const msg = firstWayExpr
+          ? `Double Forge! ${firstWayExpr} AND ${expr}!`
+          : `Forged! ${expr}!`;
+        callbacks.onCorrect(!hadMistake, msg, {
+          subtype: round.requireSecondWay ? 'two-way-forge' : round.kind,
+          teachBack: firstWayExpr
+            ? `Challenge someone to make ${round.target} two different ways using [${round.cards.join(', ')}]!`
+            : `Ask someone how they would build ${round.target} from the cards [${round.cards.join(', ')}]!`,
+        });
       } else {
         hadMistake = true;
         const diffHint = val < round.target ? `too small (${val} < ${round.target})` : `too big (${val} > ${round.target})`;
