@@ -302,11 +302,19 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   return rounds;
 }
 
+const OP_NAMES = {
+  '+': 'plus',
+  '−': 'minus',
+  '×': 'times',
+};
+
 export function renderRound(container, round, callbacks) {
   const isThree = round.kind === 'three-card';
   let slots = isThree ? [null, null, null] : [null, null]; // card indices into round.cards
+  let activeSlot = 0;
   let op1 = round.defaultOp || '+';
   let op2 = '+';
+  let openOp = null; // null | 1 | 2
   let solved = false;
   let hadMistake = false;
   let firstWayCanon = null;
@@ -315,6 +323,11 @@ export function renderRound(container, round, callbacks) {
   const wrap = document.createElement('div');
   wrap.className = 'forge-stage';
   container.appendChild(wrap);
+
+  function computeStep1() {
+    if (!isThree || slots[0] === null || slots[1] === null) return null;
+    return evalOp(round.cards[slots[0]], op1, round.cards[slots[1]]);
+  }
 
   function computeCurrent() {
     if (slots.some((s) => s === null)) return null;
@@ -333,31 +346,134 @@ export function renderRound(container, round, callbacks) {
     return `(${c1})${op2}${round.cards[slots[2]]}`;
   }
 
+  function nextEmptySlot(startFrom = 0) {
+    for (let offset = 0; offset < slots.length; offset++) {
+      const idx = (startFrom + offset) % slots.length;
+      if (slots[idx] === null) return idx;
+    }
+    return -1;
+  }
+
+  function handleDocClick(e) {
+    if (openOp === null) return;
+    if (!e.target || !e.target.closest('.forge-op-wrap')) {
+      openOp = null;
+      render();
+    }
+  }
+
+  function handleDocKeydown(e) {
+    if (openOp !== null && e.key === 'Escape') {
+      e.preventDefault();
+      openOp = null;
+      render();
+    }
+  }
+
+  document.addEventListener('click', handleDocClick);
+  document.addEventListener('keydown', handleDocKeydown);
+  if (callbacks.registerCleanup) {
+    callbacks.registerCleanup(() => {
+      document.removeEventListener('click', handleDocClick);
+      document.removeEventListener('keydown', handleDocKeydown);
+    });
+  }
+
   function render() {
+    const step1Val = computeStep1();
     const curResult = computeCurrent();
     const usedSet = new Set(slots.filter((x) => x !== null));
+    const hasEmpty = slots.includes(null);
+    if (hasEmpty && slots[activeSlot] !== null) {
+      const firstEmpty = nextEmptySlot(0);
+      if (firstEmpty !== -1) activeSlot = firstEmpty;
+    }
 
     const slotBtn = (idx) => {
       const cardIdx = slots[idx];
       const val = cardIdx !== null ? round.cards[cardIdx] : '?';
-      return `<button type="button" class="forge-slot ${cardIdx !== null ? 'filled' : ''}" data-slot="${idx}" ${solved ? 'disabled' : ''}>${val}</button>`;
+      const isNext = !solved && cardIdx === null && idx === activeSlot;
+      return `<button type="button"
+                      class="forge-slot ${cardIdx !== null ? 'filled' : ''} ${isNext ? 'is-next' : ''}"
+                      data-slot="${idx}"
+                      aria-label="${cardIdx !== null ? `Remove ${val} from slot ${idx + 1}` : `Select empty slot ${idx + 1}`}"
+                      ${solved ? 'disabled' : ''}>${val}</button>`;
     };
 
     const opPicker = (which, activeVal) => {
       if (round.ops.length === 1) {
         return `<span class="forge-op-fixed">${activeVal}</span>`;
       }
+      const isOpen = !solved && openOp === which;
+      const opLabel = OP_NAMES[activeVal] || activeVal;
       return `
-        <div class="forge-op-group" data-op-which="${which}">
-          ${round.ops
-            .map(
-              (op) =>
-                `<button type="button" class="forge-op-btn ${activeVal === op ? 'active' : ''}" data-op="${op}" ${solved ? 'disabled' : ''}>${op}</button>`
-            )
-            .join('')}
+        <div class="forge-op-wrap ${isOpen ? 'is-open' : ''}" data-op-which="${which}">
+          <button type="button"
+                  class="forge-op-trigger ${isOpen ? 'is-open' : ''}"
+                  data-op-toggle="${which}"
+                  aria-haspopup="listbox"
+                  aria-expanded="${isOpen}"
+                  aria-label="Choose operation ${which}, currently ${opLabel}"
+                  ${solved ? 'disabled' : ''}>
+            <span class="forge-op-sym">${activeVal}</span>
+            <span class="forge-op-caret" aria-hidden="true">▾</span>
+          </button>
+          ${
+            isOpen
+              ? `<div class="forge-op-popover" role="listbox" aria-label="Choose operation">
+                   ${round.ops
+                     .map(
+                       (op) =>
+                         `<button type="button"
+                                  class="forge-op-opt ${activeVal === op ? 'active' : ''}"
+                                  role="option"
+                                  aria-selected="${activeVal === op}"
+                                  aria-label="${OP_NAMES[op] || op}"
+                                  data-op-choice="${op}"
+                                  data-op-which="${which}">
+                            ${op}
+                          </button>`
+                     )
+                     .join('')}
+                 </div>`
+              : ''
+          }
         </div>
       `;
     };
+
+    const equationHtml = isThree
+      ? `
+        <div class="forge-equation-card is-three">
+          <div class="forge-expr-row">
+            <div class="forge-paren-group ${step1Val !== null ? 'is-ready' : ''}">
+              <span class="forge-paren" aria-hidden="true">(</span>
+              ${slotBtn(0)}
+              ${opPicker(1, op1)}
+              ${slotBtn(1)}
+              <span class="forge-paren" aria-hidden="true">)</span>
+              <span class="forge-sub-pill ${step1Val !== null ? 'is-filled' : ''}" aria-live="polite">
+                ${step1Val !== null ? `= ${step1Val}` : 'Step 1'}
+              </span>
+            </div>
+            ${opPicker(2, op2)}
+            ${slotBtn(2)}
+            <span class="forge-eq-sign" aria-hidden="true">=</span>
+            <span class="forge-result ${curResult === round.target ? 'match' : ''}" aria-live="polite">${curResult === null ? '?' : curResult}</span>
+          </div>
+        </div>
+      `
+      : `
+        <div class="forge-equation-card is-two">
+          <div class="forge-expr-row">
+            ${slotBtn(0)}
+            ${opPicker(1, op1)}
+            ${slotBtn(1)}
+            <span class="forge-eq-sign" aria-hidden="true">=</span>
+            <span class="forge-result ${curResult === round.target ? 'match' : ''}" aria-live="polite">${curResult === null ? '?' : curResult}</span>
+          </div>
+        </div>
+      `;
 
     wrap.innerHTML = `
       <div class="forge-target-banner">
@@ -373,15 +489,7 @@ export function renderRound(container, round, callbacks) {
             : ''
       }
 
-      <div class="forge-equation-card">
-        ${isThree ? '<span class="forge-paren">(</span>' : ''}
-        ${slotBtn(0)}
-        ${opPicker(1, op1)}
-        ${slotBtn(1)}
-        ${isThree ? `<span class="forge-paren">)</span>${opPicker(2, op2)}${slotBtn(2)}` : ''}
-        <span class="forge-op-fixed">=</span>
-        <span class="forge-result ${curResult === round.target ? 'match' : ''}">${curResult === null ? '?' : curResult}</span>
-      </div>
+      ${equationHtml}
 
       <div class="forge-cards-tray" id="forge-tray">
         ${round.cards
@@ -409,10 +517,13 @@ export function renderRound(container, round, callbacks) {
       btn.addEventListener('click', () => {
         if (solved) return;
         const idx = Number(btn.dataset.cardIdx);
-        const emptySlot = slots.findIndex((s) => s === null);
-        if (emptySlot === -1) return;
+        const targetSlot = slots[activeSlot] === null ? activeSlot : nextEmptySlot(activeSlot);
+        if (targetSlot === -1) return;
         callbacks.playClick();
-        slots[emptySlot] = idx;
+        openOp = null;
+        slots[targetSlot] = idx;
+        const nextSlot = nextEmptySlot(targetSlot + 1);
+        activeSlot = nextSlot !== -1 ? nextSlot : targetSlot;
         render();
       });
     });
@@ -421,35 +532,53 @@ export function renderRound(container, round, callbacks) {
       btn.addEventListener('click', () => {
         if (solved) return;
         const sIdx = Number(btn.dataset.slot);
-        if (slots[sIdx] === null) return;
         callbacks.playClick();
-        slots[sIdx] = null;
+        openOp = null;
+        if (slots[sIdx] !== null) {
+          slots[sIdx] = null;
+        }
+        activeSlot = sIdx;
         render();
       });
     });
 
-    wrap.querySelectorAll('.forge-op-group').forEach((grp) => {
-      const which = Number(grp.dataset.opWhich);
-      grp.querySelectorAll('[data-op]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          if (solved) return;
-          callbacks.playClick();
-          if (which === 1) op1 = btn.dataset.op;
-          else op2 = btn.dataset.op;
-          render();
-        });
+    wrap.querySelectorAll('[data-op-toggle]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (solved) return;
+        const which = Number(btn.dataset.opToggle);
+        callbacks.playClick();
+        openOp = openOp === which ? null : which;
+        render();
+      });
+    });
+
+    wrap.querySelectorAll('[data-op-choice]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (solved) return;
+        const which = Number(btn.dataset.opWhich);
+        const chosenOp = btn.dataset.opChoice;
+        callbacks.playClick();
+        if (which === 1) op1 = chosenOp;
+        else op2 = chosenOp;
+        openOp = null;
+        render();
       });
     });
 
     wrap.querySelector('#btn-forge-clear').addEventListener('click', () => {
       if (solved) return;
       callbacks.playClick();
+      openOp = null;
       slots = isThree ? [null, null, null] : [null, null];
+      activeSlot = 0;
       render();
     });
 
     wrap.querySelector('#btn-forge-check').addEventListener('click', () => {
       if (solved) return;
+      openOp = null;
       const val = computeCurrent();
       if (val === round.target) {
         const expr = isThree
@@ -463,6 +592,7 @@ export function renderRound(container, round, callbacks) {
           firstWayCanon = canon;
           firstWayExpr = expr;
           slots = isThree ? [null, null, null] : [null, null];
+          activeSlot = 0;
           render();
           return;
         }

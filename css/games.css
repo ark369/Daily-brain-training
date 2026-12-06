@@ -1427,22 +1427,78 @@
 
 .forge-equation-card {
   width: 100%;
-  max-width: 680px;
+  max-width: 660px;
   padding: 18px 16px;
   background: var(--surface-subtle);
   border-radius: var(--radius-lg);
   border: 1.5px solid var(--border-soft);
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: visible;
+}
+
+.forge-equation-card.is-three {
+  padding: 18px 16px 38px;
+}
+
+.forge-expr-row {
+  display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  max-width: 100%;
+}
+
+.forge-paren-group {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1.5px solid var(--border-soft);
+  overflow: visible;
+  transition: border-color var(--dur-fast), background-color var(--dur-fast);
+}
+
+.forge-paren-group.is-ready {
+  background: #FFFDF8;
+  border-color: var(--compute-mid);
+}
+
+.forge-sub-pill {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 1px 10px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  background: var(--surface-card);
+  border: 1px solid var(--border-soft);
+  line-height: 1.45;
+  pointer-events: none;
+  transition: background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
+}
+
+.forge-sub-pill.is-filled {
+  background: var(--compute-soft);
+  border-color: var(--compute-mid);
+  color: var(--compute-dark);
 }
 
 .forge-slot {
   min-width: 56px;
   height: 56px;
-  padding: 0 12px;
+  padding: 0 10px;
   border-radius: 14px;
   background: var(--surface-card);
   border: 2.5px dashed var(--border-strong);
@@ -1451,7 +1507,15 @@
   font-weight: 700;
   color: var(--ink-muted);
   cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease-spring), border-color var(--dur-fast), background-color var(--dur-fast);
+  flex-shrink: 0;
+  transition: transform var(--dur-fast) var(--ease-spring), border-color var(--dur-fast), background-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.forge-slot.is-next {
+  border-color: var(--visualize);
+  background: var(--visualize-soft);
+  color: var(--visualize-dark);
+  box-shadow: 0 0 0 3px rgba(46, 150, 144, 0.16);
 }
 
 .forge-slot.filled {
@@ -1468,49 +1532,149 @@
 
 .forge-paren {
   font-family: var(--font-display);
-  font-size: 1.7rem;
+  font-size: 1.65rem;
   font-weight: 600;
   color: var(--ink-muted);
   line-height: 1;
+  user-select: none;
 }
 
-.forge-op-fixed {
+.forge-op-fixed,
+.forge-eq-sign {
   font-family: var(--font-display);
-  font-size: 1.55rem;
+  font-size: 1.5rem;
   font-weight: 700;
   color: var(--ink-secondary);
   padding: 0 2px;
+  flex-shrink: 0;
+  user-select: none;
 }
 
-.forge-op-group {
+.forge-op-wrap {
+  position: relative;
   display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--surface-card);
-  border: 1.5px solid var(--border-soft);
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.forge-op-btn {
-  min-width: 34px;
-  height: 36px;
-  border-radius: 8px;
-  background: transparent;
-  border: 1.5px solid transparent;
-  font-family: var(--font-display);
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: var(--ink-secondary);
+.forge-op-wrap.is-open {
+  z-index: 35;
+}
+
+.forge-op-trigger {
+  position: relative;
+  width: 46px;
+  height: 48px;
+  padding: 0;
+  border-radius: 13px;
+  background: var(--compute-soft);
+  border: 2px solid var(--compute);
+  box-shadow: 0 3px 0 var(--compute-mid);
+  color: var(--compute-dark);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  transition: background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
+  transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast), color var(--dur-fast), box-shadow var(--dur-fast);
 }
 
-.forge-op-btn:hover:not(:disabled) {
+.forge-op-trigger:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--compute-dark);
+}
+
+.forge-op-trigger.is-open {
+  background: var(--compute);
+  border-color: var(--compute-dark);
+  color: #fff;
+  box-shadow: 0 2px 0 var(--compute-dark);
+  transform: translateY(1px);
+}
+
+.forge-op-sym {
+  font-family: var(--font-display);
+  font-size: 1.42rem;
+  font-weight: 700;
+  line-height: 0.95;
+  margin-top: 2px;
+}
+
+.forge-op-caret {
+  font-size: 0.6rem;
+  line-height: 1;
+  margin-top: 1px;
+  opacity: 0.78;
+}
+
+@keyframes forgePopIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-4px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+
+.forge-op-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 16px;
+  background: #FFFFFF;
+  border: 2px solid var(--compute);
+  box-shadow: 0 12px 28px rgba(34, 42, 58, 0.18), 0 3px 8px rgba(34, 42, 58, 0.08);
+  animation: forgePopIn 160ms var(--ease-spring);
+}
+
+.forge-op-popover::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  background: #FFFFFF;
+  border-top: 2px solid var(--compute);
+  border-left: 2px solid var(--compute);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.forge-op-opt {
+  position: relative;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
   background: var(--surface-subtle);
+  border: 1.5px solid var(--border-soft);
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 700;
   color: var(--ink-primary);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
 }
 
-.forge-op-btn.active {
+.forge-op-opt:hover {
+  background: var(--compute-soft);
+  border-color: var(--compute);
+  color: var(--compute-dark);
+  transform: translateY(-1px);
+}
+
+.forge-op-opt.active {
   background: var(--compute);
   border-color: var(--compute-dark);
   color: #fff;
@@ -1518,7 +1682,7 @@
 
 .forge-result {
   min-width: 58px;
-  height: 52px;
+  height: 54px;
   padding: 0 12px;
   border-radius: 14px;
   background: var(--surface-card);
@@ -1529,6 +1693,7 @@
   color: var(--ink-secondary);
   display: inline-grid;
   place-items: center;
+  flex-shrink: 0;
 }
 
 .forge-result.match {
@@ -2024,14 +2189,85 @@
   }
 
   .forge-equation-card {
-    padding: 14px 10px;
-    gap: 7px;
+    padding: 14px 8px;
+  }
+
+  .forge-equation-card.is-three {
+    padding: 12px 6px 34px;
+  }
+
+  .forge-expr-row {
+    gap: 5px;
+  }
+
+  .forge-equation-card.is-three .forge-expr-row {
+    gap: 4px;
+  }
+
+  .forge-paren-group {
+    padding: 4px 5px;
+    gap: 3px;
+    border-radius: 14px;
+  }
+
+  .forge-sub-pill {
+    font-size: 0.72rem;
+    padding: 1px 8px;
   }
 
   .forge-slot {
-    min-width: 46px;
+    min-width: 48px;
     height: 48px;
+    padding: 0 6px;
     font-size: 1.25rem;
+  }
+
+  .forge-equation-card.is-three .forge-slot {
+    width: clamp(36px, 10.6vw, 46px);
+    min-width: 0;
+    height: 44px;
+    padding: 0 2px;
+    border-radius: 11px;
+    font-size: clamp(1.06rem, 3.8vw, 1.22rem);
+  }
+
+  .forge-paren {
+    font-size: 1.25rem;
+  }
+
+  .forge-eq-sign {
+    font-size: 1.18rem;
+    padding: 0 1px;
+  }
+
+  .forge-op-trigger {
+    width: 42px;
+    height: 44px;
+  }
+
+  .forge-equation-card.is-three .forge-op-trigger {
+    width: clamp(32px, 9.2vw, 40px);
+    height: 40px;
+    border-radius: 10px;
+  }
+
+  .forge-equation-card.is-three .forge-op-sym {
+    font-size: 1.18rem;
+  }
+
+  .forge-result {
+    min-width: 48px;
+    height: 46px;
+    padding: 0 8px;
+    font-size: 1.25rem;
+  }
+
+  .forge-equation-card.is-three .forge-result {
+    min-width: clamp(40px, 11.5vw, 50px);
+    height: 44px;
+    padding: 0 5px;
+    border-radius: 11px;
+    font-size: clamp(1.04rem, 3.6vw, 1.22rem);
   }
 
   .forge-num-card {
