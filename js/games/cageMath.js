@@ -281,7 +281,7 @@ function makeCageRound(tier, forcedSize = null) {
     4: { size: forcedSize || 5, ops: ['+', '−', '×', '÷'], minFree: 0, maxFree: 1, maxCage: 3, requireOps: ['×', '÷'] },
   }[tier];
 
-  for (let attempt = 0; attempt < 260; attempt++) {
+  for (let attempt = 0; attempt < 480; attempt++) {
     const solution = makeRandomLatinSquare(cfg.size);
     const { cages: rawCages, freebies } = partitionGridIntoCages(
       cfg.size,
@@ -331,11 +331,13 @@ function makeCageRound(tier, forcedSize = null) {
     };
   }
 
-  // Deterministic guaranteed-unique fallback (3×3 or 4×4)
+  // Deterministic guaranteed-unique fallback (mathematically verified countCageSolutions === 1)
   const fbSol =
     cfg.size === 3
       ? [[1, 2, 3], [2, 3, 1], [3, 1, 2]]
-      : [[1, 2, 3, 4], [2, 1, 4, 3], [3, 4, 1, 2], [4, 3, 2, 1]];
+      : tier <= 2
+        ? [[3, 2, 4, 1], [4, 1, 3, 2], [2, 4, 1, 3], [1, 3, 2, 4]]
+        : [[1, 4, 2, 3], [3, 2, 1, 4], [4, 1, 3, 2], [2, 3, 4, 1]];
   const fbCages =
     cfg.size === 3
       ? [
@@ -346,17 +348,27 @@ function makeCageRound(tier, forcedSize = null) {
           { id: 4, cells: [[1, 2], [2, 2]], op: '+', target: 3, label: '3+' },
           { id: 5, cells: [[2, 1]], op: '', target: 1, label: '1' },
         ]
-      : [
-          { id: 0, cells: [[0, 0]], op: '', target: 1, label: '1' },
-          { id: 1, cells: [[0, 1], [0, 2]], op: '×', target: 6, label: '6×' },
-          { id: 2, cells: [[0, 3], [1, 3]], op: '+', target: 7, label: '7+' },
-          { id: 3, cells: [[1, 0], [1, 1]], op: '−', target: 1, label: '1−' },
-          { id: 4, cells: [[1, 2], [2, 2]], op: '÷', target: 4, label: '4÷' },
-          { id: 5, cells: [[2, 0], [3, 0]], op: '+', target: 7, label: '7+' },
-          { id: 6, cells: [[2, 1], [3, 1]], op: '×', target: 12, label: '12×' },
-          { id: 7, cells: [[2, 3], [3, 3]], op: '÷', target: 2, label: '2÷' },
-          { id: 8, cells: [[3, 2]], op: '', target: 2, label: '2' },
-        ];
+      : tier <= 2
+        ? [
+            { id: 0, cells: [[3, 1]], op: '', target: 3, label: '3' },
+            { id: 1, cells: [[3, 0]], op: '', target: 1, label: '1' },
+            { id: 2, cells: [[2, 2], [2, 3]], op: '+', target: 4, label: '4+' },
+            { id: 3, cells: [[1, 0], [2, 0]], op: '−', target: 2, label: '2−' },
+            { id: 4, cells: [[0, 0], [0, 1]], op: '−', target: 1, label: '1−' },
+            { id: 5, cells: [[0, 3], [1, 3]], op: '+', target: 3, label: '3+' },
+            { id: 6, cells: [[1, 1], [2, 1]], op: '+', target: 5, label: '5+' },
+            { id: 7, cells: [[3, 2], [3, 3]], op: '−', target: 2, label: '2−' },
+            { id: 8, cells: [[0, 2], [1, 2]], op: '+', target: 7, label: '7+' },
+          ]
+        : [
+            { id: 0, cells: [[2, 1], [3, 1], [3, 2]], op: '×', target: 12, label: '12×' },
+            { id: 1, cells: [[1, 3], [2, 3]], op: '×', target: 8, label: '8×' },
+            { id: 2, cells: [[3, 3]], op: '', target: 1, label: '1' },
+            { id: 3, cells: [[1, 2], [2, 2]], op: '×', target: 3, label: '3×' },
+            { id: 4, cells: [[0, 2], [0, 3]], op: '+', target: 5, label: '5+' },
+            { id: 5, cells: [[1, 0], [2, 0], [3, 0]], op: '×', target: 24, label: '24×' },
+            { id: 6, cells: [[0, 0], [0, 1], [1, 1]], op: '+', target: 7, label: '7+' },
+          ];
   return {
     kind: 'cage-math',
     tier,
