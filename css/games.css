@@ -1146,9 +1146,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 7px;
   text-align: center;
   line-height: 1.2;
   word-break: break-word;
+}
+
+.wc-cue-emoji {
+  font-size: 1.25em;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.choice-btn.has-wc-cue {
+  flex-direction: row;
+  gap: 8px;
 }
 
 .analogy-word.pair-mate {

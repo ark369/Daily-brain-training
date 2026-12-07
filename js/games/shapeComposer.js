@@ -142,7 +142,7 @@ function makeCubeNetValidRound(tier = 3) {
     signature: `netv:${pick.name}:${isValid}`,
     cells,
     isValid,
-    prompt: 'Does this flat paper fold into a 3D cube?',
+    prompt: 'Does this fold into a cube?',
     speakPrompt: 'Imagine folding these six squares along the dotted lines. Does this flat net fold into a closed 3D cube?',
     strategyTip: isValid
       ? 'Pick a middle square as the bottom floor, then fold each flap up 90° to see if all 4 walls and the lid land in unique spots!'
@@ -170,7 +170,7 @@ function makeCubeNetOppositeRound(tier = 3) {
     faceLabels,
     answer: answerLetter,
     options,
-    prompt: 'Fold into a cube! Which letter is opposite ★?',
+    prompt: 'Which letter is opposite ★?',
     speakPrompt: 'Imagine folding this net into a 3D cube with the star as the bottom face. Which letter lands directly on top, opposite the star?',
     strategyTip: 'Hold the ★ flat on the table as the BOTTOM face! Every face touching ★ folds up to become a side wall — the face opposite ★ is the LID on top!',
   };
@@ -293,8 +293,8 @@ function makeTileFitRound(tier) {
         pieces: placed,
         allowRotate,
         prompt: allowRotate
-          ? 'Rotate & fit all pieces to fill the shape!'
-          : 'Fill the outline with the puzzle pieces!',
+          ? 'Rotate & fit pieces into the outline!'
+          : 'Fill the outline with pieces!',
         speakPrompt: allowRotate
           ? 'Select each colorful puzzle piece, turn it if you need to, and snap it inside the outline to fill every square!'
           : 'Tap a colorful piece below, then tap the empty board squares to fill the whole shape!',
@@ -315,7 +315,7 @@ function makeTileFitRound(tier) {
       { id: 1, cells: [[0, 0], [0, 1], [1, 1]], color: PIECE_COLORS[1] },
     ],
     allowRotate: false,
-    prompt: 'Fill the outline with the puzzle pieces!',
+    prompt: 'Fill the outline with pieces!',
     speakPrompt: 'Tap a piece below and place it onto the outline to fill every square!',
     strategyTip: 'Fit one L-piece into the left corner, then drop the second piece into the remaining space!',
   };
@@ -565,7 +565,6 @@ export function renderRound(container, round, callbacks) {
   const card = document.createElement('div');
   card.className = 'word-stage-card';
   card.innerHTML = `
-    <span class="game-pillar-tag visualize">${round.kind === 'cube-net-valid' ? '3D Cube Net Test' : '3D Opposite Face'}</span>
     <div id="net-svg-slot">${renderCubeNetSvg(round.cells, round.faceLabels || null)}</div>
     <div id="net-fold-caption" class="net-fold-caption" hidden></div>
     <div id="net-fold-slot"></div>
@@ -577,11 +576,11 @@ export function renderRound(container, round, callbacks) {
     const cap = card.querySelector('#net-fold-caption');
     const badgeSlot = card.querySelector('#net-fold-slot');
     const steps = [
-      { step: 1, text: '1/3 · Pin the Gold BASE flat on the table…' },
+      { step: 1, text: '1/3 · Pin the Gold BASE flat…' },
       { step: 2, text: '2/3 · Fold the Teal WALLS up 90°…' },
       {
         step: 3,
-        text: isValid ? '3/3 · Close the Green TOP LID cleanly!' : '3/3 · Two flaps collide on the same 3D spot!',
+        text: isValid ? '3/3 · Green TOP LID closes cleanly!' : '3/3 · Two flaps collide on the same spot!',
       },
     ];
     if (cap) cap.hidden = false;
@@ -602,8 +601,8 @@ export function renderRound(container, round, callbacks) {
 
   if (round.kind === 'cube-net-valid') {
     const opts = [
-      { key: true, label: '✓ Yes — Folds into a Cube!' },
-      { key: false, label: '✕ No — Faces Collide!' },
+      { key: true, label: '✓ Yes — Makes a Cube' },
+      { key: false, label: '✕ No — Faces Collide' },
     ];
     opts.forEach((opt) => {
       const btn = document.createElement('button');
@@ -778,9 +777,9 @@ function renderTileFitRound(container, round, callbacks) {
 
     const helperMsg =
       filledCount > 0 && !solved
-        ? 'Tap any placed piece on the board to lift it back up.'
+        ? 'Tap a placed piece to lift it'
         : round.allowRotate && !solved
-          ? 'Tap Rotate (or press R) to turn a piece.'
+          ? 'Tap Rotate (or R) to turn'
           : '';
 
     wrap.innerHTML = `
@@ -790,10 +789,10 @@ function renderTileFitRound(container, round, callbacks) {
       <div class="rotate-controls">
         ${
           round.allowRotate
-            ? `<button type="button" class="btn btn-secondary" id="btn-comp-rot" ${selectedId === null || solved ? 'disabled' : ''}>↻ Rotate Piece</button>`
+            ? `<button type="button" class="btn btn-secondary" id="btn-comp-rot" ${selectedId === null || solved ? 'disabled' : ''}>↻ Rotate</button>`
             : ''
         }
-        <button type="button" class="btn btn-secondary" id="btn-comp-reset" ${filledCount === 0 || solved ? 'disabled' : ''}>Reset Board</button>
+        <button type="button" class="btn btn-secondary" id="btn-comp-reset" ${filledCount === 0 || solved ? 'disabled' : ''}>Reset</button>
       </div>
     `;
 

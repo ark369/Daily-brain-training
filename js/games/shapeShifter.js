@@ -112,9 +112,7 @@ function generateMirrorRound(tier, preferredAxis = null) {
       cols: size,
       leftGrid: grid,
       expectedRight: expectedLower,
-      prompt: isAnti
-        ? 'Paint the mirror reflection across the slanted diagonal line!'
-        : 'Paint the mirror reflection across the diagonal line!',
+      prompt: 'Paint the diagonal reflection!',
       speakPrompt:
         'Tap the squares across the diagonal mirror line to paint the exact reflection of the teal pattern!',
       strategyTip: isAnti
@@ -157,8 +155,8 @@ function generateMirrorRound(tier, preferredAxis = null) {
     expectedRight,
     prompt:
       axis === 'horizontal'
-        ? 'Paint the upside-down mirror reflection below the line!'
-        : 'Paint the mirror reflection on the right side!',
+        ? 'Paint the mirror below the line!'
+        : 'Paint the mirror on the right!',
     speakPrompt:
       axis === 'horizontal'
         ? 'Tap squares in the bottom grid to reflect the teal pattern across the horizontal mirror line!'
@@ -244,9 +242,9 @@ function generateRotateRound(tier, preferredShape = null) {
     startCells,
     prompt: predictFirst
       ? canBeFlipped
-        ? 'Rotate in your head! Which turn matches the target — or is it a flipped impostor?'
-        : 'Rotate in your head! Which turn makes your piece match the target?'
-      : 'Turn your shape until it matches the target!',
+        ? 'Which turn matches — or is it flipped?'
+        : 'Which turn matches the target?'
+      : 'Turn your piece to match!',
     speakPrompt: predictFirst
       ? 'Imagine turning your orange piece in your head! Which turn makes it match the teal target?'
       : 'Use the turn buttons to spin your shape until it points the exact same way as the target!',
@@ -404,7 +402,7 @@ function renderDiagonalMirrorRound(container, round, callbacks) {
   const checkBtn = document.createElement('button');
   checkBtn.type = 'button';
   checkBtn.className = 'btn btn-primary';
-  checkBtn.textContent = 'Check Diagonal Mirror!';
+  checkBtn.textContent = 'Check Mirror';
   checkBtn.addEventListener('click', () => {
     if (solved) return;
     let painted = 0;
@@ -512,7 +510,7 @@ function renderMirrorRound(container, round, callbacks) {
   const checkBtn = document.createElement('button');
   checkBtn.type = 'button';
   checkBtn.className = 'btn btn-primary';
-  checkBtn.textContent = 'Check My Mirror!';
+  checkBtn.textContent = 'Check Mirror';
   checkBtn.addEventListener('click', () => {
     if (solved) return;
     let painted = 0;
@@ -585,13 +583,13 @@ function renderPredictRotateRound(container, round, callbacks) {
   const targetBox = document.createElement('div');
   targetBox.className = 'shape-box';
   targetBox.innerHTML = `
-    <span class="shape-box-label">Target Shape</span>
+    <span class="shape-box-label">Target</span>
     <div>${renderPolyominoSvg(round.targetCells, '#2E9690', '#1E6863', false)}</div>
   `;
 
   const playerBox = document.createElement('div');
   playerBox.className = 'shape-box';
-  playerBox.innerHTML = `<span class="shape-box-label">Your Piece (Rotate Mentally!)</span>`;
+  playerBox.innerHTML = `<span class="shape-box-label">Your Piece</span>`;
 
   const rotator = document.createElement('div');
   rotator.className = 'shape-rotator';
@@ -686,7 +684,7 @@ function renderLiveRotateRound(container, round, callbacks) {
   const targetBox = document.createElement('div');
   targetBox.className = 'shape-box';
   targetBox.innerHTML = `
-    <span class="shape-box-label">Target Shape</span>
+    <span class="shape-box-label">Target</span>
     <div>${renderPolyominoSvg(round.targetCells, '#2E9690', '#1E6863', false)}</div>
   `;
 

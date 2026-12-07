@@ -319,8 +319,8 @@ function makeCageRound(tier, forcedSize = null) {
       signature: sig,
       prompt:
         tier === 1
-          ? 'Place 1–3 in each row & column so boxes add up!'
-          : `Use 1–${cfg.size} once per row & column to match each cage!`,
+          ? 'Fill 1–3 in each row & column!'
+          : `Fill 1–${cfg.size} to match each cage!`,
       speakPrompt: `Fill each row and column with numbers one through ${cfg.size} without repeats, so every bold math cage equals its clue!`,
       strategyTip:
         tier === 1
@@ -379,8 +379,8 @@ function makeCageRound(tier, forcedSize = null) {
     signature: `cm-fb-${tier}-${cfg.size}`,
     prompt:
       tier === 1
-        ? 'Place 1–3 in each row & column so boxes add up!'
-        : `Use 1–${fbSol.length} once per row & column to match each cage!`,
+        ? 'Fill 1–3 in each row & column!'
+        : `Fill 1–${fbSol.length} to match each cage!`,
     speakPrompt: `Fill each row and column with numbers one through ${fbSol.length} without repeats!`,
     strategyTip: 'Place the single-box freebie numbers first!',
   };

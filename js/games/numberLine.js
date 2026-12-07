@@ -154,7 +154,7 @@ function makeRoundForTier(tier, idx, stage = 1) {
           landmarks: max === 10 ? [0, 5, 10] : [0, 5, 10, 15, 20],
           displayMode: 'int',
           targetLabel: `${start} − ${hop}`,
-          prompt: `Start at ${start} and hop BACK ${hop}!`,
+          prompt: `Start at ${start}, hop −${hop}!`,
           speakPrompt: `Start at ${start} and hop backward ${hop}. Tap Hop Back or place the frog where it lands!`,
           strategyTip: `Count backward aloud as you hop left from ${start}: ${Array.from({ length: hop }, (_, i) => start - i - 1).join(', ')}!`,
         };
@@ -176,7 +176,7 @@ function makeRoundForTier(tier, idx, stage = 1) {
         landmarks: max === 10 ? [0, 5, 10] : [0, 5, 10, 15, 20],
         displayMode: 'int',
         targetLabel: `${start} + ${hop}`,
-        prompt: `Start at ${start} and hop forward ${hop}!`,
+        prompt: `Start at ${start}, hop +${hop}!`,
         speakPrompt: `Start at ${start} and hop forward ${hop}. Tap where the frog lands!`,
         strategyTip: `Count on aloud as you hop from ${start}: ${Array.from({ length: hop }, (_, i) => start + i + 1).join(', ')}!`,
       };
@@ -196,7 +196,7 @@ function makeRoundForTier(tier, idx, stage = 1) {
       landmarks: max === 10 ? [0, 5, 10] : [0, 5, 10, 15, 20],
       displayMode: 'int',
       targetLabel: String(target),
-      prompt: `Place the frog right on ${target}!`,
+      prompt: `Land the frog on ${target}!`,
       speakPrompt: `Tap or hop the frog to land right on the number ${target}!`,
       strategyTip:
         max === 10
@@ -223,7 +223,7 @@ function makeRoundForTier(tier, idx, stage = 1) {
         landmarks: [0, 500, 1000],
         displayMode: 'int',
         targetLabel: String(target),
-        prompt: `Estimate where ${target} belongs between 0 and 1000!`,
+        prompt: `Place ${target} on the line!`,
         speakPrompt: `Place the frog where ${target} belongs between zero and one thousand.`,
         strategyTip: 'Think of 250 (a quarter), 500 (halfway), and 750 (three-quarters) as giant landmarks!',
       };
@@ -249,7 +249,7 @@ function makeRoundForTier(tier, idx, stage = 1) {
           landmarks: [0, 50, 100],
           displayMode: 'int',
           targetLabel: `${start} − ${hop}`,
-          prompt: `Start at ${start} and jump BACK −${hop}!`,
+          prompt: `Start at ${start}, jump −${hop}!`,
           speakPrompt: `Start at ${start} and jump backward ${hop} on the number line to 100.`,
           strategyTip: `Subtract the tens first, then the ones! Jumping backward moves LEFT toward 0.`,
         };
@@ -271,7 +271,7 @@ function makeRoundForTier(tier, idx, stage = 1) {
         landmarks: [0, 50, 100],
         displayMode: 'int',
         targetLabel: `${start} + ${hop}`,
-        prompt: `Start at ${start} and jump +${hop}!`,
+        prompt: `Start at ${start}, jump +${hop}!`,
         speakPrompt: `Start at ${start} and jump forward ${hop} on the number line to 100.`,
         strategyTip: 'First add the tens, then the ones! Remember 50 sits right in the middle of 0 and 100.',
       };
@@ -291,7 +291,7 @@ function makeRoundForTier(tier, idx, stage = 1) {
       landmarks: [0, 50, 100],
       displayMode: 'int',
       targetLabel: String(target),
-      prompt: `Estimate where ${target} belongs between 0 and 100!`,
+      prompt: `Place ${target} on the line!`,
       speakPrompt: `Move the frog to estimate where ${target} belongs between 0 and 100.`,
       strategyTip: 'Use 25 (a quarter), 50 (halfway), and 75 (three-quarters) as mental benchmarks!',
     };
@@ -314,7 +314,7 @@ function makeRoundForTier(tier, idx, stage = 1) {
       landmarks: item.max === 2 ? [0, 1, 2] : [0, 1],
       displayMode: 'decimal',
       targetLabel: item.label,
-      prompt: `Place the frog at ${item.label} on the number line!`,
+      prompt: `Land the frog on ${item.label}!`,
       speakPrompt: `Place the frog at ${item.label} on the number line.`,
       strategyTip: item.tip,
     };
@@ -359,7 +359,7 @@ function makeRoundForTier(tier, idx, stage = 1) {
       landmarks: [-15, -10, -5, 0, 5, 10, 15],
       displayMode: 'int',
       targetLabel: `${fmtN(start)} ${actualHop >= 0 ? '+' : '−'} ${Math.abs(actualHop)}`,
-      prompt: `Start at ${fmtN(start)} and move ${sign}!`,
+      prompt: `Start at ${fmtN(start)}, move ${sign}!`,
       speakPrompt: `Start at ${start < 0 ? `negative ${Math.abs(start)}` : start} and move ${actualHop >= 0 ? 'right' : 'left'} ${Math.abs(actualHop)}.`,
       strategyTip:
         actualHop >= 0
@@ -385,7 +385,7 @@ function makeRoundForTier(tier, idx, stage = 1) {
       landmarks: [-2, -1, 0, 1, 2],
       displayMode: 'decimal',
       targetLabel: item.label,
-      prompt: `Place the frog at ${item.label} on the number line!`,
+      prompt: `Land the frog on ${item.label}!`,
       speakPrompt: `Place the frog at ${item.label} between negative two and positive two.`,
       strategyTip: item.tip,
     };
@@ -407,7 +407,7 @@ function makeRoundForTier(tier, idx, stage = 1) {
     landmarks: [0, 50, 100],
     displayMode: 'percent',
     targetLabel: `${conv.label} → ?%`,
-    prompt: `Convert ${conv.label} to a percent and land the frog!`,
+    prompt: `Land on ${conv.label} as a %!`,
     speakPrompt: `Convert ${conv.label} to a percent and place the frog between zero percent and one hundred percent.`,
     strategyTip: conv.tip,
   };
@@ -621,14 +621,11 @@ export function renderRound(container, round, callbacks) {
     frogEl.setAttribute('transform', `translate(${valToX(currentVal)}, ${lineY - 22})`);
     svgEl.setAttribute('aria-valuenow', String(currentVal));
     if (round.showAllTicks) {
-      readout.textContent = `Frog is on: ${formatVal(currentVal, round.displayMode)}`;
+      readout.textContent = `Frog: ${formatVal(currentVal, round.displayMode)}`;
     } else if (activePartitions > 0) {
-      readout.textContent =
-        round.displayMode === 'percent'
-          ? `Cut 0%–100% into ${activePartitions} equal parts · Drag or tap to place the frog`
-          : `Cut into ${activePartitions} equal parts per whole · Drag or tap to place the frog`;
+      readout.textContent = `Split into ${activePartitions} equal parts`;
     } else {
-      readout.textContent = 'Drag or tap anywhere on the line to place the frog';
+      readout.textContent = 'Drag or tap the line';
     }
   }
 
@@ -695,7 +692,7 @@ export function renderRound(container, round, callbacks) {
     partBar = document.createElement('div');
     partBar.className = 'nl-partition-bar';
     const cuts = [2, 3, 4, 5, 6, 8, 10];
-    partBar.innerHTML = `<span class="nl-part-label">${round.displayMode === 'percent' ? 'Cut 0%–100% into:' : 'Cut each whole into:'}</span>`;
+    partBar.innerHTML = `<span class="nl-part-label">Split:</span>`;
     cuts.forEach((n) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -723,7 +720,8 @@ export function renderRound(container, round, callbacks) {
     hopBackBtn.type = 'button';
     hopBackBtn.className = 'btn btn-secondary';
     hopBackBtn.style.minHeight = '46px';
-    hopBackBtn.textContent = '← Hop Back 1';
+    hopBackBtn.textContent = '← −1';
+    hopBackBtn.setAttribute('aria-label', 'Hop back 1');
     hopBackBtn.addEventListener('click', () => {
       if (solved) return;
       currentVal = Math.max(round.min, currentVal - 1);
@@ -738,7 +736,8 @@ export function renderRound(container, round, callbacks) {
     hopFwdBtn.type = 'button';
     hopFwdBtn.className = 'btn btn-secondary';
     hopFwdBtn.style.minHeight = '46px';
-    hopFwdBtn.textContent = 'Hop Forward 1 →';
+    hopFwdBtn.textContent = '+1 →';
+    hopFwdBtn.setAttribute('aria-label', 'Hop forward 1');
     hopFwdBtn.addEventListener('click', () => {
       if (solved) return;
       currentVal = Math.min(round.max, currentVal + 1);
@@ -756,11 +755,11 @@ export function renderRound(container, round, callbacks) {
     guideBtn.type = 'button';
     guideBtn.className = 'btn btn-secondary';
     guideBtn.style.minHeight = '44px';
-    guideBtn.textContent = 'Show Equal Helper Ticks';
+    guideBtn.textContent = 'Helper Ticks';
     guideBtn.addEventListener('click', () => {
       showGuides = !showGuides;
       callbacks.playClick();
-      guideBtn.textContent = showGuides ? 'Hide Helper Ticks' : 'Show Equal Helper Ticks';
+      guideBtn.textContent = showGuides ? 'Hide Ticks' : 'Helper Ticks';
       updateDisplay(solved);
     });
     actions.appendChild(guideBtn);
@@ -769,7 +768,7 @@ export function renderRound(container, round, callbacks) {
   const checkBtn = document.createElement('button');
   checkBtn.type = 'button';
   checkBtn.className = 'btn btn-primary';
-  checkBtn.textContent = 'Land Frog Here!';
+  checkBtn.textContent = 'Land Frog';
   checkBtn.addEventListener('click', () => {
     if (solved) return;
     const diff = Math.abs(currentVal - round.target);

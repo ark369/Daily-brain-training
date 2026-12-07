@@ -707,8 +707,8 @@ export function generateSession(tier = 1, profile = null, skill = null) {
       wordKey: `sd:${item.id}`,
       shuffledOptions,
       prompt: isInf
-        ? 'Case File Mystery! Read the clues and solve the inference!'
-        : 'Read the mini-story and pick the missing word!',
+        ? 'Solve the case from the clues!'
+        : 'Pick the missing word!',
       speakPrompt: isInf
         ? `${item.title}. ${item.sentences.join(' ')} Question: ${item.question} Choices: ${shuffledOptions.join(', ')}.`
         : `${item.title}. ${item.before} blank ${item.after}. Choices: ${shuffledOptions.join(', ')}.`,
@@ -748,8 +748,8 @@ export function renderRound(container, round, callbacks) {
   if (round.kind === 'inference') {
     card.innerHTML = `
       <div class="sd-case-head">
-        <span class="game-pillar-tag wordcraft">🔎 Case File · ${round.title}</span>
-        <span class="sd-evidence-pill" id="sd-ev-pill" hidden>★ Key Evidence Highlighted</span>
+        <span class="game-pillar-tag wordcraft">🔎 ${round.title}</span>
+        <span class="sd-evidence-pill" id="sd-ev-pill" hidden>★ Key Evidence</span>
       </div>
       <p class="story-body sd-case-body">
         ${round.sentences

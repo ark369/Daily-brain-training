@@ -48,7 +48,7 @@ function makeBondRound() {
     cards,
     sampleSolution: `${a} + ${b} = ${target}`,
     signature: `tf1:${target}:${a}+${b}`,
-    prompt: `Pick 2 cards that ADD up to ${target}!`,
+    prompt: `Add 2 cards to make ${target}!`,
     speakPrompt: `Pick two number cards that add up to ${target}!`,
     strategyTip: `Pick one card and count on to ${target} — see if the number you need is sitting in the tray!`,
   };
@@ -69,7 +69,7 @@ function makeAddSubRound() {
       cards,
       sampleSolution: `${a} − ${b} = ${target}`,
       signature: `tf2:sub:${target}:${a}-${b}`,
-      prompt: `Use 2 cards (+ or −) to forge ${target}!`,
+      prompt: `Use 2 cards (+ or −) for ${target}!`,
       speakPrompt: `Combine two number cards with plus or minus to make ${target}!`,
       strategyTip: `Can two smaller cards add up to ${target}, or can you subtract a smaller card from a bigger card?`,
     };
@@ -86,7 +86,7 @@ function makeAddSubRound() {
     cards,
     sampleSolution: `${a} + ${b} = ${target}`,
     signature: `tf2:add:${target}:${Math.min(a, b)}+${Math.max(a, b)}`,
-    prompt: `Use 2 cards (+ or −) to forge ${target}!`,
+    prompt: `Use 2 cards (+ or −) for ${target}!`,
     speakPrompt: `Combine two number cards with plus or minus to make ${target}!`,
     strategyTip: `Look at the ones digits first! Which two cards have ones digits that combine to make ${target % 10}?`,
   };
@@ -105,7 +105,7 @@ function makeFactorRound() {
     cards,
     sampleSolution: `${a} × ${b} = ${target}`,
     signature: `tf3:fac:${target}:${Math.min(a, b)}x${Math.max(a, b)}`,
-    prompt: `Factor Forge! Pick 2 cards that MULTIPLY to ${target}!`,
+    prompt: `Multiply 2 cards to make ${target}!`,
     speakPrompt: `Factor forge! Pick two cards that multiply together to equal ${target}.`,
     strategyTip: `Test the cards one by one: which card divides evenly into ${target}?`,
   };
@@ -128,7 +128,7 @@ function makeThreeCardRound(tier, preferredPattern = null) {
         cards,
         sampleSolution: `(${a} + ${b}) × ${c} = ${target}`,
         signature: `tf4:am:${target}:${Math.min(a, b)}+${Math.max(a, b)}x${c}`,
-        prompt: `Forge ${target} using 3 cards!`,
+        prompt: `Use 3 cards to make ${target}!`,
         speakPrompt: `Build a three-card expression using parentheses and plus, minus, or times to make ${target}!`,
         strategyTip: `Check which card divides evenly into ${target} — then add two cards inside the parentheses to make the other factor!`,
       };
@@ -148,7 +148,7 @@ function makeThreeCardRound(tier, preferredPattern = null) {
         cards,
         sampleSolution: `(${a} − ${b}) × ${c} = ${target}`,
         signature: `tf4:sm:${target}:${a}-${b}x${c}`,
-        prompt: `Forge ${target} using 3 cards!`,
+        prompt: `Use 3 cards to make ${target}!`,
         speakPrompt: `Build a three-card expression using parentheses and plus, minus, or times to make ${target}!`,
         strategyTip: `Find a factor of ${target} on the outside, then subtract two cards inside the parentheses to build the other factor!`,
       };
@@ -169,7 +169,7 @@ function makeThreeCardRound(tier, preferredPattern = null) {
       cards,
       sampleSolution: `(${a} × ${b}) ${op2} ${c} = ${target}`,
       signature: `tf4:ms:${target}:${Math.min(a, b)}x${Math.max(a, b)}${op2}${c}`,
-      prompt: `Forge ${target} using 3 cards!`,
+      prompt: `Use 3 cards to make ${target}!`,
       speakPrompt: `Build a three-card equation using plus, minus, or times to make ${target}!`,
       strategyTip: `Try multiplying two cards to land close to ${target}, then add or subtract the third card!`,
     };
@@ -192,7 +192,7 @@ function makeThreeCardRound(tier, preferredPattern = null) {
     cards,
     sampleSolution: `(${a} × ${b}) ${actualOp2} ${c} = ${target}`,
     signature: `tf3c:${target}:${Math.min(a, b)}x${Math.max(a, b)}${actualOp2}${c}`,
-    prompt: `Forge ${target} using 3 cards!`,
+    prompt: `Use 3 cards to make ${target}!`,
     speakPrompt: `Build a three-card equation using plus, minus, or times to make ${target}!`,
     strategyTip: `Try multiplying two cards to get CLOSE to ${target}, then add or subtract the third card to land right on it!`,
   };
@@ -491,9 +491,9 @@ export function renderRound(container, round, callbacks) {
 
       ${
         firstWayExpr
-          ? `<div class="forge-first-way animate-pop">✓ Way 1: <strong>${firstWayExpr}</strong> — Now forge <strong>${round.target}</strong> a DIFFERENT way!</div>`
+          ? `<div class="forge-first-way animate-pop">✓ Way 1: <strong>${firstWayExpr}</strong> — Now find Way #2!</div>`
           : round.requireSecondWay
-            ? `<div class="forge-multi-badge">✨ Flex Challenge: Find 2 different equations for ${round.target}!</div>`
+            ? `<div class="forge-multi-badge">✨ Find 2 different ways!</div>`
             : ''
       }
 
@@ -514,7 +514,7 @@ export function renderRound(container, round, callbacks) {
       </div>
 
       <div class="rotate-controls">
-        <button type="button" class="btn btn-secondary" id="btn-forge-clear" ${usedSet.size === 0 || solved ? 'disabled' : ''}>Clear Cards</button>
+        <button type="button" class="btn btn-secondary" id="btn-forge-clear" ${usedSet.size === 0 || solved ? 'disabled' : ''}>Clear</button>
         <button type="button" class="btn btn-primary" id="btn-forge-check" ${curResult === null || solved ? 'disabled' : ''}>
           ${firstWayExpr ? 'Forge Way #2!' : 'Forge It!'}
         </button>

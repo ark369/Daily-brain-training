@@ -26,7 +26,7 @@ const mOpp = (id, targetWord, answer, distractors, tip) => ({
   kind: 'choice',
   subkind: 'opposite',
   badge: 'Opposites',
-  prompt: 'Find the opposite word!',
+  prompt: 'Find the opposite!',
   targetWord,
   options: [answer, ...distractors],
   answer,
@@ -38,7 +38,7 @@ const mSyn = (id, targetWord, answer, distractors, tip) => ({
   kind: 'choice',
   subkind: 'synonym',
   badge: 'Same Meaning',
-  prompt: 'Find the word with almost the same meaning!',
+  prompt: 'Find the matching meaning!',
   targetWord,
   options: [answer, ...distractors],
   answer,
@@ -50,8 +50,8 @@ const mOdd = (id, answer, groupItems, tip) => ({
   kind: 'choice',
   subkind: 'odd',
   badge: 'Odd One Out',
-  prompt: 'Spot the one that does NOT belong!',
-  cardHint: '3 belong together · 1 does not',
+  prompt: 'Which one does NOT belong?',
+  cardHint: '3 belong · 1 does not',
   options: [answer, ...groupItems],
   answer,
   tip,
@@ -62,7 +62,7 @@ const mAnalogy = (id, a1, a2, b1, answer, distractors, tip) => ({
   kind: 'choice',
   subkind: 'analogy',
   badge: 'Word Pair',
-  prompt: 'Complete the matching word pair!',
+  prompt: 'Complete the word pair!',
   pairA: [a1, a2],
   pairBLeft: b1,
   options: [answer, ...distractors],
@@ -74,7 +74,7 @@ const mLadder = (id, directionLabel, ordered, labels, tip) => ({
   id,
   kind: 'ladder',
   badge: 'Shades of Meaning',
-  prompt: 'Arrange the words in order!',
+  prompt: 'Put the words in order!',
   directionLabel,
   ordered,
   labels,
@@ -86,7 +86,7 @@ const mSent = (id, badge, sentenceBefore, sentenceAfter, answer, distractors, ti
   kind: 'choice',
   subkind: 'sentence',
   badge,
-  prompt: 'Choose the word that fits best!',
+  prompt: 'Pick the word that fits!',
   sentenceBefore,
   sentenceAfter,
   options: [answer, ...distractors],
@@ -435,18 +435,71 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   });
 }
 
+// Pure-UI visual picture cues for Tier 1 (ages 5–6) so early readers get instant concrete anchors
+const TIER1_VISUAL_CUES = {
+  hot: '🔥', cold: '🧊', warm: '☕', sunny: '☀️', red: '🔴',
+  fast: '⚡', slow: '🐢', quick: '💨', tall: '🦒', loud: '📢',
+  day: '☀️', night: '🌙', morning: '🌅', cloud: '☁️', play: '🎈',
+  full: '🥛', empty: '🫙', heavy: '🏋️', big: '🐘', open: '📖',
+  small: '🐜', giant: '🦕', round: '⚪', soft: '☁️',
+  happy: '😊', sad: '😢', glad: '😄', funny: '🤡', silly: '🤪',
+  up: '⬆️', down: '⬇️', high: '🏔️', over: '🌈', jump: '🦘',
+  closed: '🔒', wide: '↔️', door: '🚪', inside: '📦',
+  wet: '💧', dry: '🏜️', rainy: '🌧️', splash: '💦',
+  quiet: '🤫', noisy: '📣', boom: '💥', drum: '🥁',
+  hard: '🪨', rock: '🪨', flat: '📏',
+  light: '🪶', feather: '🪶', bright: '💡',
+  short: '🐭', long: '📏', tree: '🌳',
+  old: '🕰️', new: '✨', gray: '⬜', past: '⏳',
+  clean: '✨', dirty: '🟤', soap: '🧼', neat: '🗂️',
+  sweet: '🍓', sour: '🍋', candy: '🍬', yummy: '😋',
+  push: '👉', pull: '👈', roll: '🛞', stop: '🛑', kick: '⚽',
+  awake: '👀', asleep: '😴', ready: '👍',
+  'school bus': '🚌', apple: '🍎', banana: '🍌', strawberry: '🍓',
+  pillow: '🛏️', lion: '🦁', elephant: '🐘', giraffe: '🦒',
+  snowman: '⛄', fork: '🍴', spoon: '🥄', plate: '🍽️',
+  shoe: '👟', blue: '🔵', yellow: '🟡',
+  carrot: '🥕', circle: '⭕', square: '🟦', triangle: '🔺',
+  chair: '🪑', rain: '🌧️', snow: '❄️', wind: '💨',
+  truck: '🚚', robin: '🐦', owl: '🦉', duck: '🦆',
+  hammer: '🔨', shirt: '👕', pants: '👖', socks: '🧦',
+  pencil: '✏️', cow: '🐄', pig: '🐷', sheep: '🐑',
+  toaster: '🍞', whale: '🐋', shark: '🦈', octopus: '🐙',
+  broccoli: '🥦', 'teddy bear': '🧸', blocks: '🧱', ball: '⚽',
+  nose: '👃', elbow: '💪', knee: '🦵',
+  broom: '🧹', piano: '🎹', guitar: '🎸',
+  book: '📖', ant: '🐜', bee: '🐝', ladybug: '🐞',
+  sandwich: '🥪', sun: '☀️', moon: '🌙',
+  flower: '🌸', bike: '🚲', train: '🚂', boat: '⛵',
+  dog: '🐶', bark: '🔊', cat: '🐱', meow: '🔊', swim: '🏊', tail: '🐾', milk: '🥛',
+  bird: '🐦', nest: '🪺', hive: '🍯', pond: '💧', wing: '🪶',
+  fish: '🐟', water: '🌊', sky: '☁️', sand: '🏖️', bed: '🛏️', bowl: '🥣',
+  foot: '🦶', hat: '🎩', head: '🙂', hand: '✋', coat: '🧥',
+  toothbrush: '🪥', teeth: '🦷', comb: '🪮', hair: '💇', hands: '🙌', shoes: '👟', ears: '👂',
+  hen: '🐔', egg: '🥚', wool: '🧶', hay: '🌾', barn: '🏚️',
+  crayon: '🖍️', draw: '✏️', scissors: '✂️', cut: '📄', glue: '🧴', paint: '🎨', read: '📖',
+  umbrella: '☂️', swimsuit: '🩱',
+  car: '🚗', road: '🛣️', grass: '🌿', track: '🛤️',
+};
+
+function renderTier1Cue(word, tier) {
+  if (tier !== 1) return '';
+  const icon = TIER1_VISUAL_CUES[String(word || '').toLowerCase()];
+  return icon ? `<span class="wc-cue-emoji" aria-hidden="true">${icon}</span>` : '';
+}
+
 function renderChoiceCardBody(round) {
   if (round.subkind === 'analogy') {
     return `
       <div class="analogy-bridge" aria-label="${round.pairA[0]} goes with ${round.pairA[1]}, just like ${round.pairBLeft} goes with mystery word">
         <div class="analogy-row">
-          <span class="analogy-word">${round.pairA[0]}</span>
+          <span class="analogy-word">${renderTier1Cue(round.pairA[0], round.tier)}<span>${round.pairA[0]}</span></span>
           <span class="analogy-arrow" aria-hidden="true">→</span>
-          <span class="analogy-word pair-mate">${round.pairA[1]}</span>
+          <span class="analogy-word pair-mate">${renderTier1Cue(round.pairA[1], round.tier)}<span>${round.pairA[1]}</span></span>
         </div>
         <div class="analogy-link-label">just like</div>
         <div class="analogy-row">
-          <span class="analogy-word">${round.pairBLeft}</span>
+          <span class="analogy-word">${renderTier1Cue(round.pairBLeft, round.tier)}<span>${round.pairBLeft}</span></span>
           <span class="analogy-arrow" aria-hidden="true">→</span>
           <span class="analogy-word blank" id="wc-blank">?</span>
         </div>
@@ -458,7 +511,7 @@ function renderChoiceCardBody(round) {
     const sym = round.subkind === 'opposite' ? '⇄' : '≈';
     return `
       <div class="analogy-row">
-        <span class="analogy-word">${round.targetWord}</span>
+        <span class="analogy-word">${renderTier1Cue(round.targetWord, round.tier)}<span>${round.targetWord}</span></span>
         <span class="analogy-arrow" aria-hidden="true">${sym}</span>
         <span class="analogy-word blank" id="wc-blank">?</span>
       </div>
@@ -515,12 +568,18 @@ export function renderRound(container, round, callbacks) {
   wrap.style.gap = '18px';
   wrap.style.width = '100%';
 
-  const card = document.createElement('div');
-  card.className = 'word-stage-card';
-  card.innerHTML = `
-    <span class="game-pillar-tag wordcraft">${round.badge}</span>
-    ${renderChoiceCardBody(round)}
-  `;
+  const showBadge =
+    round.badge && !['Opposites', 'Same Meaning', 'Odd One Out', 'Word Pair', 'Precise Word'].includes(round.badge);
+
+  let card = null;
+  if (round.subkind !== 'odd') {
+    card = document.createElement('div');
+    card.className = 'word-stage-card';
+    card.innerHTML = `
+      ${showBadge ? `<span class="game-pillar-tag wordcraft">${round.badge}</span>` : ''}
+      ${renderChoiceCardBody(round)}
+    `;
+  }
 
   const grid = document.createElement('div');
   grid.className = 'choice-grid';
@@ -530,15 +589,21 @@ export function renderRound(container, round, callbacks) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'choice-btn';
-    btn.textContent = opt;
+    const cueHtml = renderTier1Cue(opt, round.tier);
+    if (cueHtml) {
+      btn.classList.add('has-wc-cue');
+      btn.innerHTML = `${cueHtml}<span>${opt}</span>`;
+    } else {
+      btn.textContent = opt;
+    }
     btn.addEventListener('click', () => {
       if (solved) return;
       if (opt === round.answer) {
         solved = true;
         btn.classList.add('is-correct');
-        const blank = card.querySelector('#wc-blank');
+        const blank = card?.querySelector('#wc-blank');
         if (blank) {
-          blank.textContent = opt;
+          blank.innerHTML = cueHtml ? `${cueHtml}<span>${opt}</span>` : opt;
           blank.classList.remove('blank');
           blank.classList.add('filled-answer');
         }
@@ -580,7 +645,7 @@ export function renderRound(container, round, callbacks) {
     }
   });
 
-  wrap.appendChild(card);
+  if (card) wrap.appendChild(card);
   wrap.appendChild(grid);
   container.appendChild(wrap);
 }
@@ -601,7 +666,6 @@ function renderLadderRound(container, round, callbacks) {
   function render() {
     wrap.innerHTML = `
       <div class="word-stage-card">
-        <span class="game-pillar-tag wordcraft">${round.badge}</span>
         <div class="ladder-direction">${round.directionLabel}</div>
         <div class="shade-ladder">
           ${round.labels
@@ -624,8 +688,8 @@ function renderLadderRound(container, round, callbacks) {
       </div>
       <div class="choice-grid cols-3" id="ladder-words"></div>
       <div class="rotate-controls">
-        <button type="button" class="btn btn-secondary" id="btn-ladder-clear" ${picked.length === 0 || solved ? 'disabled' : ''}>Reset Order</button>
-        <button type="button" class="btn btn-primary" id="btn-ladder-check" ${picked.length < round.ordered.length || solved ? 'disabled' : ''}>Check Ladder!</button>
+        <button type="button" class="btn btn-secondary" id="btn-ladder-clear" ${picked.length === 0 || solved ? 'disabled' : ''}>Reset</button>
+        <button type="button" class="btn btn-primary" id="btn-ladder-check" ${picked.length < round.ordered.length || solved ? 'disabled' : ''}>Check Order</button>
       </div>
     `;
 

@@ -462,7 +462,7 @@ function renderInteractiveSplitArray(rows, colsA, colsB, isSliced, showProducts 
       <div class="split-array-wrap">
         <div class="array-chunk">
           ${drawGrid(totalCols, 'a')}
-          <span class="array-label">${totalCols} columns × ${rows} rows</span>
+          <span class="array-label">${totalCols} × ${rows}</span>
         </div>
       </div>
     `;
@@ -673,10 +673,10 @@ export function renderRound(container, round, callbacks) {
                <span class="fact-decomp-plus">→</span>
                <span class="fact-decomp-chip">${item.visual.partB}</span>
              </div>`
-          : `<div class="fact-strategy-pill">Strategy: <strong>${item.visual.label}</strong></div>`;
+          : `<div class="fact-strategy-pill"><strong>${item.visual.label}</strong></div>`;
         if (!answered) {
           actionBtnHtml = `<button type="button" class="btn btn-secondary fact-trick-btn" id="btn-do-trick">
-            ${visualActivated ? 'Hide Steps' : '✨ Show Breakdown Steps'}
+            ${visualActivated ? 'Hide Steps' : '✨ Show Steps'}
           </button>`;
         }
       }
@@ -819,37 +819,37 @@ export function renderRound(container, round, callbacks) {
   function renderTransition() {
     if (finished) return;
     stagePhase = 'transition';
-    const needMore = Math.max(0, SPRINT_UNLOCK_MIN_VERIFIED - verifiedNow);
+    const untimedTarget = round.tier === 1 ? 6 : 8;
     const showUnlockProgress = round.tier >= 2 && !(callbacks.profile && callbacks.profile.calmMode) && !dynamicUseTimedSprint;
 
     callbacks.setPrompt(
-      dynamicUseTimedSprint ? 'Verified Deck Sprint (60s)' : 'Untimed Mastery Practice',
+      dynamicUseTimedSprint ? 'Calm 60s Sprint' : 'Mastery Practice',
       'Accuracy always comes before speed! Only facts you know accurately enter timed sprints.',
       dynamicUseTimedSprint
         ? 'Great warm up! Ready for a calm 60 second sprint using facts you already know accurately?'
-        : 'Great warm up! Let us smoothly practice 8 untimed facts to build your mastery deck.'
+        : `Great warm up! Let us practice ${untimedTarget} untimed facts calmly.`
     );
 
     const bestLine =
       dynamicUseTimedSprint && round.prevBest > 0
-        ? `<p style="color:var(--visualize-dark);font-weight:600;">Personal best: ${round.prevBest} accurate</p>`
+        ? `<span class="fact-phase-badge">★ Best: ${round.prevBest}</span>`
         : showUnlockProgress
-          ? `<p style="color:var(--visualize-dark);font-weight:600;">Accuracy first: ${verifiedNow}/${SPRINT_UNLOCK_MIN_VERIFIED} facts verified to unlock optional 60s Sprint (${needMore} more!)</p>`
+          ? `<span class="fact-phase-badge">${verifiedNow}/${SPRINT_UNLOCK_MIN_VERIFIED} verified for 60s Sprint</span>`
           : '';
 
     root.innerHTML = `
       <div class="word-stage-card animate-pop">
-        <h3>${dynamicUseTimedSprint ? 'Verified Facts · Calm 60s Sprint!' : 'Build Your Mastery Deck!'}</h3>
+        <h3>${dynamicUseTimedSprint ? 'Calm 60s Sprint!' : 'Ready for Practice!'}</h3>
         <p class="word-clue">
           ${
             dynamicUseTimedSprint
-              ? 'Every fact in this 60s sprint is one you have ALREADY solved accurately — build smooth recall!'
-              : 'Solve 8 mixed facts calmly with no timer. Every accurate fact unlocks into your smooth recall deck!'
+              ? 'Your verified facts — smooth & steady.'
+              : `${untimedTarget} mixed facts · no timer.`
           }
         </p>
         ${bestLine}
         <button type="button" class="btn btn-warm btn-lg" id="btn-start-fluency">
-          ${dynamicUseTimedSprint ? 'Start Calm 60s Sprint' : 'Start Untimed Practice'}
+          ${dynamicUseTimedSprint ? 'Start 60s Sprint →' : 'Start Practice →'}
         </button>
       </div>
     `;
@@ -879,7 +879,7 @@ export function renderRound(container, round, callbacks) {
     pauseLock = false;
 
     callbacks.setPrompt(
-      dynamicUseTimedSprint ? 'Calm Fluency Sprint (Verified Deck)' : 'Untimed Mastery Practice',
+      dynamicUseTimedSprint ? 'Calm 60s Sprint' : 'Mastery Practice',
       'Use your thinking strategies! Accuracy always comes before speed.',
       ''
     );

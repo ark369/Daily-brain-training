@@ -180,7 +180,7 @@ function makeCompareRound(tier) {
     scales,
     options,
     answerKey: answerKind,
-    prompt: askLightest ? 'Which object is the LIGHTEST?' : 'Which object is the HEAVIEST?',
+    prompt: askLightest ? 'Which is the LIGHTEST?' : 'Which is the HEAVIEST?',
     speakPrompt: askLightest
       ? 'Look at both balance scales. Which object is the lightest?'
       : 'Look at both balance scales. Remember, the heavier side goes DOWN! Which object is the heaviest?',
@@ -250,7 +250,7 @@ function makeMissingWeightRound(tier) {
     choices: makeNumericChoices(missing, 4, 1, 4),
     answer: missing,
     diagMeta: { total, known },
-    prompt: 'Which weight balances both pans evenly?',
+    prompt: 'Which weight balances the scale?',
     speakPrompt: `Make both sides equal! Add up the ${fullSide} pan, then find what weight goes with ${known} on the ${mysterySide} pan to balance it.`,
     strategyTip: `Find the total on the full ${fullSide} pan first, then ask what weight joins ${known} to make both pans equal!`,
     solvedNote: `Both pans total ${total}: ${known} + ${missing} = ${total}!`,
@@ -284,7 +284,7 @@ function makeEqualGroupRound(tier, preferredKind = null) {
     choices: makeNumericChoices(xVal, 4, 1, 4),
     answer: xVal,
     diagMeta: { count, total, shapeName: info.short, shapePlural: info.plural },
-    prompt: `The scale is balanced! How much does 1 ${info.short} weigh?`,
+    prompt: `How much does 1 ${info.short} weigh?`,
     speakPrompt: `The scale is balanced! ${count} matching ${info.plural} balance ${total}. How much does 1 ${info.short} weigh?`,
     strategyTip: `All ${count} ${info.plural} weigh the exact same amount — share ${total} into ${count} equal groups!`,
     solvedNote: `${count} matching ${info.plural} share ${total} equally: ${total} ÷ ${count} = ${xVal}!`,
@@ -317,7 +317,7 @@ function makeVisualAlgebraRound(tier = 3, preferredKind = null) {
   const simpNumPan = [{ type: 'num', value: rightTotal - extra }];
   const cancelSteps = [
     {
-      label: `✂ Take ${extra} off BOTH pans`,
+      label: `✂ Remove ${extra} from both`,
       scaleIndex: 0,
       nextScale: { left: flip ? simpNumPan : simpShapePan, right: flip ? simpShapePan : simpNumPan, tilt: 0 },
     },
@@ -333,7 +333,7 @@ function makeVisualAlgebraRound(tier = 3, preferredKind = null) {
     choices: makeNumericChoices(xVal, 4, 1, 4),
     answer: xVal,
     diagMeta: { count, extra, rightTotal, remainder: rightTotal - extra, shapeName: info.short, shapePlural: info.plural },
-    prompt: `The scale is balanced! How much does 1 ${info.short} weigh?`,
+    prompt: `How much does 1 ${info.short} weigh?`,
     speakPrompt: `The scale is balanced! ${count} ${info.plural} plus ${extra} balance ${rightTotal}. How much does 1 ${info.short} weigh?`,
     strategyTip: `Keep the scale level by taking the same extra number off BOTH pans first, then split what stays equally among the ${count} ${info.plural}!`,
     solvedNote: `Taking ${extra} off both pans leaves ${count} ${info.plural} = ${rightTotal - extra}, so 1 ${info.short} = ${xVal}!`,
@@ -342,10 +342,10 @@ function makeVisualAlgebraRound(tier = 3, preferredKind = null) {
       { label: `Step 2 · Share equally`, text: `Now ${count} ${info.plural} = ${rightTotal - extra}, so divide by ${count}: ${rightTotal - extra} ÷ ${count} = ${xVal}.` },
     ],
     reflection: {
-      question: `Why did taking ${extra} off BOTH pans keep the scale level?`,
+      question: `Why did removing ${extra} from both pans keep it level?`,
       options: [
-        { label: 'Changing both sides equally keeps them balanced', good: true, reply: 'Exact algebra rule! Whatever you take off one pan, take off the other!' },
-        { label: 'It makes the shapes weigh less', good: false, reply: 'The shapes stay the same weight — removing the same number from both sides just cleans up the equation!' },
+        { label: 'Equal changes keep it balanced', good: true, reply: 'Exact algebra rule! Whatever you take off one pan, take off the other!' },
+        { label: 'Shapes became lighter', good: false, reply: 'The shapes stay the same weight — removing the same number from both sides just cleans up the equation!' },
       ],
     },
     teachBack: `Show how you solved ${count} ${info.plural} + ${extra} = ${rightTotal} by taking ${extra} off BOTH sides first!`,
@@ -382,7 +382,7 @@ function makeCancelBothSidesRound(tier = 3, preferredKind = null, gentle = false
   const step1B = [{ type: 'num', value: bigNum }];
   const cancelSteps = [
     {
-      label: `✂ Take 1 ${info.short} off BOTH pans`,
+      label: `✂ Remove 1 ${info.short} from both`,
       scaleIndex: 0,
       nextScale: { left: flip ? step1B : step1A, right: flip ? step1A : step1B, tilt: 0 },
     },
@@ -391,7 +391,7 @@ function makeCancelBothSidesRound(tier = 3, preferredKind = null, gentle = false
     const step2A = Array.from({ length: extraShapes }, () => ({ type: 'shape', kind: shapeKind }));
     const step2B = [{ type: 'num', value: bigNum - smallNum }];
     cancelSteps.push({
-      label: `✂ Take ${smallNum} off BOTH pans`,
+      label: `✂ Remove ${smallNum} from both`,
       scaleIndex: 0,
       nextScale: { left: flip ? step2B : step2A, right: flip ? step2A : step2B, tilt: 0 },
     });
@@ -420,9 +420,9 @@ function makeCancelBothSidesRound(tier = 3, preferredKind = null, gentle = false
       shapeName: info.short,
       shapePlural: info.plural,
     },
-    prompt: `The scale is balanced! How much does 1 ${info.short} weigh?`,
+    prompt: `How much does 1 ${info.short} weigh?`,
     speakPrompt: `Both pans have ${info.plural}! Try taking one ${info.short} off each pan to see what is left. How much does 1 ${info.short} weigh?`,
-    strategyTip: `Spot matching items on BOTH pans! Use the "Take off BOTH pans" tool to clear duplicates while keeping the scale level.`,
+    strategyTip: `Spot matching items on BOTH pans! Use the "Remove from both" tool to clear duplicates while keeping the scale level.`,
     solvedNote: `Removing 1 ${info.short} from both pans${numStep}: ${solvedFinal}`,
     workedSteps: [
       { label: `Step 1 · Cancel matching shapes`, text: `Take 1 ${info.short} off BOTH pans. That leaves ${extraShapes} ${extraShapes === 1 ? info.short : info.plural}${smallNum > 0 ? ` + ${smallNum}` : ''} = ${bigNum}.` },
@@ -468,7 +468,7 @@ function makeTwoScaleSystemRound(tier = 4, gentle = false) {
     const s1CleanShapes = Array.from({ length: countA }, () => ({ type: 'shape', kind: kindA }));
     const s1CleanNum = [{ type: 'num', value: countA * valA }];
     cancelSteps.push({
-      label: `✂ Take ${extraA} off BOTH pans (Scale 1)`,
+      label: `✂ Remove ${extraA} (Scale 1)`,
       scaleIndex: 0,
       nextScale: { left: flip1 ? s1CleanNum : s1CleanShapes, right: flip1 ? s1CleanShapes : s1CleanNum, tilt: 0 },
     });
@@ -515,7 +515,7 @@ function makeTwoScaleSystemRound(tier = 4, gentle = false) {
       shapeB: infoB.short,
       shapeBPlural: infoB.plural,
     },
-    prompt: `Both scales are balanced! How much does 1 ${infoB.short} weigh?`,
+    prompt: `How much does 1 ${infoB.short} weigh?`,
     speakPrompt: `Both scales are balanced. Use the top scale to find the ${infoA.short} first, then solve for 1 ${infoB.short}.`,
     strategyTip: `Solve the top scale first to discover what 1 ${infoA.short} weighs, then swap each ${infoA.short} on the bottom scale with that number!`,
     solvedNote: `Scale 1 gives 1 ${infoA.short} = ${valA}; plugging into Scale 2 gives 1 ${infoB.short} = ${valB}!`,
@@ -1033,14 +1033,14 @@ function renderFunctionMachineRound(container, round, callbacks) {
     probeBar.className = 'fm-probe-bar';
     const label = document.createElement('span');
     label.className = 'fm-probe-label';
-    label.textContent = '🔬 Free Test:';
+    label.textContent = '🔬 Test 1:';
     probeBar.appendChild(label);
 
     const probeBtns = round.probes.map((pr) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn btn-secondary fm-probe-btn';
-      btn.textContent = `Test ${pr.inVal} → ?`;
+      btn.textContent = `${pr.inVal} → ?`;
       btn.addEventListener('click', () => {
         if (solved || probeUsed) return;
         probeUsed = true;
@@ -1057,7 +1057,7 @@ function renderFunctionMachineRound(container, round, callbacks) {
           <span class="fm-val out probe-out">${pr.outVal}</span>
         `;
         if (rowsEl && challRow) rowsEl.insertBefore(newRow, challRow);
-        label.textContent = `✓ Tested ${pr.inVal} → ${pr.outVal}`;
+        label.textContent = `✓ ${pr.inVal} → ${pr.outVal}`;
         probeBtns.forEach((b) => {
           b.disabled = true;
           if (b === btn) b.classList.add('is-used');
@@ -1099,13 +1099,13 @@ function renderFunctionMachineRound(container, round, callbacks) {
     }
     hadMistake = true;
     callbacks.onRetry(
-      `Not ${val} — check that your rule works on EVERY IN → OUT row${!probeUsed ? ' (or use your Free Test above!)' : '!'}`
+      `Not ${val} — check that your rule works on EVERY IN → OUT row${!probeUsed ? ' (or use your Test button above!)' : '!'}`
     );
     return false;
   }
 
   if (round.tier >= 2) {
-    wrap.appendChild(buildBalanceKeypad(`When ${round.testIn} goes in, OUT =`, handleMachineAnswer, callbacks));
+    wrap.appendChild(buildBalanceKeypad(`IN ${round.testIn} → OUT =`, handleMachineAnswer, callbacks));
   } else {
     const grid = document.createElement('div');
     grid.className = 'choice-grid cols-4';
@@ -1170,7 +1170,7 @@ export function renderRound(container, round, callbacks) {
     resetBtn.className = 'btn btn-ghost';
     resetBtn.style.minHeight = '42px';
     resetBtn.style.fontSize = '0.84rem';
-    resetBtn.textContent = 'Reset Scale';
+    resetBtn.textContent = 'Reset';
     resetBtn.hidden = true;
     resetBtnRef = resetBtn;
 
@@ -1185,7 +1185,7 @@ export function renderRound(container, round, callbacks) {
       if (stepIdx < round.cancelSteps.length) {
         simpBtn.textContent = round.cancelSteps[stepIdx].label;
       } else {
-        simpBtn.textContent = '✓ Simplified! Still Balanced (=)';
+        simpBtn.textContent = '✓ Balanced (=)';
         simpBtn.disabled = true;
       }
     });

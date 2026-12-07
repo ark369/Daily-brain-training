@@ -422,12 +422,12 @@ function pickMatchingTransferRound(tier, coreItems, profile = null) {
 }
 
 function buildPromptForItem(item, tier) {
-  if (item.kind === 'transfer') return 'Novel Word Transfer! Decode this new word in context!';
+  if (item.kind === 'transfer') return 'Decode this new word!';
   if (item.kind === 'rhyme') return 'Find the rhyming word!';
-  if (item.kind === 'vowel') return 'Build the word — snap the missing middle vowel!';
-  if (item.kind === 'digraph') return 'Build the word — snap the two-letter sound team!';
-  if (tier === 1) return 'Build the word — snap the starting letter tile!';
-  return 'Build the word — drag or tap the right piece into place!';
+  if (item.kind === 'vowel') return 'Snap the missing vowel!';
+  if (item.kind === 'digraph') return 'Snap the sound team!';
+  if (tier === 1) return 'Snap the starting letter!';
+  return 'Snap the right word part!';
 }
 
 function buildNonSpoilerTip(item, tier) {
@@ -583,9 +583,9 @@ function renderTransferRound(container, round, callbacks) {
   const stage = document.createElement('div');
   stage.className = 'word-stage-card wb-transfer-card';
   stage.innerHTML = `
-    <span class="wb-transfer-badge">★ Novel Word Transfer · Root "${round.rootTag}"</span>
+    <span class="wb-transfer-badge">★ Root "${round.rootTag}"</span>
     <p class="wb-transfer-sentence">${highlightedSentence}</p>
-    <p class="word-clue">Using its word parts and context, what does <strong>${round.novelWord}</strong> mean?</p>
+    <p class="word-clue">What does <strong>${round.novelWord}</strong> mean?</p>
   `;
 
   const grid = document.createElement('div');
@@ -747,7 +747,7 @@ function renderTileAssemblyRound(container, round, callbacks) {
         <div class="morpheme-equation">${tilesHtml}</div>
         ${
           stagedTile && !solved
-            ? `<div class="wb-preview-line">Assembled: <strong>${previewWord}</strong></div>`
+            ? `<div class="wb-preview-line"><strong>${previewWord}</strong></div>`
             : ''
         }
         <p class="word-clue">${round.clue}</p>
@@ -758,7 +758,7 @@ function renderTileAssemblyRound(container, round, callbacks) {
 
       <div class="wb-action-bar">
         <button type="button" class="btn btn-primary" id="wb-check-btn" ${!stagedTile || solved ? 'disabled' : ''}>
-          ${stagedTile ? `Check "${previewWord}" ✓` : 'Drag or Tap a Tile Above'}
+          ${stagedTile ? `Check "${previewWord}" ✓` : 'Tap a Tile'}
         </button>
       </div>
     `;

@@ -487,8 +487,8 @@ export function generateSession(tier = 1, profile = null, skill = null) {
       groupSize: board.groupSize,
       groups: board.groups,
       tiles,
-      prompt: `Find ${board.groups.length} hidden groups of ${board.groupSize} connected words!`,
-      speakPrompt: `Tap ${board.groupSize} words that belong together in the same group, then press Check Group!`,
+      prompt: `Find ${board.groups.length} groups of ${board.groupSize}!`,
+      speakPrompt: `Tap ${board.groupSize} words that belong together in the same group, then press Check!`,
       strategyTip: board.tip,
       teachBack: `Quiz someone at dinner: what hidden link connects ${sampleGroup.words.join(', ')}? (Answer: ${sampleGroup.title}!)`,
     };
@@ -544,7 +544,7 @@ export function renderRound(container, round, callbacks) {
   submitBtn.type = 'button';
   submitBtn.className = 'btn btn-primary';
   submitBtn.id = 'wg-submit-btn';
-  submitBtn.textContent = `Check Group (0/${round.groupSize})`;
+  submitBtn.textContent = `Check (0/${round.groupSize})`;
 
   const shuffleBtn = document.createElement('button');
   shuffleBtn.type = 'button';
@@ -571,7 +571,7 @@ export function renderRound(container, round, callbacks) {
     controls.hidden = solved;
     const locked = solved || isAnimating;
     submitBtn.disabled = locked || selectedWords.size !== round.groupSize;
-    submitBtn.textContent = `Check Group (${selectedWords.size}/${round.groupSize})`;
+    submitBtn.textContent = `Check (${selectedWords.size}/${round.groupSize})`;
     shuffleBtn.disabled = locked || remainingTiles.length <= 1;
     clearBtn.disabled = locked || selectedWords.size === 0;
   }

@@ -251,7 +251,7 @@ function makeMysteryRound(tier) {
     truth,
     clues: chosen,
     clueTexts,
-    prompt: `Crack the ${theme.itemLabel} Mystery! Match every friend!`,
+    prompt: `Match each friend’s ${theme.itemLabel.toLowerCase()}!`,
     speakPrompt: `Use these clues to match each friend! ${clueTexts.join(' ')}`,
     strategyTip:
       tier === 1
@@ -335,7 +335,7 @@ function renderDirectMatcher(container, round, callbacks) {
     const allPicked = picks.every((p) => p !== -1);
     wrap.innerHTML = `
       <div class="clue-list-card">
-        <div class="clue-list-title">Detective Clues</div>
+        <div class="clue-list-title">Clues</div>
         <ul class="clue-list">
           ${round.clueTexts
             .map(
@@ -368,7 +368,7 @@ function renderDirectMatcher(container, round, callbacks) {
           )
           .join('')}
       </div>
-      <button type="button" class="btn btn-primary" id="btn-clue-check" ${!allPicked || solved ? 'disabled' : ''}>Check Mystery!</button>
+      <button type="button" class="btn btn-primary" id="btn-clue-check" ${!allPicked || solved ? 'disabled' : ''}>Check Matches</button>
     `;
 
     wrap.querySelectorAll('.matcher-btn').forEach((btn) => {
@@ -455,7 +455,7 @@ function renderLogicGrid(container, round, callbacks) {
     }
     wrap.innerHTML = `
       <div class="clue-list-card">
-        <div class="clue-list-title">Detective Clues <span class="clue-tap-hint">· Tap box: ✕ out · ✓ match</span></div>
+        <div class="clue-list-title">Clues <span class="clue-tap-hint">· Tap: ✕ out · ✓ match</span></div>
         <ul class="clue-list">
           ${round.clueTexts
             .map(
@@ -498,7 +498,7 @@ function renderLogicGrid(container, round, callbacks) {
       <div class="rotate-controls">
         <button type="button" class="btn btn-secondary" id="btn-lg-clear" ${solved ? 'disabled' : ''}>Clear</button>
         <button type="button" class="btn btn-primary" id="btn-lg-check" ${!readyPerm || solved ? 'disabled' : ''}>
-          ${readyPerm ? 'Check Case!' : `Check Case (${matchedCount}/${n} ✓)`}
+          ${readyPerm ? 'Check Matches' : `Check (${matchedCount}/${n} ✓)`}
         </button>
       </div>
     `;

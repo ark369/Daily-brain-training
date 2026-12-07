@@ -337,7 +337,7 @@ export function generateSession(tier = 1, profile = null, skill = null) {
         maxH: struct.maxH,
         maxAllowedH: struct.maxAllowedH || (tier >= 4 ? 4 : 3),
         layers,
-        prompt: 'Architect Challenge! Stack blocks on the mat to match the 3D tower!',
+        prompt: 'Stack cubes to match the 3D tower!',
         speakPrompt:
           'Architect challenge! Tap the squares on the blueprint pad to stack blocks until your 3D tower matches the target!',
         strategyTip:
@@ -354,7 +354,7 @@ export function generateSession(tier = 1, profile = null, skill = null) {
         layers,
         options,
         correctIdx,
-        prompt: 'Look straight down from above! Which Top View matches?',
+        prompt: 'Which Top View matches?',
         speakPrompt: 'Look straight down from above like a bird! Which top view matches these blocks?',
         strategyTip:
           'Imagine flying directly above the tower. Only look at WHICH floor squares have at least one block—height does not change the footprint!',
@@ -370,7 +370,7 @@ export function generateSession(tier = 1, profile = null, skill = null) {
         layers,
         choices,
         answer: struct.total,
-        prompt: 'How many cubes are in this stack?',
+        prompt: 'How many cubes in all?',
         speakPrompt: 'How many cubes are in this stack altogether? Remember to count any cubes hiding underneath!',
         strategyTip: `Slice by layers from bottom to top! Try tapping "Split Layers" to see how the bottom layer holds the upper cubes up. (${layerBreakdown})`,
       });
@@ -562,24 +562,24 @@ function renderBuildRound(container, round, callbacks) {
     wrap.innerHTML = `
       <div class="build-compare">
         <div class="build-panel">
-          <span class="build-panel-label">Target 3D Tower</span>
+          <span class="build-panel-label">Target</span>
           <div class="build-svg-slot">${renderIsometricSvg(round.grid, false, true, maxAllowedH)}</div>
         </div>
         <div class="build-panel ${solved ? 'matched' : ''}">
-          <span class="build-panel-label">Your Live Build · ${curTotal} ${curTotal === 1 ? 'cube' : 'cubes'}</span>
+          <span class="build-panel-label">Your Build · ${curTotal}</span>
           <div class="build-svg-slot">${renderIsometricSvg(userGrid, false, true, maxAllowedH)}</div>
         </div>
       </div>
 
       <div class="build-pad-wrap">
-        <div class="build-pad-hint">Tap a square to stack +1 cube (0 to ${maxAllowedH}, wraps back to 0)</div>
+        <div class="build-pad-hint">Tap squares to stack (0–${maxAllowedH})</div>
         <div class="build-pad" id="build-pad" style="grid-template-columns: repeat(${n}, 1fr);"></div>
         <div class="build-front-bar">FRONT EDGE</div>
       </div>
 
       <div class="rotate-controls">
-        <button type="button" class="btn btn-secondary" id="btn-build-clear" ${curTotal === 0 || solved ? 'disabled' : ''}>Clear Mat</button>
-        <button type="button" class="btn btn-primary" id="btn-build-check" ${solved ? 'disabled' : ''}>Check My Build!</button>
+        <button type="button" class="btn btn-secondary" id="btn-build-clear" ${curTotal === 0 || solved ? 'disabled' : ''}>Clear</button>
+        <button type="button" class="btn btn-primary" id="btn-build-check" ${solved ? 'disabled' : ''}>Check Build</button>
       </div>
     `;
 
@@ -675,12 +675,12 @@ export function renderRound(container, round, callbacks) {
   splitBtn.style.minHeight = '38px';
   splitBtn.style.padding = '6px 14px';
   splitBtn.style.fontSize = '0.88rem';
-  splitBtn.textContent = '↕ Split Layers to Peek';
+  splitBtn.textContent = '↕ Split Layers';
   splitBtn.addEventListener('click', () => {
     exploded = !exploded;
     callbacks.playClick();
     svgBox.innerHTML = renderIsometricSvg(round.grid, exploded, isTopView);
-    splitBtn.textContent = exploded ? '↕ Stack Back Together' : '↕ Split Layers to Peek';
+    splitBtn.textContent = exploded ? '↕ Stack Together' : '↕ Split Layers';
   });
   controls.appendChild(splitBtn);
 
@@ -706,7 +706,7 @@ export function renderRound(container, round, callbacks) {
           if (!exploded && round.maxH > 1) {
             exploded = true;
             svgBox.innerHTML = renderIsometricSvg(round.grid, true, isTopView);
-            splitBtn.textContent = '↕ Stack Back Together';
+            splitBtn.textContent = '↕ Stack Together';
           }
           const layerText = round.layers.map((c, idx) => `Layer ${idx + 1} has ${c}`).join(', ');
           callbacks.onCorrect(
@@ -720,7 +720,7 @@ export function renderRound(container, round, callbacks) {
           if (!exploded && round.maxH > 1) {
             exploded = true;
             svgBox.innerHTML = renderIsometricSvg(round.grid, true, isTopView);
-            splitBtn.textContent = '↕ Stack Back Together';
+            splitBtn.textContent = '↕ Stack Together';
           }
           callbacks.onRetry(
             'Good try! I split the layers apart so you can count each layer clearly.'

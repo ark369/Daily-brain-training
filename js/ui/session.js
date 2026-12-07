@@ -43,35 +43,35 @@ import { escapeHtml } from '../games/utils.js';
 
 const DEFAULT_REFLECTIONS = {
   visualize: {
-    question: 'Quick brain check — which trick helped you picture it?',
+    question: 'Which trick helped?',
     options: [
-      { label: 'Tracked one corner or layer', good: true, reply: 'Locking onto one anchor corner or layer frees up working memory!' },
-      { label: 'Imagined moving it step by step', good: true, reply: 'Mental simulation step-by-step builds real geometry intuition!' },
-      { label: 'Mostly guessed and hoped', good: false, reply: 'Honest check! Next puzzle, try watching just one anchor corner first.' },
+      { label: 'Tracked 1 corner', good: true, reply: 'Nice! Locking onto one anchor frees up your brain.' },
+      { label: 'Moved it step by step', good: true, reply: 'Mental step-by-step moves build strong spatial skills!' },
+      { label: 'Mostly guessed', good: false, reply: 'Honest check! Next puzzle, watch one anchor corner first.' },
     ],
   },
   compute: {
-    question: 'Quick brain check — which number trick helped most?',
+    question: 'Which number trick helped?',
     options: [
-      { label: 'Broke numbers into friendlier chunks', good: true, reply: 'Splitting numbers into friendly landmarks (5s, 10s, halves) is a superpower!' },
-      { label: 'Checked landmarks or tested a guess', good: true, reply: 'Using landmarks and adjusting smoothly builds true number sense!' },
-      { label: 'Mostly guessed without a plan', good: false, reply: 'Great honesty! Next round, try spotting a friendly 5, 10, or ½ landmark first.' },
+      { label: 'Split into friendly chunks', good: true, reply: 'Breaking numbers into 5s and 10s is a math superpower!' },
+      { label: 'Used a landmark', good: true, reply: 'Landmarks like 5, 10, and ½ make mental math smooth!' },
+      { label: 'Mostly guessed', good: false, reply: 'Honest check! Next round, spot a friendly 5, 10, or ½ first.' },
     ],
   },
   analyze: {
-    question: 'Quick brain check — how did you narrow it down?',
+    question: 'How did you narrow it down?',
     options: [
-      { label: 'Ruled out impossible choices first', good: true, reply: 'Eliminating impossibilities is the heart of deductive logic!' },
-      { label: 'Looked one or two steps ahead', good: true, reply: 'Planning ahead before moving turns tricky puzzles into clean chains!' },
-      { label: 'Tapped around until it worked', good: false, reply: 'Good catch! Next puzzle, pause 3 seconds to spot the single strongest clue first.' },
+      { label: 'Ruled out wrong ones', good: true, reply: 'Crossing out impossibilities is pure detective logic!' },
+      { label: 'Looked ahead', good: true, reply: 'Planning 1–2 moves ahead cracks tricky puzzles cleanly!' },
+      { label: 'Tapped around', good: false, reply: 'Good catch! Next puzzle, spot your strongest clue first.' },
     ],
   },
   wordcraft: {
-    question: 'Quick brain check — what clue unlocked the answer?',
+    question: 'What clue unlocked it?',
     options: [
-      { label: 'Word parts (prefixes, roots, sounds)', good: true, reply: 'Spotting familiar word parts unlocks hundreds of brand-new words!' },
-      { label: 'Context clues & meaning connections', good: true, reply: 'Connecting meanings across clues is how strong readers decode anything!' },
-      { label: 'Took a fast guess', good: false, reply: 'Thanks for being honest! Next round, hunt for a root or context clue first.' },
+      { label: 'Word parts', good: true, reply: 'Spotting familiar word parts unlocks hundreds of new words!' },
+      { label: 'Context clues', good: true, reply: 'Connecting meaning clues is how strong readers decode!' },
+      { label: 'Fast guess', good: false, reply: 'Honest check! Next round, look for a root or context clue first.' },
     ],
   },
 };
@@ -92,12 +92,11 @@ function buildFallbackWorkedSteps(round) {
 
 function buildFallbackTeachBack(gameMod, round) {
   if (round && round.teachBack) return round.teachBack;
-  const promptText = round && round.prompt ? round.prompt : gameMod.meta.title;
   const map = {
-    visualize: `Show someone nearby how you solved "${promptText}" — trace the shape or path with your finger!`,
-    compute: `Explain your shortcut from ${gameMod.meta.title} aloud (explaining a math trick locks it in twice as strongly!).`,
-    analyze: `Tell someone what clue you used FIRST in ${gameMod.meta.title} to rule out wrong options!`,
-    wordcraft: `Use one word or root you practiced in ${gameMod.meta.title} inside a silly sentence at dinner tonight!`,
+    visualize: `Trace your solution from ${gameMod.meta.title} with a finger and show someone nearby!`,
+    compute: `Explain your favorite shortcut from ${gameMod.meta.title} out loud!`,
+    analyze: `Tell someone which clue you used FIRST in ${gameMod.meta.title}!`,
+    wordcraft: `Use a word you practiced in ${gameMod.meta.title} in a silly sentence tonight!`,
   };
   return map[gameMod.meta.pillar] || map.analyze;
 }
@@ -232,13 +231,16 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       headline = 'Whoa — Super-Fast Tapping!';
     }
 
+    const isGenericCleanNote = Boolean(masteryNote && /^\d+\/\d+\s+solved cleanly$/i.test(masteryNote.trim()));
     const subText = !effortVerified
       ? 'Slow down and try one careful round!'
       : completedDailyNow
         ? 'All 4 puzzles done today!'
         : nextStepGame
           ? `Up next: ${nextStepGame.meta.title}`
-          : masteryNote || '';
+          : isGenericCleanNote
+            ? ''
+            : masteryNote || '';
 
     const newBadgeObjs = (newBadges || [])
       .map((id) => STUDIO_BADGES.find((b) => b.id === id))
@@ -278,8 +280,8 @@ export function runGameSession(container, state, profile, gameMod, options, hand
                </div>`
         }
         <div>
-          <h1 style="font-size:clamp(1.55rem, 3.2vw, 2.15rem);margin-bottom:8px;">${escapeHtml(headline)}</h1>
-          <p class="daily-desc" style="margin:0 auto;">${escapeHtml(subText)}</p>
+          <h1 style="font-size:clamp(1.55rem, 3.2vw, 2.15rem);margin-bottom:${subText ? '8px' : '0'};">${escapeHtml(headline)}</h1>
+          ${subText ? `<p class="daily-desc" style="margin:0 auto;">${escapeHtml(subText)}</p>` : ''}
         </div>
 
         ${
@@ -287,8 +289,8 @@ export function runGameSession(container, state, profile, gameMod, options, hand
             ? `<div class="shelf-unlock-banner animate-pop">
                  ${newShelfItem.svg}
                  <div style="text-align:left;">
-                   <strong>New Studio Shelf Keepsake Unlocked!</strong>
-                   <div style="font-size:0.86rem;color:var(--ink-secondary);">${escapeHtml(newShelfItem.title)} is now displayed on your Home shelf.</div>
+                   <strong>Shelf Keepsake Unlocked!</strong>
+                   <div style="font-size:0.86rem;color:var(--ink-secondary);">${escapeHtml(newShelfItem.title)}</div>
                  </div>
                </div>`
             : ''
@@ -297,14 +299,14 @@ export function runGameSession(container, state, profile, gameMod, options, hand
         ${
           effortVerified && (newBadgeObjs.length > 0 || isNewPersonalBest || stageUp || newAvatarKey || sessionCrossedUp)
             ? `<div class="badge-pills" style="justify-content:center;">
-                ${sessionCrossedUp ? `<span class="studio-badge unlocked visualize">★ Leveled Up to ${escapeHtml(getTierInfo(updatedSkill.tier).name)}!</span>` : ''}
-                ${stageUp && !sessionCrossedUp ? `<span class="studio-badge unlocked visualize">★ Mastery Stage ${stageUp.to} Unlocked!</span>` : ''}
-                ${!isLabView && newAvatarKey ? `<span class="studio-badge unlocked analyze">★ Bonus Avatar: ${escapeHtml(getAvatarLabel(newAvatarKey))}!</span>` : ''}
-                ${isNewPersonalBest ? '<span class="studio-badge unlocked compute">★ New Personal Best!</span>' : ''}
+                ${sessionCrossedUp ? `<span class="studio-badge unlocked visualize">★ Level Up: ${escapeHtml(getTierInfo(updatedSkill.tier).name)}!</span>` : ''}
+                ${stageUp && !sessionCrossedUp ? `<span class="studio-badge unlocked visualize">★ Stage ${stageUp.to}!</span>` : ''}
+                ${!isLabView && newAvatarKey ? `<span class="studio-badge unlocked analyze">★ New Avatar: ${escapeHtml(getAvatarLabel(newAvatarKey))}!</span>` : ''}
+                ${isNewPersonalBest ? '<span class="studio-badge unlocked compute">★ Personal Best!</span>' : ''}
                 ${newBadgeObjs
                   .map(
                     (b) =>
-                      `<span class="studio-badge unlocked ${b.pillar}">★ Milestone: ${escapeHtml(b.title)}</span>`
+                      `<span class="studio-badge unlocked ${b.pillar}">★ ${escapeHtml(b.title)}</span>`
                   )
                   .join('')}
                </div>`
@@ -314,29 +316,33 @@ export function runGameSession(container, state, profile, gameMod, options, hand
         <div class="celebration-stats">
           <div class="stat-tile">
             <div class="stat-value">${correct}${attempts > 0 && gameMod.meta.id !== 'fact-studio' ? ` / ${attempts}` : ''}</div>
-            <div class="stat-label">${gameMod.meta.id === 'fact-studio' && !profile.calmMode ? 'Accurate Facts' : 'Solved Cleanly'}</div>
+            <div class="stat-label">${gameMod.meta.id === 'fact-studio' && !profile.calmMode ? 'Accurate' : 'Clean Solves'}</div>
           </div>
-          <div class="stat-tile">
-            <div class="stat-value">${escapeHtml(formatSkillBadge(updatedSkill.rating, { labMode: isLabView }))}</div>
-            <div class="stat-label">${escapeHtml(gameMod.meta.title)} Skill${escapeHtml(deltaTag)}</div>
-          </div>
+          ${
+            isLabView
+              ? `<div class="stat-tile">
+                   <div class="stat-value">${escapeHtml(formatSkillBadge(updatedSkill.rating, { labMode: true }))}</div>
+                   <div class="stat-label">Skill${escapeHtml(deltaTag)}</div>
+                 </div>`
+              : ''
+          }
           ${
             isDailyMix
               ? `<div class="stat-tile">
                    <div class="stat-value">${dp.doneGameIds.length} / ${dailyGames.length}</div>
-                   <div class="stat-label">Daily Mix Steps</div>
+                   <div class="stat-label">Today's Mix</div>
                  </div>`
               : isBonusMix
                 ? `<div class="stat-tile">
                      <div class="stat-value">${bonusDone.filter((id) => bonusGames.some((g) => g.meta.id === id)).length} / ${bonusGames.length}</div>
-                     <div class="stat-label">Bonus Mix Steps</div>
+                     <div class="stat-label">Bonus Mix</div>
                    </div>`
                 : ''
           }
         </div>
 
         <div class="teach-back-card">
-          <div class="teach-back-kicker">Teach-Back Challenge</div>
+          <div class="teach-back-kicker">Teach Someone</div>
           <div class="teach-back-body">${escapeHtml(finalTeachBack)}</div>
         </div>
 
@@ -344,22 +350,22 @@ export function runGameSession(container, state, profile, gameMod, options, hand
           ${
             !effortVerified
               ? `<button type="button" class="btn btn-primary btn-lg" id="btn-play-again">Try 1 Careful Round →</button>
-                 <button type="button" class="btn btn-secondary" id="btn-back-home-main">Back to Studio Home</button>`
+                 <button type="button" class="btn btn-secondary" id="btn-back-home-main">Home</button>`
               : nextStepGame
                 ? `<button type="button" class="btn btn-primary btn-lg" id="btn-next-daily">
-                     Next: ${escapeHtml(nextStepGame.meta.title)} (${escapeHtml(nextStepGame.meta.pillarLabel)}) →
+                     Next: ${escapeHtml(nextStepGame.meta.title)} →
                    </button>
-                   <button type="button" class="btn btn-secondary" id="btn-play-again">Play Another Set</button>
-                   <button type="button" class="btn btn-ghost" id="btn-pause-home">Pause &amp; Return Home</button>`
+                   <button type="button" class="btn btn-secondary" id="btn-play-again">Play Again</button>
+                   <button type="button" class="btn btn-ghost" id="btn-pause-home">Home</button>`
                 : completedDailyNow
                   ? `<button type="button" class="btn btn-primary btn-lg" id="btn-start-bonus-mix">
-                       Start a Fresh Bonus Mix (4 New Games) →
+                       Bonus Mix →
                      </button>
                      <button type="button" class="btn btn-secondary" id="btn-back-home-main">
-                       ${isLabView ? 'Back to Lab Home' : 'See My Gold Star & Home'}
+                       ${isLabView ? 'Lab Home' : 'Home'}
                      </button>`
-                  : `<button type="button" class="btn btn-primary btn-lg" id="btn-back-home-main">Back to Studio Home</button>
-                     <button type="button" class="btn btn-secondary" id="btn-play-again">Play Another Set</button>`
+                  : `<button type="button" class="btn btn-primary btn-lg" id="btn-back-home-main">Home</button>
+                     <button type="button" class="btn btn-secondary" id="btn-play-again">Play Again</button>`
           }
         </div>
       </section>
@@ -445,10 +451,11 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     const mixStepNum = activeMixList.length
       ? activeMixList.findIndex((g) => g.meta.id === gameMod.meta.id) + 1
       : 0;
-    const levelPillText = formatSkillBadge(liveSkill.rating, {
-      labMode: Boolean(profile.labMode),
-      compact: true,
-    });
+    const levelPillText = profile.labMode
+      ? `${formatSkillBadge(liveSkill.rating, { labMode: true, compact: true })}${mixStepNum ? ` · ${mixStepNum}/4` : ''}`
+      : mixStepNum
+        ? `${mixStepNum}/4`
+        : '';
 
     container.innerHTML = `
       <div class="session-wrap">
@@ -461,9 +468,11 @@ export function runGameSession(container, state, profile, gameMod, options, hand
             <span class="pillar-dot ${gameMod.meta.pillar} session-mobile-dot" aria-hidden="true"></span>
             <span class="game-pillar-tag ${gameMod.meta.pillar} session-pillar-pill">${escapeHtml(gameMod.meta.pillarLabel)}</span>
             <span class="session-game-title">${escapeHtml(gameMod.meta.title)}</span>
-            <span class="tier-badge session-tier-pill">
-              ${escapeHtml(levelPillText)}${mixStepNum ? ` · ${mixStepNum}/4` : ''}
-            </span>
+            ${
+              levelPillText
+                ? `<span class="tier-badge session-tier-pill">${escapeHtml(levelPillText)}</span>`
+                : ''
+            }
           </div>
 
           <div class="session-right-controls">
@@ -493,7 +502,7 @@ export function runGameSession(container, state, profile, gameMod, options, hand
         <section class="card game-stage animate-pop">
           ${
             round.isIsomorphicFollowUp
-              ? `<div class="isomorphic-pill">Your Turn · Try a fresh one using that same trick!</div>`
+              ? `<div class="isomorphic-pill">Your Turn · Try a fresh one!</div>`
               : ''
           }
           <div class="prompt-header">

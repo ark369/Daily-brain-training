@@ -599,8 +599,8 @@ function makeBeamRound(tier) {
       mirrorCount: mirrors.length,
       signature: sig,
       prompt: isT4
-        ? 'Split the Laser to light up BOTH Crystals!'
-        : 'Bounce the Laser through the Star to the Crystal!',
+        ? 'Split the Laser to both Crystals!'
+        : 'Bounce the Laser through ★ to the Crystal!',
       speakPrompt: isT4
         ? 'The laser is live! Tap the glowing cyan mirrors and purple beam splitter to bounce light through the star and light up both crystals!'
         : 'The laser is live! Tap the glowing cyan mirrors to flip them until the beam shines through the star and lights up the crystal!',
@@ -632,7 +632,7 @@ function makeBeamRound(tier) {
     solutionGrid: fbSol,
     mirrorCount: 3,
     signature: `beam-fb-${tier}`,
-    prompt: 'Bounce the Laser through the Star to the Crystal!',
+    prompt: 'Bounce the Laser through ★ to the Crystal!',
     speakPrompt: 'The laser is live! Tap the glowing cyan mirrors to bounce the beam through the star to the crystal!',
     strategyTip: 'Follow the live golden laser and tap any glowing cyan mirror tile to flip its 45° bounce!',
   };
@@ -1091,14 +1091,14 @@ function renderBeamRound(container, round, callbacks) {
   fireBtn.type = 'button';
   fireBtn.className = 'btn btn-primary';
   fireBtn.id = 'tbl-fire-btn';
-  fireBtn.textContent = '⚡ Fire Laser!';
+  fireBtn.textContent = '⚡ Fire Laser';
   fireBtn.hidden = !isPredict;
 
   const resetBtn = document.createElement('button');
   resetBtn.type = 'button';
   resetBtn.className = 'btn btn-secondary';
   resetBtn.id = 'tbl-reset-btn';
-  resetBtn.textContent = 'Reset Mirrors';
+  resetBtn.textContent = 'Reset';
 
   controls.appendChild(fireBtn);
   controls.appendChild(resetBtn);
@@ -1203,14 +1203,14 @@ function renderBeamRound(container, round, callbacks) {
 
     if (isPredict && !solved) {
       chips.push(
-        `<span class="tbl-goal-chip is-predict">🧠 Aim First · Then Fire</span>`
+        `<span class="tbl-goal-chip is-predict">🧠 Aim, then Fire</span>`
       );
     }
 
     if (trace.totalStars > 0) {
       chips.push(
         `<span class="tbl-goal-chip ${starDone ? 'is-done is-star' : missedStarNudge ? 'is-nudge' : ''}">
-          ${starDone ? '✓ ' : ''}★ Star${missedStarNudge ? ' (aim here too!)' : ''}
+          ${starDone ? '✓ ' : ''}★ Star${missedStarNudge ? ' (hit too!)' : ''}
         </span>`
       );
     }
@@ -1227,8 +1227,6 @@ function renderBeamRound(container, round, callbacks) {
 
     if (beamVisible && trace.solved) {
       chips.push(`<span class="tbl-goal-chip is-done is-crystal">⚡ All Lit!</span>`);
-    } else if (!isPredict && !missedStarNudge) {
-      chips.push(`<span class="tbl-goal-chip is-hint">↻ Tap tiles to flip</span>`);
     }
 
     goalStrip.innerHTML = chips.join('');

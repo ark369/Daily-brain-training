@@ -213,10 +213,8 @@ function makeCodeRound(tier, skill = null) {
     signature: `cc${tier}:${secret.join('-')}`,
     prompt:
       tier === 1
-        ? 'Crack the 3-symbol Secret Code!'
-        : tier === 4
-          ? 'Crack the Master Code! (Repeats OK)'
-          : 'Crack the Secret Vault Code!',
+        ? 'Crack the 3-symbol code!'
+        : 'Crack the secret code!',
     speakPrompt:
       tier === 1
         ? 'Pick three symbols to test the vault code. A green check means right symbol and right spot. A gold arrow means right symbol in a different spot!'
@@ -722,14 +720,6 @@ export function renderRound(container, round, callbacks) {
     layout.classList.toggle('is-dock-hidden', !showComposer);
     if (showComposer) {
       dock.innerHTML = '';
-
-      const dockHeading = document.createElement('div');
-      dockHeading.className = 'cc-dock-heading';
-      dockHeading.textContent =
-        history.length === 0
-          ? 'Tap symbols to build your first code'
-          : `Pick symbols for Try #${history.length + 1}`;
-      dock.appendChild(dockHeading);
 
       const paletteRow = document.createElement('div');
       paletteRow.className = 'cc-palette';
