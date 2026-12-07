@@ -315,6 +315,7 @@ export function renderRound(container, round, callbacks) {
   let op1 = round.defaultOp || '+';
   let op2 = '+';
   let openOp = null; // null | 1 | 2
+  let landedOp = null; // null | 1 | 2 — triggers top-of-stack settle pop
   let solved = false;
   let hadMistake = false;
   let firstWayCanon = null;
@@ -383,6 +384,8 @@ export function renderRound(container, round, callbacks) {
     const step1Val = computeStep1();
     const curResult = computeCurrent();
     const usedSet = new Set(slots.filter((x) => x !== null));
+    const currentLanded = landedOp;
+    landedOp = null;
     const hasEmpty = slots.includes(null);
     if (hasEmpty && slots[activeSlot] !== null) {
       const firstEmpty = nextEmptySlot(0);
@@ -405,27 +408,32 @@ export function renderRound(container, round, callbacks) {
         return `<span class="forge-op-fixed">${activeVal}</span>`;
       }
       const isOpen = !solved && openOp === which;
+      const justLanded = !isOpen && currentLanded === which;
+      const opCount = round.ops.length;
       const opLabel = OP_NAMES[activeVal] || activeVal;
+      const fanOffsets = opCount === 3 ? ['52px', '0px', '-52px'] : ['26px', '-26px'];
       return `
         <div class="forge-op-wrap ${isOpen ? 'is-open' : ''}" data-op-which="${which}">
           <button type="button"
-                  class="forge-op-trigger ${isOpen ? 'is-open' : ''}"
+                  class="forge-op-trigger ${isOpen ? 'is-open' : ''} ${justLanded ? 'is-landed' : ''}"
                   data-op-toggle="${which}"
                   aria-haspopup="listbox"
                   aria-expanded="${isOpen}"
-                  aria-label="Choose operation ${which}, currently ${opLabel}"
+                  aria-label="Spread ${opCount} operation tiles, currently ${opLabel} on top"
                   ${solved ? 'disabled' : ''}>
-            <span class="forge-op-sym">${activeVal}</span>
-            <span class="forge-op-caret" aria-hidden="true">▾</span>
+            ${opCount >= 3 ? '<span class="forge-stack-tile layer-3" aria-hidden="true"></span>' : ''}
+            <span class="forge-stack-tile layer-2" aria-hidden="true"></span>
+            <span class="forge-stack-top">${activeVal}</span>
           </button>
           ${
             isOpen
-              ? `<div class="forge-op-popover" role="listbox" aria-label="Choose operation">
+              ? `<div class="forge-op-popover" role="listbox" aria-label="Choose operation tile to put on top">
                    ${round.ops
                      .map(
-                       (op) =>
+                       (op, idx) =>
                          `<button type="button"
                                   class="forge-op-opt ${activeVal === op ? 'active' : ''}"
+                                  style="--fan-from-x:${fanOffsets[idx] || '0px'};"
                                   role="option"
                                   aria-selected="${activeVal === op}"
                                   aria-label="${OP_NAMES[op] || op}"
@@ -562,6 +570,7 @@ export function renderRound(container, round, callbacks) {
         callbacks.playClick();
         if (which === 1) op1 = chosenOp;
         else op2 = chosenOp;
+        landedOp = which;
         openOp = null;
         render();
       });
