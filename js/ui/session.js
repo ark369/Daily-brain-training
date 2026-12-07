@@ -233,14 +233,12 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     }
 
     const subText = !effortVerified
-      ? 'Looks like those clicks flew by faster than thinking speed! Play one calm, careful round to lock in your progress.'
+      ? 'Slow down and try one careful round!'
       : completedDailyNow
-        ? isLabView
-          ? 'All 4 domains completed today. Your adaptive skill levels are updated — stop strong or launch a Fresh Bonus Mix.'
-          : 'You finished all 4 pillars of today’s Thinking Mix! Stop on a high note or keep exploring with a Fresh Bonus Mix.'
+        ? 'All 4 puzzles done today!'
         : nextStepGame
-          ? `Great focus on ${gameMod.meta.pillarLabel}! Ready for your next studio room?`
-          : masteryNote || `Solid practice at ${formatSkillBadge(updatedSkill.rating, { labMode: isLabView })}!`;
+          ? `Up next: ${nextStepGame.meta.title}`
+          : masteryNote || '';
 
     const newBadgeObjs = (newBadges || [])
       .map((id) => STUDIO_BADGES.find((b) => b.id === id))

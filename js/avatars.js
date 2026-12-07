@@ -283,6 +283,125 @@ export const PILLAR_ICONS = {
   </svg>`,
 };
 
+export const GAME_ICONS = {
+  'cube-architect': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <path d="M16 4L25 9L16 14L7 9L16 4Z" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M7 9V19L16 24V14" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M25 9V19L16 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M16 14L25 19" stroke="currentColor" stroke-width="1.5" stroke-opacity="0.45"/>
+    <path d="M10.5 21L16 24L21.5 21V26L16 29L10.5 26V21Z" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+  </svg>`,
+  'shape-shifter': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <line x1="16" y1="4" x2="16" y2="28" stroke="currentColor" stroke-width="2.1" stroke-dasharray="3 3" stroke-linecap="round"/>
+    <path d="M12.5 7.5L5 14.5L12.5 24.5V7.5Z" fill="currentColor" fill-opacity="0.32" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M19.5 7.5L27 14.5L19.5 24.5V7.5Z" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+  </svg>`,
+  'shape-composer': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <path d="M5 7C5 5.9 5.9 5 7 5H15V15H25V23C25 24.1 24.1 25 23 25H7C5.9 25 5 24.1 5 23V7Z" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="18" y="5" width="9" height="8" rx="2.2" fill="currentColor" fill-opacity="0.36" stroke="currentColor" stroke-width="2"/>
+  </svg>`,
+  'track-beam-lab': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <path d="M4 21H17V10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="13" y1="25" x2="21" y2="17" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M17 5L18.4 7.8L21.5 8.2L19.2 10.3L19.8 13.3L17 11.8L14.2 13.3L14.8 10.3L12.5 8.2L15.6 7.8L17 5Z" fill="currentColor" fill-opacity="0.35" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+    <circle cx="5.5" cy="21" r="2.2" fill="currentColor"/>
+  </svg>`,
+  'number-line': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <line x1="4" y1="22" x2="28" y2="22" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="7" y1="18.5" x2="7" y2="25.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="16" y1="18.5" x2="16" y2="25.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="25" y1="18.5" x2="25" y2="25.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M7.5 16C10.5 8 19.5 8 23.5 14.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="25" cy="15.5" r="2.8" fill="currentColor"/>
+  </svg>`,
+  'fact-studio': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <rect x="4" y="8" width="24" height="16" rx="4" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2"/>
+    <circle cx="9" cy="13.5" r="1.9" fill="currentColor"/>
+    <circle cx="13.7" cy="13.5" r="1.9" fill="currentColor"/>
+    <circle cx="18.3" cy="13.5" r="1.9" fill="currentColor"/>
+    <circle cx="23" cy="13.5" r="1.9" fill="currentColor"/>
+    <circle cx="9" cy="18.5" r="1.9" fill="currentColor"/>
+    <circle cx="13.7" cy="18.5" r="1.9" fill="currentColor"/>
+    <circle cx="18.3" cy="18.5" r="1.9" stroke="currentColor" stroke-width="1.6"/>
+    <circle cx="23" cy="18.5" r="1.9" stroke="currentColor" stroke-width="1.6"/>
+  </svg>`,
+  'target-forge': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <circle cx="16" cy="16" r="11" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2.1"/>
+    <circle cx="16" cy="16" r="6.8" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="2"/>
+    <circle cx="16" cy="16" r="3" fill="currentColor"/>
+  </svg>`,
+  'cage-math': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <rect x="5" y="5" width="22" height="22" rx="4" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2"/>
+    <line x1="16" y1="5" x2="16" y2="27" stroke="currentColor" stroke-width="1.8"/>
+    <line x1="5" y1="16" x2="27" y2="16" stroke="currentColor" stroke-width="1.8"/>
+    <path d="M8.5 10.5H12.5M10.5 8.5V12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    <path d="M19.5 21.5H23.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </svg>`,
+  'balance-lab': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <line x1="16" y1="7" x2="16" y2="25" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
+    <line x1="10" y1="25.5" x2="22" y2="25.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="6" y1="11.5" x2="26" y2="10.5" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
+    <path d="M4.5 18H11.5L10 21.5H6L4.5 18Z" fill="currentColor" fill-opacity="0.3" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M20.5 17H27.5L26 20.5H22L20.5 17Z" fill="currentColor" fill-opacity="0.3" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+    <line x1="8" y1="11.5" x2="8" y2="18" stroke="currentColor" stroke-width="1.5"/>
+    <line x1="24" y1="10.5" x2="24" y2="17" stroke="currentColor" stroke-width="1.5"/>
+  </svg>`,
+  'clue-grid': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <rect x="5" y="5" width="16" height="16" rx="3.5" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2"/>
+    <line x1="13" y1="5" x2="13" y2="21" stroke="currentColor" stroke-width="1.6"/>
+    <line x1="5" y1="13" x2="21" y2="13" stroke="currentColor" stroke-width="1.6"/>
+    <path d="M7.5 9.2L9 10.7L11.3 7.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="22.5" cy="22.5" r="4.5" fill="#FFFDF8" stroke="currentColor" stroke-width="2"/>
+    <line x1="25.8" y1="25.8" x2="28.5" y2="28.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+  </svg>`,
+  'traffic-jam': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <rect x="4" y="13" width="16" height="9" rx="3.5" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="2"/>
+    <path d="M7.5 13L9.5 9H15.5L17.5 13" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="8.5" cy="22.5" r="2.2" fill="currentColor"/>
+    <circle cx="15.5" cy="22.5" r="2.2" fill="currentColor"/>
+    <path d="M23 17.5H28.5M26 14.5L29 17.5L26 20.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`,
+  'code-cracker': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <rect x="4" y="6" width="24" height="20" rx="5" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2"/>
+    <circle cx="11.5" cy="12.5" r="3" fill="currentColor"/>
+    <circle cx="20.5" cy="12.5" r="3" stroke="currentColor" stroke-width="2"/>
+    <circle cx="11.5" cy="20" r="3" stroke="currentColor" stroke-width="2"/>
+    <circle cx="20.5" cy="20" r="3" fill="currentColor" fill-opacity="0.55" stroke="currentColor" stroke-width="1.6"/>
+  </svg>`,
+  'word-builder': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <rect x="4" y="6" width="13" height="13" rx="3.2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2"/>
+    <rect x="15" y="13" width="13" height="13" rx="3.2" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2"/>
+    <path d="M8.5 15.5L10.5 9.5L12.5 15.5M9.2 13.8H11.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M19.5 17H23.5M21.5 17V22.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+  </svg>`,
+  'word-connections': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <line x1="11.5" y1="12.5" x2="20.5" y2="12.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="10" y1="15.5" x2="14.5" y2="21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="22" y1="15.5" x2="17.5" y2="21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="8.5" cy="12.5" r="3.6" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="2"/>
+    <circle cx="23.5" cy="12.5" r="3.6" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="2"/>
+    <circle cx="16" cy="23.5" r="3.6" fill="currentColor" fill-opacity="0.4" stroke="currentColor" stroke-width="2"/>
+  </svg>`,
+  'story-detective': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <path d="M4.5 9.5C4.5 8 6 7 8 7H15.5V23.5H8C6 23.5 4.5 22.5 4.5 21V9.5Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M27.5 9.5C27.5 8 26 7 24 7H16.5V23.5H24C26 23.5 27.5 22.5 27.5 21V9.5Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    <line x1="8" y1="12" x2="12.5" y2="12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    <line x1="8" y1="16" x2="12.5" y2="16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    <circle cx="22" cy="15" r="3" stroke="currentColor" stroke-width="1.8"/>
+    <line x1="24.2" y1="17.2" x2="26.2" y2="19.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+  </svg>`,
+  'word-groups': `<svg viewBox="0 0 32 32" width="28" height="28" fill="none" aria-hidden="true">
+    <rect x="4" y="6" width="10.5" height="8" rx="2.5" fill="currentColor" fill-opacity="0.34" stroke="currentColor" stroke-width="2"/>
+    <rect x="17.5" y="6" width="10.5" height="8" rx="2.5" fill="currentColor" fill-opacity="0.34" stroke="currentColor" stroke-width="2"/>
+    <rect x="4" y="17.5" width="10.5" height="8" rx="2.5" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2"/>
+    <rect x="17.5" y="17.5" width="10.5" height="8" rx="2.5" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2"/>
+  </svg>`,
+};
+
+export function getGameIcon(gameId, pillar = 'visualize') {
+  return GAME_ICONS[gameId] || PILLAR_ICONS[pillar] || PILLAR_ICONS.visualize;
+}
+
 export const STAR_SVG = `<svg class="cal-star-svg" viewBox="0 0 24 24" fill="#E39D1E" aria-hidden="true">
   <path d="M12 2.5L14.9 8.4L21.4 9.3L16.7 13.9L17.8 20.4L12 17.3L6.2 20.4L7.3 13.9L2.6 9.3L9.1 8.4L12 2.5Z"/>
 </svg>`;

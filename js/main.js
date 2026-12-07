@@ -142,8 +142,7 @@ function disarmParentGate() {
     parentGateTimer = null;
   }
   parentBtn.classList.remove('gate-armed');
-  const label = parentBtn.querySelector('span:last-child');
-  if (label) label.textContent = 'Parents';
+  parentBtn.setAttribute('aria-label', 'Parent Corner');
 }
 
 parentBtn.addEventListener('click', () => {
@@ -151,9 +150,8 @@ parentBtn.addEventListener('click', () => {
   if (!parentGateArmed) {
     parentGateArmed = true;
     parentBtn.classList.add('gate-armed');
-    const label = parentBtn.querySelector('span:last-child');
-    if (label) label.textContent = 'Tap again';
-    showToast('Parents only — tap once more to open Parent Corner');
+    parentBtn.setAttribute('aria-label', 'Tap again to open Parent Corner');
+    showToast('Parents — tap gear once more to open');
     parentGateTimer = setTimeout(disarmParentGate, 3500);
     return;
   }

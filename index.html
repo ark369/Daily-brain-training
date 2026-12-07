@@ -28,43 +28,40 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <button type="button" class="brand" id="btn-home-brand" aria-label="Go to Daily Thinking Studio home">
-        <img src="./assets/favicon.svg" alt="" class="brand-mark" width="40" height="40" />
-        <span class="brand-text">
-          <span class="brand-title">Daily Thinking Studio</span>
-          <span class="brand-sub">Spatial · Math · Logic · WordCraft</span>
-        </span>
+      <button type="button" class="brand" id="btn-home-brand" aria-label="Thinking Studio home">
+        <img src="./assets/favicon.svg" alt="" class="brand-mark" width="34" height="34" />
+        <span class="brand-title">Thinking Studio</span>
       </button>
 
       <nav class="topbar-controls" aria-label="Studio settings">
         <button
           type="button"
-          class="btn-icon"
+          class="btn-circle"
           id="btn-toggle-sound"
           aria-pressed="true"
-          title="Toggle sound effects"
+          aria-label="Toggle sound effects"
+          title="Sound effects"
         >
           <span aria-hidden="true" id="sound-icon" style="display:inline-flex;"></span>
-          <span>Sound</span>
         </button>
         <button
           type="button"
-          class="btn-icon"
+          class="btn-circle"
           id="btn-toggle-speech"
           aria-pressed="false"
-          title="Toggle spoken read-aloud prompts"
+          aria-label="Toggle read aloud"
+          title="Read aloud"
         >
           <span aria-hidden="true" id="speech-icon" style="display:inline-flex;"></span>
-          <span>Read Aloud</span>
         </button>
         <button
           type="button"
-          class="btn-icon"
+          class="btn-circle"
           id="btn-open-parent"
-          title="Parent Corner: edit kids' profiles, tiers, and progress"
+          aria-label="Parent Corner"
+          title="Parent Corner (tap twice)"
         >
           <span aria-hidden="true" id="parent-icon" style="display:inline-flex;"></span>
-          <span>Parents</span>
         </button>
       </nav>
     </header>
@@ -72,8 +69,7 @@
     <main id="app-main" aria-live="polite"></main>
 
     <footer class="app-footer">
-      <span>100% private &amp; saved on this device · Zero ads, zero tracking.</span>
-      <span>Tip: Pair 10 minutes here with blocks, books, board games &amp; outdoor play.</span>
+      <span>Private &amp; offline · Saved on this device</span>
     </footer>
   </div>
 

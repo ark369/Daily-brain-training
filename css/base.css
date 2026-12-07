@@ -1971,3 +1971,580 @@ body.in-session .app-shell {
   }
 }
 
+/* =========================================================================
+   Streamlined Kid-First Montessori Home & Chrome Redesign
+   ========================================================================= */
+.topbar {
+  flex-wrap: nowrap;
+  gap: 10px;
+  padding: 2px 0 12px;
+}
+
+.brand {
+  gap: 9px;
+  padding: 4px 8px 4px 2px;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+}
+
+.brand-title {
+  font-size: 1.15rem;
+  white-space: nowrap;
+}
+
+.topbar-controls {
+  width: auto;
+  flex-wrap: nowrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.btn-circle {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-soft);
+  color: var(--ink-secondary);
+  box-shadow: 0 2px 0 var(--border-soft);
+  transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast);
+}
+
+.btn-circle:hover {
+  background: var(--surface-subtle);
+  color: var(--ink-primary);
+  transform: translateY(-1px);
+}
+
+.btn-circle:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.btn-circle[aria-pressed="true"] {
+  background: var(--visualize-soft);
+  border-color: var(--visualize);
+  color: var(--visualize-dark);
+}
+
+.btn-circle.gate-armed {
+  background: var(--analyze-soft);
+  border-color: var(--analyze);
+  color: var(--warm-hint-ink);
+  box-shadow: 0 0 0 3px rgba(233, 168, 37, 0.25);
+}
+
+/* Compact Avatar + Name Kid Switcher */
+.profile-strip {
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.profile-chip {
+  padding: 5px 14px 5px 6px;
+  gap: 8px;
+}
+
+.profile-avatar {
+  width: 32px;
+  height: 32px;
+}
+
+.profile-name {
+  font-size: 0.96rem;
+}
+
+/* Clean Today's Mix Hero */
+.daily-hero {
+  padding: 20px 22px;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.daily-hero-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.daily-title {
+  font-size: clamp(1.38rem, 2.6vw, 1.78rem);
+  margin: 0;
+}
+
+.mix-progress-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--border-soft);
+  flex-shrink: 0;
+}
+
+.mix-progress-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mix-pdot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: transparent;
+}
+
+.mix-pdot.visualize.is-done { background: var(--visualize); border-color: var(--visualize); }
+.mix-pdot.compute.is-done { background: var(--compute); border-color: var(--compute); }
+.mix-pdot.analyze.is-done { background: var(--analyze); border-color: var(--analyze); }
+.mix-pdot.wordcraft.is-done { background: var(--wordcraft); border-color: var(--wordcraft); }
+
+.mix-progress-num {
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+/* 4-Game Visual Mix Tiles */
+.mix-lineup {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mix-step {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--border-soft);
+  text-align: left;
+  transition: transform var(--dur-fast) var(--ease-spring), border-color var(--dur-fast), background-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.mix-step:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  background: var(--surface-card);
+}
+
+.mix-step.is-next {
+  background: var(--surface-card);
+  border: 2px solid var(--ink-primary);
+  box-shadow: 0 3px 0 var(--ink-primary);
+}
+
+.mix-step.is-done {
+  background: var(--success-soft);
+  border-color: hsla(148, 52%, 38%, 0.35);
+}
+
+.mix-step-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.mix-step-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.mix-step-icon.visualize { background: var(--visualize-soft); color: var(--visualize-dark); }
+.mix-step-icon.compute { background: var(--compute-soft); color: var(--compute-dark); }
+.mix-step-icon.analyze { background: var(--analyze-soft); color: var(--analyze-dark); }
+.mix-step-icon.wordcraft { background: var(--wordcraft-soft); color: var(--wordcraft-dark); }
+
+.mix-step-game {
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  line-height: 1.2;
+  padding-right: 16px;
+}
+
+.mix-corner,
+.tile-corner {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.mix-corner.is-done {
+  background: var(--success);
+  color: #fff;
+}
+
+.mix-corner.is-play {
+  background: var(--ink-primary);
+  color: #fff;
+  font-size: 0.56rem;
+  padding-left: 6px;
+}
+
+.mix-corner.is-due,
+.tile-corner.is-due {
+  background: #FFF0DF;
+  border: 1px solid #E9B06A;
+  color: #934C08;
+}
+
+.mix-corner.is-lv,
+.tile-corner.is-lv {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-soft);
+  color: var(--ink-secondary);
+}
+
+.daily-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Slim Stars & Shelf Bar / Lab Overview */
+.progress-summary-card,
+.lab-overview-card {
+  margin-bottom: 22px;
+}
+
+.progress-summary-toggle {
+  padding: 10px 14px;
+}
+
+.progress-preview-art {
+  width: 34px;
+  height: 34px;
+}
+
+.progress-preview-art svg {
+  width: 24px;
+  height: 24px;
+}
+
+.progress-summary-title {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+
+.lab-head-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lab-star-chip {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--analyze-soft);
+  color: var(--analyze-dark);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* Streamlined All Games Icon-First Launcher */
+.free-play-section .section-header {
+  align-items: center;
+  margin-bottom: 14px;
+  gap: 10px;
+}
+
+.free-play-section .section-title {
+  font-size: 1.32rem;
+}
+
+.pillar-filter {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 6px;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.pillar-filter::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.filter-btn .pillar-dot {
+  width: 8px;
+  height: 8px;
+}
+
+.filter-btn.active .pillar-dot {
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+}
+
+.games-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.game-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 18px 12px 15px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-soft);
+  box-shadow: 0 3px 0 var(--border-soft), var(--shadow-card);
+  transition: transform var(--dur-fast) var(--ease-spring), border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.game-card.visualize:hover { border-color: var(--visualize); }
+.game-card.compute:hover { border-color: var(--compute); }
+.game-card.analyze:hover { border-color: var(--analyze); }
+.game-card.wordcraft:hover { border-color: var(--wordcraft); }
+
+.game-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 0 var(--border-soft), var(--shadow-card-hover);
+}
+
+.game-card:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--border-soft);
+}
+
+.game-icon-wrap {
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.game-icon-wrap svg {
+  width: 30px;
+  height: 30px;
+}
+
+.game-card-title {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  line-height: 1.22;
+  margin: 0;
+}
+
+.app-footer {
+  margin-top: 28px;
+  padding-top: 14px;
+  font-size: 0.76rem;
+  opacity: 0.78;
+}
+
+@media (max-width: 860px) {
+  .mix-lineup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .games-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .topbar {
+    flex-wrap: nowrap;
+    padding: 0 0 10px;
+  }
+
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+  }
+
+  .brand-title {
+    font-size: 1.04rem;
+  }
+
+  .topbar-controls {
+    width: auto;
+    gap: 6px;
+  }
+
+  .btn-circle {
+    width: 36px;
+    height: 36px;
+  }
+
+  .btn-circle svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .profile-strip {
+    margin-bottom: 10px;
+    gap: 7px;
+  }
+
+  .profile-chip {
+    padding: 4px 12px 4px 5px;
+    gap: 7px;
+  }
+
+  .profile-avatar {
+    width: 28px;
+    height: 28px;
+  }
+
+  .profile-name {
+    font-size: 0.88rem;
+  }
+
+  .daily-hero {
+    padding: 14px 14px 15px;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .daily-hero-header {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .daily-title {
+    font-size: 1.32rem;
+  }
+
+  .mix-lineup {
+    gap: 8px;
+  }
+
+  .mix-step {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+
+  .mix-step-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .mix-step-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .mix-step-game {
+    font-size: 0.86rem;
+    padding-right: 14px;
+  }
+
+  .daily-actions .btn-lg {
+    width: 100%;
+    min-height: 46px;
+    font-size: 1.02rem;
+  }
+
+  .progress-summary-card,
+  .lab-overview-card {
+    margin-bottom: 16px;
+  }
+
+  .free-play-section .section-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .free-play-section .section-title {
+    font-size: 1.2rem;
+  }
+
+  .pillar-filter {
+    gap: 4px;
+  }
+
+  .filter-btn {
+    padding: 5px 7px;
+    gap: 4px;
+    font-size: 0.72rem;
+  }
+
+  .filter-btn .pillar-dot {
+    width: 7px;
+    height: 7px;
+  }
+
+  .games-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .game-card {
+    padding: 15px 10px 13px;
+    gap: 8px;
+    border-radius: var(--radius-md);
+  }
+
+  .game-icon-wrap {
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+  }
+
+  .game-icon-wrap svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .game-card-title {
+    font-size: 0.92rem;
+    margin: 0;
+  }
+}
+
