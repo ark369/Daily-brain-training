@@ -60,6 +60,7 @@ function createProfile({ id, name, avatar, tier, readAloud = false, calmMode = f
     gameSkills: {}, // { gameId: { rating: 1.0..4.95, recentQualities: [], streakClean, streakMiss, isRescue, subtypeMastery } }
     factHistory: {}, // { '7x6': { box, attempts, misses, lastMs, avgMs, lastSeenDay, dueDay, verifiedUntimed } }
     wordHistory: {}, // { 'wb:t3:telescope': { box, attempts, misses, dueDay, lastSeenDay, lastSeenAt } }
+    rootHistory: {}, // { 'tele': { lastPracticedDay, count, lastTransferredDay } } cross-game root transfer
     recentPuzzles: {}, // { 'balance-lab:3': ['alg:2:5:3', ...] } persisted rolling freshness buffer
     roundHistory: [], // local-only per-round timing & first-try telemetry (capped at 300)
     unlockedBadges: [], // non-punitive competence badges
@@ -159,11 +160,13 @@ function hydrateState(parsed) {
       gameSkills: {},
       factHistory: {},
       wordHistory: {},
+      rootHistory: {},
       recentPuzzles: {},
       roundHistory: [],
       unlockedBadges: [],
       ...p,
       factHistory: migrateFactHistory(p.factHistory),
+      rootHistory: p.rootHistory && typeof p.rootHistory === 'object' ? p.rootHistory : {},
       gameSkills: p.gameSkills && typeof p.gameSkills === 'object' ? p.gameSkills : {},
       labMode: typeof p.labMode === 'boolean' ? p.labMode : tier === 4,
       roundHistory: Array.isArray(p.roundHistory) ? p.roundHistory.slice(-300) : [],
@@ -562,6 +565,73 @@ export function addDaysToKey(dateKey, deltaDays) {
   return `${yy}-${mm}-${dd}`;
 }
 
+export function daysBetweenKeys(fromKey, toKey) {
+  if (typeof fromKey !== 'string' || typeof toKey !== 'string') return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromKey) || !/^\d{4}-\d{2}-\d{2}$/.test(toKey)) return null;
+  const [fy, fm, fd] = fromKey.split('-').map(Number);
+  const [ty, tm, td] = toKey.split('-').map(Number);
+  const fromMs = Date.UTC(fy, fm - 1, fd);
+  const toMs = Date.UTC(ty, tm - 1, td);
+  return Math.round((toMs - fromMs) / 86400000);
+}
+
+/**
+ * Cross-game root transfer tracker (Word Builder -> Story Detective 7–14 days later).
+ * Stamps when a child practices an affix/root family so unseen contextual mysteries
+ * can naturally resurface that morphology after a true multi-day delay.
+ */
+export function recordPracticedRoot(profile, rootFamily, todayKey = getTodayKey()) {
+  if (!profile || !rootFamily) return;
+  const key = String(rootFamily).trim().toLowerCase();
+  if (!key) return;
+  if (!profile.rootHistory || typeof profile.rootHistory !== 'object') {
+    profile.rootHistory = {};
+  }
+  const prev = profile.rootHistory[key];
+  profile.rootHistory[key] = {
+    lastPracticedDay: todayKey,
+    count: (prev && Number(prev.count) ? Number(prev.count) : 0) + 1,
+    lastTransferredDay: (prev && prev.lastTransferredDay) || null,
+  };
+}
+
+export function getDueTransferRoots(profile, todayKey = getTodayKey(), minDays = 7, maxDays = 14) {
+  const hist = (profile && profile.rootHistory) || {};
+  const due = [];
+  for (const [root, rec] of Object.entries(hist)) {
+    if (!rec || !rec.lastPracticedDay) continue;
+    const daysAgo = daysBetweenKeys(rec.lastPracticedDay, todayKey);
+    if (daysAgo === null || daysAgo < minDays || daysAgo > maxDays) continue;
+    // Skip if already checked via cross-game transfer since this practice (or within minDays)
+    if (rec.lastTransferredDay) {
+      if (rec.lastTransferredDay >= rec.lastPracticedDay) continue;
+      const sinceTransfer = daysBetweenKeys(rec.lastTransferredDay, todayKey);
+      if (sinceTransfer !== null && sinceTransfer < minDays) continue;
+    }
+    due.push({
+      root,
+      daysAgo,
+      lastPracticedDay: rec.lastPracticedDay,
+      count: rec.count || 1,
+    });
+  }
+  return due.sort((a, b) => b.daysAgo - a.daysAgo || b.count - a.count || a.root.localeCompare(b.root));
+}
+
+export function markRootTransferred(profile, rootFamily, todayKey = getTodayKey()) {
+  if (!profile || !rootFamily) return;
+  const key = String(rootFamily).trim().toLowerCase();
+  if (!key) return;
+  if (!profile.rootHistory || typeof profile.rootHistory !== 'object') {
+    profile.rootHistory = {};
+  }
+  const prev = profile.rootHistory[key] || { lastPracticedDay: todayKey, count: 1 };
+  profile.rootHistory[key] = {
+    ...prev,
+    lastTransferredDay: todayKey,
+  };
+}
+
 /**
  * Spaced-retrieval mastery scheduler for WordCraft & Story items (2-recall mastery rule).
  * - First clean MCQ recall -> Box 2 (due +3d; prevents 25% lucky guess from counting as mastered!)
@@ -612,6 +682,10 @@ export function recordWordAttempt(
     lastSeenDay: todayKey,
     lastSeenAt: Date.now(),
   };
+
+  if (opts.rootFamily) {
+    recordPracticedRoot(profile, opts.rootFamily, todayKey);
+  }
 }
 
 /**

@@ -10,7 +10,15 @@
 import { shuffle } from './utils.js';
 import { speakText } from '../audio.js';
 import { UI_ICONS } from '../avatars.js';
-import { selectSpacedWords, recordWordAttempt, getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+import {
+  selectSpacedWords,
+  recordWordAttempt,
+  getRecentPuzzleSigs,
+  recordRecentPuzzleSigs,
+  getTodayKey,
+  getDueTransferRoots,
+  markRootTransferred,
+} from '../storage.js';
 
 export const meta = {
   id: 'story-detective',
@@ -653,22 +661,96 @@ const TIER4_INFERENCE = [
   ),
 ];
 
-export function generateSession(tier = 1, profile = null, skill = null) {
+// Cross-Game Root Transfer Bank (24 unseen contextual mysteries — 8 per tier across Tiers 2–4).
+// Automatically resurfaces roots practiced in Word Builder 7–14 days earlier inside brand-new stories!
+const mRootTransfer = (id, tier, transferRoots, rootLabel, title, before, after, answer, distractors, tip) => ({
+  id,
+  kind: 'cloze',
+  tier,
+  transferRoots,
+  rootLabel,
+  title,
+  before,
+  after,
+  answer,
+  options: [answer, ...distractors],
+  tip,
+});
+
+export const ROOT_TRANSFER_STORIES = [
+  // Tier 2 — Everyday Prefixes & Suffixes (un-, re-, pre-, dis-, mis-, -ful, -less, -able)
+  mRootTransfer('sd-rt2-un', 2, ['un-'], 'un-', 'Wobbly Log', 'The mossy log over the creek rocked every time Ben stepped on it. Walking across felt too ', ' without holding a branch.', 'unsteady', ['steady', 'fearless', 'cheerful'], 'un- (not) + steady = unsteady (not firm or balanced)!'),
+  mRootTransfer('sd-rt2-re', 2, ['re-'], 're-', 'Lost Compass', 'Maya realized her compass had slipped from her pocket somewhere on the trail. She turned around to ', ' her steps back to the oak tree.', 'retrace', ['unfold', 'misplace', 'disappear'], 're- (again) + trace = retrace (follow the path back again)!'),
+  mRootTransfer('sd-rt2-pre', 2, ['pre-'], 'pre-', 'Storm Prep', 'Before the winter blizzard arrived, Leo’s family packed flashlights and extra blankets as a smart ', '.', 'precaution', ['replay', 'mistake', 'disbelief'], 'pre- (before) + caution = precaution (care taken ahead of time)!'),
+  mRootTransfer('sd-rt2-dis', 2, ['dis-'], 'dis-', 'Stuck Pebble', 'A tiny pebble wedged tightly inside the zipper teeth of Sam’s backpack. He gently wiggled a toothpick to ', ' it.', 'dislodge', ['repack', 'preheat', 'misread'], 'dis- (apart/out) + lodge = dislodge (free something stuck in place)!'),
+  mRootTransfer('sd-rt2-mis', 2, ['mis-'], 'mis-', 'Stepping Stones', 'Crossing the slippery brook, Nora took one careless ', ' and splashed her right sneaker into the water.', 'misstep', ['refill', 'preview', 'unwrap'], 'mis- (wrongly) + step = misstep (a wrong or awkward step)!'),
+  mRootTransfer('sd-rt2-ful', 2, ['-ful'], '-ful', 'Rainy Day Note', 'Knowing her neighbor had a cold, Ava drew a bright get-well card and brought warm soup — a truly ', ' surprise.', 'thoughtful', ['thoughtless', 'unhappy', 'misplaced'], 'thought + -ful (full of) = thoughtful (full of kindness and care)!'),
+  mRootTransfer('sd-rt2-less', 2, ['-less'], '-less', 'Fresh Powder', 'After snow fell silently all night, the mountain meadow stretched ahead completely white and ', '.', 'trackless', ['helpful', 'washable', 'cheerful'], 'track + -less (without) = trackless (untouched, without any footprints)!'),
+  mRootTransfer('sd-rt2-able', 2, ['-able'], '-able', 'Rain or Shine', 'Grandpa’s old brass flashlight worked through blizzards, storms, and campouts for twenty years — it was wonderfully ', '.', 'dependable', ['fearless', 'endless', 'careless'], 'depend + -able (able to be) = dependable (reliable when you need it)!'),
+
+  // Tier 3 — Greek & Latin Roots (tele, bio, geo, aqua, port, rupt, micro, audvis)
+  mRootTransfer('sd-rt3-tele', 3, ['tele'], 'tele-', 'Live From the Moon', 'Millions of students gathered around classroom screens to watch the live ', ' beamed straight back from the lunar lander.', 'telecast', ['manuscript', 'barometer', 'biography'], 'tele (far) + cast (broadcast) = telecast (a show transmitted from afar)!'),
+  mRootTransfer('sd-rt3-bio', 3, ['bio'], 'bio-', 'Thin Shell of Life', 'From deep ocean vents to high mountain forests, every living organism on Earth shares one thin connected layer called the ', '.', 'biosphere', ['thermosphere', 'hemisphere', 'chronometer'], 'bio (life) + sphere = biosphere (the zone of Earth supporting living things)!'),
+  mRootTransfer('sd-rt3-geo', 3, ['geo'], 'geo / terr', 'Hidden Cavern', 'Explorers lowered lanterns into the sinkhole and discovered a crystal-clear ', ' river flowing silently beneath the limestone hills.', 'subterranean', ['astronomic', 'photographic', 'audible'], 'sub- (under) + terr (earth) = subterranean (deep underground)!'),
+  mRootTransfer('sd-rt3-aqua', 3, ['aqua'], 'aqua / hydr', 'Pond Survey', 'With dip nets and magnifying lenses, the fifth graders cataloged tadpoles, water lilies, and other ', ' life in the marsh.', 'aquatic', ['terrestrial', 'lunar', 'manual'], 'aqua (water) = aquatic (living or growing in water)!'),
+  mRootTransfer('sd-rt3-port', 3, ['port'], 'port', 'Mountain Freight', 'Long cargo trains rumble across mountain passes every night to ', ' grain and lumber to coastal harbors.', 'transport', ['interrupt', 'subtract', 'inspect'], 'trans- (across) + port (carry) = transport (carry goods across a distance)!'),
+  mRootTransfer('sd-rt3-rupt', 3, ['rupt'], 'rupt', 'Winter Pipe', 'When freezing water expanded inside the basement copper pipe, the sudden pressure caused a ', ' that sprayed across the floor.', 'rupture', ['signature', 'departure', 'structure'], 'rupt (break/burst) = rupture (a sudden break or burst open)!'),
+  mRootTransfer('sd-rt3-micro', 3, ['micro'], 'micro-', 'Drop of Pond Water', 'The drop of rainwater looked crystal clear to the naked eye, yet under a lens a single swimming ', ' zipped across the slide.', 'microbe', ['asteroid', 'continent', 'skeleton'], 'micro (tiny) + bio (life) = microbe (a microscopic living organism)!'),
+  mRootTransfer('sd-rt3-audvis', 3, ['audvis'], 'scrib / dict', 'Stone Pillar', 'Brushing moss off the ancient granite gatepost, the historian spotted a faint carved ', ' naming the town’s builders.', 'inscription', ['audience', 'visibility', 'pedestrian'], 'in- (into) + script (write) = inscription (words carved or written into stone)!'),
+
+  // Tier 4 — Academic Morphology (chrono, spect, path, duct, ject, sect, nym, gress)
+  mRootTransfer('sd-rt4-chrono', 4, ['chrono'], 'chrono', 'Relay Precision', 'Before the eclipse experiment began, all four observatory teams checked atomic time signals to ', ' their cameras to the exact millisecond.', 'synchronize', ['circumvent', 'contradict', 'suspend'], 'syn- (together) + chron (time) = synchronize (match to the exact same time)!'),
+  mRootTransfer('sd-rt4-spect', 4, ['spect'], 'spect', 'Two Views of the Ridge', 'Standing at the canyon floor the cliffs felt towering, yet from the summit rim the wider ', ' revealed how small the river really was.', 'perspective', ['obstruction', 'contradiction', 'postscript'], 'per- (through) + spect (look) = perspective (a point of view)!'),
+  mRootTransfer('sd-rt4-path', 4, ['path'], 'path', 'Kind Audience', 'Having nervously forgotten his own lines the year before, Marcus listened with a genuinely ', ' nod as the rookie debater paused to regroup.', 'sympathetic', ['apathetic', 'autocratic', 'symbiotic'], 'sym- (together) + path (feeling) = sympathetic (sharing understanding of someone’s feelings)!'),
+  mRootTransfer('sd-rt4-duct', 4, ['duct'], 'duct', 'Underground Cables', 'Electricians threaded the fiber-optic lines inside a sealed steel ', ' that led safely beneath the busy avenue.', 'conduit', ['verdict', 'pseudonym', 'barometer'], 'con- (together) + duct (lead) = conduit (a protected channel leading cables or fluid through)!'),
+  mRootTransfer('sd-rt4-ject', 4, ['ject'], 'ject', 'Orbital Arc', 'Mission engineers adjusted the probe’s thruster burn by two seconds to curve its ', ' smoothly around Jupiter’s gravity well.', 'trajectory', ['transcript', 'chronology', 'autocracy'], 'tra- (across) + ject (throw) = trajectory (the curved path of a launched object)!'),
+  mRootTransfer('sd-rt4-sect', 4, ['sect'], 'sect', 'Forest Survey Line', 'Ecologists stretched a 200-meter measuring tape straight across the meadow to mark a sampling ', ' and count wildflowers every five meters.', 'transect', ['postscript', 'verdict', 'aqueduct'], 'trans- (across) + sect (cut) = transect (a line cutting across a habitat for study)!'),
+  mRootTransfer('sd-rt4-nym', 4, ['nym'], 'nym', 'Unsigned Sketch', 'The watercolor donated to the town library bore no signature in the corner — its generous painter chose to remain ', '.', 'anonymous', ['heliocentric', 'abrupt', 'circumspect'], 'an- (without) + onym (name) = anonymous (unnamed)!'),
+  mRootTransfer('sd-rt4-gress', 4, ['gress'], 'cede / gress', 'Lightning Then Thunder', 'Because light races nearly a million times faster than sound, the bright flash will always ', ' the rolling thunderclap.', 'precede', ['recede', 'concede', 'digress'], 'pre- (before) + cede (go) = precede (come right before)!'),
+];
+
+function pickRootTransferStory(tier, profile, todayKey) {
+  if (!profile || tier < 2) return null;
+  const dueRoots = getDueTransferRoots(profile, todayKey, 7, 14);
+  if (dueRoots.length === 0) return null;
+
+  const wh = profile.wordHistory || {};
+  const isUnseen = (st) => !wh[`sd:${st.id}`];
+
+  // 1st priority: unseen story on exact tier matching a due practiced root
+  for (const due of dueRoots) {
+    const exactUnseen = ROOT_TRANSFER_STORIES.find(
+      (st) => st.tier === tier && isUnseen(st) && st.transferRoots.includes(due.root)
+    );
+    if (exactUnseen) return { story: exactUnseen, matchedRoot: due };
+  }
+  // 2nd priority: unseen story on adjacent tier (if child promoted during the 7–14 day window)
+  for (const due of dueRoots) {
+    const adjUnseen = ROOT_TRANSFER_STORIES.find(
+      (st) => Math.abs(st.tier - tier) === 1 && isUnseen(st) && st.transferRoots.includes(due.root)
+    );
+    if (adjUnseen) return { story: adjUnseen, matchedRoot: due };
+  }
+  return null;
+}
+
+export function generateSession(tier = 1, profile = null, skill = null, todayKey = getTodayKey()) {
   const clozeBank = tier === 1 ? TIER1_STORIES : tier === 2 ? TIER2_STORIES : tier === 3 ? TIER3_STORIES : TIER4_STORIES;
   const infBank = tier === 2 ? TIER2_INFERENCE : tier === 3 ? TIER3_INFERENCE : tier === 4 ? TIER4_INFERENCE : [];
   const scopeKey = `story-detective:${tier}`;
   const isRescue = Boolean(skill?.isRescue);
+  const transferMatch = pickRootTransferStory(tier, profile, todayKey);
   let chosen = [];
 
   if (infBank.length > 0) {
     // Tiers 2–4: rich mix of multi-sentence Inference Mysteries (2, or 1 on rescue) + Contextual Cloze stories
     const infCount = isRescue ? 1 : 2;
-    const clozeCount = 5 - infCount;
+    const clozeCount = 5 - infCount - (transferMatch ? 1 : 0);
     let pickedInf;
     let pickedCloze;
     if (profile) {
-      pickedInf = selectSpacedWords(infBank, profile, infCount, (it) => `sd:${it.id}`);
-      pickedCloze = selectSpacedWords(clozeBank, profile, clozeCount, (it) => `sd:${it.id}`);
+      pickedInf = selectSpacedWords(infBank, profile, infCount, (it) => `sd:${it.id}`, todayKey);
+      pickedCloze = selectSpacedWords(clozeBank, profile, clozeCount, (it) => `sd:${it.id}`, todayKey);
     } else {
       const recent = getRecentPuzzleSigs(null, scopeKey);
       const freshInf = infBank.filter((it) => !recent.includes(it.id));
@@ -676,6 +758,14 @@ export function generateSession(tier = 1, profile = null, skill = null) {
       pickedInf = shuffle(freshInf.length >= infCount ? freshInf : infBank).slice(0, infCount);
       pickedCloze = shuffle(freshCloze.length >= clozeCount ? freshCloze : clozeBank).slice(0, clozeCount);
       recordRecentPuzzleSigs(null, scopeKey, [...pickedInf, ...pickedCloze].map((it) => it.id), 24);
+    }
+    if (transferMatch) {
+      pickedCloze.unshift({
+        ...transferMatch.story,
+        isRootTransfer: true,
+        transferRoot: transferMatch.matchedRoot.root,
+        transferDaysAgo: transferMatch.matchedRoot.daysAgo,
+      });
     }
     // Interleave nicely so kids alternate between cloze vignettes and multi-sentence Case-File Mysteries
     chosen = [];
@@ -686,7 +776,7 @@ export function generateSession(tier = 1, profile = null, skill = null) {
     }
   } else {
     if (profile) {
-      chosen = selectSpacedWords(clozeBank, profile, 5, (it) => `sd:${it.id}`);
+      chosen = selectSpacedWords(clozeBank, profile, 5, (it) => `sd:${it.id}`, todayKey);
     } else {
       const recent = getRecentPuzzleSigs(null, scopeKey);
       const fresh = clozeBank.filter((it) => !recent.includes(it.id));
@@ -699,11 +789,13 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   return chosen.map((item) => {
     const shuffledOptions = shuffle(item.options);
     const isInf = item.kind === 'inference';
+    const isTransfer = Boolean(item.isRootTransfer);
     return {
       ...item,
       kind: isInf ? 'inference' : 'cloze',
-      subkind: isInf ? 'case-inference' : 'context-cloze',
+      subkind: isInf ? 'case-inference' : isTransfer ? 'root-transfer' : 'context-cloze',
       tier,
+      sessionDay: todayKey,
       wordKey: `sd:${item.id}`,
       shuffledOptions,
       prompt: isInf
@@ -714,19 +806,23 @@ export function generateSession(tier = 1, profile = null, skill = null) {
         : `${item.title}. ${item.before} blank ${item.after}. Choices: ${shuffledOptions.join(', ')}.`,
       strategyTip: isInf
         ? item.tip
-        : 'Re-read the sentence right before and right after the blank — look for cause, contrast, or action clues!',
+        : isTransfer
+          ? `Look for a familiar Word Builder word part ("${item.rootLabel}") plus the clues right around the blank!`
+          : 'Re-read the sentence right before and right after the blank — look for cause, contrast, or action clues!',
       workedSteps: isInf
         ? [
             { label: 'Step 1 · Spot the key evidence sentence', text: `"${item.sentences[item.evidenceIdx]}"` },
             { label: 'Step 2 · Draw the conclusion', text: `${item.evidenceNote} Answer: ${item.answer}.` },
           ]
         : [
-            { label: 'Step 1 · Use the context clue', text: item.tip },
+            { label: isTransfer ? `Step 1 · Recall "${item.rootLabel}" from Word Builder` : 'Step 1 · Use the context clue', text: item.tip },
             { label: 'Step 2 · Fit it smoothly', text: `Placing "${item.answer}" makes the whole passage make crisp sense!` },
           ],
       teachBack: isInf
         ? `Retell the "${item.title}" mystery at dinner and ask someone which single clue proved "${item.answer}"!`
-        : `Explain why "${item.answer}" fit the "${item.title}" story better than the other choices!`,
+        : isTransfer
+          ? `Explain how the word part "${item.rootLabel}" helped you unlock "${item.answer}" in "${item.title}"!`
+          : `Explain why "${item.answer}" fit the "${item.title}" story better than the other choices!`,
     };
   });
 }
@@ -760,7 +856,10 @@ export function renderRound(container, round, callbacks) {
     `;
   } else {
     card.innerHTML = `
-      <span class="game-pillar-tag wordcraft">${round.title}</span>
+      <div class="sd-case-head">
+        <span class="game-pillar-tag wordcraft">${round.title}</span>
+        ${round.isRootTransfer ? `<span class="sd-transfer-pill" title="Resurfaced from Word Builder">🔗 Root Recall</span>` : ''}
+      </div>
       <p class="story-body">
         ${round.before}<span class="inline-blank" id="sd-blank">______</span>${round.after}
       </p>
@@ -798,12 +897,17 @@ export function renderRound(container, round, callbacks) {
         }
         if (callbacks.profile) {
           // 2-recall mastery rule for recognition MCQ (Box 2 / +3d on 1st clean -> Box 3 / +7d on 2nd)
-          recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake, undefined, { constructed: false });
+          recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake, round.sessionDay, { constructed: false });
+          if (round.isRootTransfer && round.transferRoot) {
+            markRootTransferred(callbacks.profile, round.transferRoot, round.sessionDay);
+          }
         }
         const winText =
           round.kind === 'inference'
             ? `Case solved! ${round.evidenceNote}`
-            : `Case solved! ${round.tip}`;
+            : round.isRootTransfer
+              ? `Root Recall! ${round.tip}`
+              : `Case solved! ${round.tip}`;
         callbacks.onCorrect(!hadMistake, winText, {
           subtype: round.subkind,
           teachBack: round.teachBack,

@@ -1,6 +1,6 @@
 /**
  * Word Groups (WordCraft Pillar — Kid-Friendly NYT Connections)
- * 64 hand-crafted, ambiguity-audited word-grouping boards (16 per tier!):
+ * 128 hand-crafted, ambiguity-audited word-grouping boards (32 per tier!):
  * - Tier 1 (Sprout, Ages 5–6): Picture-assisted 2×3 (6 tiles) & 3×3 (9 tiles) boards with tap-to-hear audio!
  * - Tier 2 (Explorer, Ages 7–8): 3×3 (9 tiles) & 3×4 (12 tiles) semantic & word-pattern boards.
  * - Tier 3 (Challenger, Ages 9–10): 3×4 (12 tiles) & 4×4 (16 tiles) wordplay, roots & knowledge boards.
@@ -29,7 +29,7 @@ const mkBoard = (id, groupSize, groups, tip) => ({
 });
 
 // =========================================================================
-// TIER 1 (Sprout, Ages 5–6): 16 picture-assisted boards (8 × 2-group, 8 × 3-group)
+// TIER 1 (Sprout, Ages 5–6): 32 picture-assisted boards (16 × 2-group, 16 × 3-group)
 // =========================================================================
 export const TIER1_BOARDS = [
   // 8 friendly 2-group boards (6 tiles total)
@@ -66,7 +66,41 @@ export const TIER1_BOARDS = [
     ['Kitchen Tools', ['🥄 Spoon', '🍽️ Plate', '☕ Cup']],
   ], 'Which 3 belong in a backpack, and which 3 belong on a dinner table?'),
 
-  // 8 friendly 3-group boards (9 tiles total)
+  // 8 more friendly 2-group boards (6 tiles total)
+  mkBoard('wg1-17', 3, [
+    ['Zoo Animals', ['🦓 Zebra', '🐒 Monkey', '🦛 Hippo']],
+    ['Snacks', ['🍿 Popcorn', '🧀 Cheese', '🥨 Pretzel']],
+  ], 'Put the 3 zoo animals together and the 3 crunchy snacks together!'),
+  mkBoard('wg1-18', 3, [
+    ['Bathroom', ['🪥 Toothbrush', '🧼 Soap', '🛁 Tub']],
+    ['Garden', ['🌻 Sunflower', '🌱 Sprout', '🪴 Pot']],
+  ], 'Which 3 help you get clean, and which 3 grow in a garden?'),
+  mkBoard('wg1-19', 3, [
+    ['On a Boat', ['⚓ Anchor', '⛵ Sail', '🛟 Buoy']],
+    ['Birthday Party', ['🎈 Balloon', '🎁 Gift', '🎂 Cake']],
+  ], 'Sort the sailing gear from the birthday party treats!'),
+  mkBoard('wg1-20', 3, [
+    ['Yellow Foods', ['🍋 Lemon', '🌽 Corn', '🍌 Banana']],
+    ['Tools', ['🔨 Hammer', '🔧 Wrench', '🪚 Saw']],
+  ], 'Group the 3 yellow foods and the 3 building tools!'),
+  mkBoard('wg1-21', 3, [
+    ['Outer Space', ['🪐 Planet', '🚀 Rocket', '☄️ Comet']],
+    ['Farm Foods', ['🥛 Milk', '🥚 Egg', '🍯 Honey']],
+  ], 'Put the space things together and the yummy farm foods together!'),
+  mkBoard('wg1-22', 3, [
+    ['Baby Animals', ['🐣 Chick', '🐶 Puppy', '🐱 Kitten']],
+    ['Clothes', ['👗 Dress', '🩳 Shorts', '🧢 Cap']],
+  ], 'Sort the baby animals from the clothes you wear!'),
+  mkBoard('wg1-23', 3, [
+    ['Sea Treasures', ['🐚 Shell', '🦪 Pearl', '🪸 Coral']],
+    ['Playtime', ['🎨 Paint', '🧩 Puzzle', '🎲 Dice']],
+  ], 'Which 3 come from the ocean, and which 3 are fun games to play?'),
+  mkBoard('wg1-24', 3, [
+    ['Green Foods', ['🥦 Broccoli', '🥒 Pickle', '🍐 Pear']],
+    ['Winter Fun', ['⛸️ Skate', '🛷 Sled', '⛷️ Ski']],
+  ], 'Group the green foods together and the snowy winter sports together!'),
+
+  // 16 friendly 3-group boards (9 tiles total)
   mkBoard('wg1-09', 3, [
     ['Red Foods', ['🍓 Berry', '🍅 Tomato', '🍒 Cherry']],
     ['Wild Animals', ['🦁 Lion', '🐘 Elephant', '🦒 Giraffe']],
@@ -107,13 +141,53 @@ export const TIER1_BOARDS = [
     ['Camping', ['⛺ Tent', '🔦 Light', '🧭 Compass']],
     ['Clothes', ['🧦 Socks', '👕 Shirt', '👖 Pants']],
   ], 'Look for flying bugs, camping gear, and clothes you put on!'),
+  mkBoard('wg1-25', 3, [
+    ['Small Pets', ['🐹 Hamster', '🐰 Bunny', '🐢 Turtle']],
+    ['Desserts', ['🥧 Pie', '🍰 Cake', '🍮 Pudding']],
+    ['Sky Weather', ['🌤️ Sun', '🌪️ Wind', '🌫️ Fog']],
+  ], 'Sort the cozy pets, sweet desserts, and outdoor weather!'),
+  mkBoard('wg1-26', 3, [
+    ['Ocean Swimmers', ['🦈 Shark', '🐬 Dolphin', '🦑 Squid']],
+    ['Fast Rides', ['🏎️ Racecar', '🚄 Train', '🚤 Speedboat']],
+    ['Bedroom', ['🛏️ Bed', '⏰ Clock', '💡 Lamp']],
+  ], 'Group sea swimmers, speedy rides, and bedroom things!'),
+  mkBoard('wg1-27', 3, [
+    ['Pizza Toppings', ['🧀 Cheese', '🍄 Mushroom', '🍅 Tomato']],
+    ['Dinosaurs', ['🦖 T-Rex', '🦕 Bronto', '🥚 Dino Egg']],
+    ['Shoes', ['👟 Sneaker', '🥾 Boot', '👡 Sandal']],
+  ], 'Look for pizza toppings, dinosaurs, and footwear!'),
+  mkBoard('wg1-28', 3, [
+    ['Arctic Animals', ['🐻‍❄️ Polar Bear', '🦭 Seal', '🐧 Penguin']],
+    ['Tropical Fruits', ['🍍 Pineapple', '🥝 Kiwi', '🥭 Mango']],
+    ['Band Instruments', ['🎺 Trumpet', '🎻 Violin', '🎷 Sax']],
+  ], 'Separate icy animals, sweet fruits, and musical instruments!'),
+  mkBoard('wg1-29', 3, [
+    ['Creepy Crawlies', ['🐛 Worm', '🦗 Cricket', '🕷️ Spider']],
+    ['Lunch Foods', ['🥪 Sandwich', '🌮 Taco', '🍕 Pizza']],
+    ['Park Rides', ['🚲 Bike', '🛴 Scooter', '🛹 Board']],
+  ], 'Match the tiny critters, lunch foods, and wheeled rides!'),
+  mkBoard('wg1-30', 3, [
+    ['Farm Friends', ['🐴 Horse', '🐔 Hen', '🐐 Goat']],
+    ['In a Kitchen', ['🍳 Pan', '🥣 Bowl', '🍴 Fork']],
+    ['Books & Art', ['📖 Story', '✏️ Pencil', '🖍️ Crayon']],
+  ], 'Group farm animals, kitchen helpers, and drawing/reading tools!'),
+  mkBoard('wg1-31', 3, [
+    ['Things That Grow', ['🌳 Oak', '🌷 Tulip', '🌵 Cactus']],
+    ['Things That Shine', ['⭐ Star', '💎 Gem', '🔦 Flashlight']],
+    ['Dairy Foods', ['🥛 Milk', '🧈 Butter', '🧀 Cheese']],
+  ], 'Sort growing plants, bright shiny things, and dairy foods!'),
+  mkBoard('wg1-32', 3, [
+    ['Jungle Animals', ['🐯 Tiger', '🦍 Gorilla', '🦜 Macaw']],
+    ['Morning Foods', ['🧇 Waffle', '🥯 Bagel', '🥣 Cereal']],
+    ['Water Rides', ['⛵ Sailboat', '🛶 Canoe', '🚢 Ship']],
+  ], 'Put jungle wildlife, breakfast foods, and water boats into 3 groups!'),
 ];
 
 // =========================================================================
-// TIER 2 (Explorer, Ages 7–8): 16 boards (8 × 3×3, 8 × 3×4)
+// TIER 2 (Explorer, Ages 7–8): 32 boards (16 × 3×3, 16 × 3×4)
 // =========================================================================
 export const TIER2_BOARDS = [
-  // 8 boards: 3 groups of 3 (9 tiles)
+  // 16 boards: 3 groups of 3 (9 tiles)
   mkBoard('wg2-01', 3, [
     ['Words With "SUN"', ['Sunflower', 'Sunshine', 'Sunglasses']],
     ['Ocean Creatures', ['Dolphin', 'Starfish', 'Seahorse']],
@@ -154,8 +228,48 @@ export const TIER2_BOARDS = [
     ['Gems & Jewels', ['Ruby', 'Emerald', 'Sapphire']],
     ['Rooms in a House', ['Kitchen', 'Attic', 'Basement']],
   ], 'Group the sparkly gems, house rooms, and bouncy things!'),
+  mkBoard('wg2-17', 3, [
+    ['Words With "FIRE"', ['Firefly', 'Firewood', 'Firetruck']],
+    ['Reptiles', ['Gecko', 'Iguana', 'Cobra']],
+    ['Things With Pages', ['Atlas', 'Diary', 'Comic']],
+  ], 'Spot the FIRE compound words, scaly reptiles, and reading books!'),
+  mkBoard('wg2-18', 3, [
+    ['Rhyme With "BOAT"', ['Coat', 'Goat', 'Float']],
+    ['Days of the Week', ['Monday', 'Thursday', 'Sunday']],
+    ['Gardening Tools', ['Shovel', 'Trowel', 'Hose']],
+  ], 'Say Coat, Goat, and Float aloud — all 3 rhyme cleanly with BOAT!'),
+  mkBoard('wg2-19', 3, [
+    ['Words Starting With RE-', ['Replay', 'Rebuild', 'Reread']],
+    ['Coastal Land & Sea', ['Island', 'Reef', 'Harbor']],
+    ['Things With Buttons', ['Coat', 'Remote', 'Elevator']],
+  ], 'Look for RE- (do again) verbs, seaside places, and button-pushing things!'),
+  mkBoard('wg2-20', 3, [
+    ['Animals With Pouches', ['Kangaroo', 'Koala', 'Opossum']],
+    ['Things With Strings', ['Harp', 'Violin', 'Kite']],
+    ['Words With Silent W', ['Wrist', 'Write', 'Wrong']],
+  ], 'Notice the silent W at the start of Wrist, Write, and Wrong!'),
+  mkBoard('wg2-21', 3, [
+    ['Words With "BOOK"', ['Bookmark', 'Bookshelf', 'Bookworm']],
+    ['Cold-Weather Gear', ['Parka', 'Mittens', 'Earmuffs']],
+    ['Units of Length', ['Inch', 'Foot', 'Yard']],
+  ], 'Sort the BOOK compound words, snowy gear, and ruler length units!'),
+  mkBoard('wg2-22', 3, [
+    ['Things That Float', ['Cork', 'Raft', 'Rubber Duck']],
+    ['Insects', ['Beetle', 'Cricket', 'Mantis']],
+    ['Words Ending in -ER (People)', ['Baker', 'Painter', 'Teacher']],
+  ], 'Look for -ER job words, six-legged insects, and buoyant water floaters!'),
+  mkBoard('wg2-23', 3, [
+    ['Rhyme With "RING"', ['King', 'Wing', 'Spring']],
+    ['Types of Pasta', ['Spaghetti', 'Macaroni', 'Ravioli']],
+    ['Things With Zippers', ['Backpack', 'Jacket', 'Tent']],
+  ], 'Say King, Wing, and Spring aloud — all 3 rhyme with RING!'),
+  mkBoard('wg2-24', 3, [
+    ['Words Starting With DIS-', ['Disagree', 'Dislike', 'Disappear']],
+    ['Desert Features', ['Cactus', 'Dune', 'Oasis']],
+    ['Things With Mirrors', ['Bathroom', 'Car', 'Telescope']],
+  ], 'Find the DIS- opposite words, desert sights, and places/tools using mirrors!'),
 
-  // 8 boards: 3 groups of 4 (12 tiles)
+  // 16 boards: 3 groups of 4 (12 tiles)
   mkBoard('wg2-09', 4, [
     ['Things at a Playground', ['Swing', 'Slide', 'Seesaw', 'Sandbox']],
     ['Four Seasons', ['Spring', 'Summer', 'Autumn', 'Winter']],
@@ -196,13 +310,53 @@ export const TIER2_BOARDS = [
     ['Arctic Animals', ['Polar Bear', 'Walrus', 'Narwhal', 'Arctic Fox']],
     ['Things With Hands or Arms', ['Clock', 'Octopus', 'Chair', 'Robot']],
   ], 'A clock has hands and a chair has arms — look for clever connections!'),
+  mkBoard('wg2-25', 4, [
+    ['Compound Words With "WATER"', ['Waterfall', 'Watermelon', 'Watercolor', 'Waterproof']],
+    ['Animals With Spots', ['Leopard', 'Dalmatian', 'Giraffe', 'Ladybug']],
+    ['Things That Tell Time', ['Watch', 'Sundial', 'Hourglass', 'Calendar']],
+  ], 'Spot the WATER compound words, spotted animals, and timekeepers!'),
+  mkBoard('wg2-26', 4, [
+    ['Words That Rhyme With "TRAIN"', ['Brain', 'Chain', 'Grain', 'Plain']],
+    ['Types of Berries', ['Blueberry', 'Raspberry', 'Strawberry', 'Blackberry']],
+    ['Things With Wheels', ['Skateboard', 'Wheelbarrow', 'Tractor', 'Stroller']],
+  ], 'Match the -AIN rhymes, sweet berries, and rolling wheeled things!'),
+  mkBoard('wg2-27', 4, [
+    ['Words Ending in -ABLE', ['Washable', 'Playable', 'Readable', 'Fixable']],
+    ['Ocean Mammals', ['Whale', 'Dolphin', 'Otter', 'Manatee']],
+    ['Parts of a House', ['Roof', 'Chimney', 'Porch', 'Hallway']],
+  ], 'Look for the -ABLE suffix, swimming sea mammals, and parts of a house!'),
+  mkBoard('wg2-28', 4, [
+    ['Things That Stretch', ['Rubber Band', 'Slime', 'Slinky', 'Taffy']],
+    ['Flightless Birds', ['Penguin', 'Ostrich', 'Kiwi', 'Emu']],
+    ['School Subjects', ['Science', 'History', 'Music', 'Math']],
+  ], 'Group stretchy items, birds that walk or swim instead of fly, and school classes!'),
+  mkBoard('wg2-29', 4, [
+    ['Words Starting With MIS-', ['Mistake', 'Misplace', 'Misspell', 'Misread']],
+    ['Things Made of Glass', ['Aquarium', 'Window', 'Marble', 'Jar']],
+    ['Animals That Hop', ['Frog', 'Rabbit', 'Grasshopper', 'Wallaby']],
+  ], 'Notice the MIS- prefix meaning "wrongly", glass objects, and hopping animals!'),
+  mkBoard('wg2-30', 4, [
+    ['Compound Words With "FOOT"', ['Football', 'Footprint', 'Footstep', 'Footstool']],
+    ['Weather Words', ['Breeze', 'Drizzle', 'Hail', 'Frost']],
+    ['Band & Orchestra Instruments', ['Cello', 'Banjo', 'Clarinet', 'Oboe']],
+  ], 'Sort the FOOT compounds, weather words, and musical instruments!'),
+  mkBoard('wg2-31', 4, [
+    ['Things With Stripes', ['Candy Cane', 'Crosswalk', 'Zebra', 'Bar Code']],
+    ['Sweet Toppings', ['Honey', 'Syrup', 'Sprinkles', 'Whipped Cream']],
+    ['City & Air Rides', ['Subway', 'Trolley', 'Helicopter', 'Blimp']],
+  ], 'Spot the 4 striped patterns, 4 yummy toppings, and 4 ways to travel!'),
+  mkBoard('wg2-32', 4, [
+    ['Words Ending in -EST', ['Tallest', 'Fastest', 'Brightest', 'Loudest']],
+    ['Things Found in Space', ['Comet', 'Asteroid', 'Nebula', 'Galaxy']],
+    ['Things You Fold', ['Napkin', 'Map', 'Paper Plane', 'Blanket']],
+  ], 'Look for -EST superlatives, space wonders, and things you fold neatly!'),
 ];
 
 // =========================================================================
-// TIER 3 (Challenger, Ages 9–10): 16 boards (8 × 3×4, 8 × 4×4)
+// TIER 3 (Challenger, Ages 9–10): 32 boards (16 × 3×4, 16 × 4×4)
 // =========================================================================
 export const TIER3_BOARDS = [
-  // 8 boards: 3 groups of 4 (12 tiles)
+  // 16 boards: 3 groups of 4 (12 tiles)
   mkBoard('wg3-01', 4, [
     ['Palindromes (Same Forward & Back)', ['Kayak', 'Level', 'Radar', 'Civic']],
     ['Simple Machines', ['Lever', 'Pulley', 'Wedge', 'Ramp']],
@@ -243,8 +397,48 @@ export const TIER3_BOARDS = [
     ['Punctuation Marks', ['Comma', 'Colon', 'Hyphen', 'Apostrophe']],
     ['Greek Root "BIO" (Life)', ['Biology', 'Biography', 'Biome', 'Biodegrade']],
   ], 'Angles, temperatures, and latitude lines are all measured in degrees!'),
+  mkBoard('wg3-17', 4, [
+    ['Latin Root "PORT" (Carry)', ['Portable', 'Transport', 'Export', 'Import']],
+    ['Angles & Line Directions', ['Parallel', 'Perpendicular', 'Vertical', 'Diagonal']],
+    ['Words After "SNOW"', ['Drift', 'Flake', 'Plow', 'Globe']],
+  ], 'Spot the PORT (carry) word family, geometry lines, and SNOW___ words!'),
+  mkBoard('wg3-18', 4, [
+    ['Homophones of Animals', ['Bare', 'Dear', 'Flee', 'Bore']],
+    ['Greek Root "GEO" (Earth)', ['Geology', 'Geography', 'Geometry', 'Geothermal']],
+    ['Words Before "WAY"', ['High', 'Sub', 'Run', 'Hall']],
+  ], 'Say BARE (bear), DEAR (deer), FLEE (flea), and BORE (boar) aloud!'),
+  mkBoard('wg3-19', 4, [
+    ['Things With a "Face"', ['Clock', 'Cliff', 'Cube', 'Coin']],
+    ['Greek Root "PHOTO" (Light)', ['Photograph', 'Photon', 'Photosynthesis', 'Photocopy']],
+    ['Synonyms for "Clever"', ['Shrewd', 'Witty', 'Ingenious', 'Bright']],
+  ], 'Clocks, cliffs, cubes, and coins all have a "face" — plus 4 PHOTO (light) words!'),
+  mkBoard('wg3-20', 4, [
+    ['Words Containing "EAR"', ['Pearl', 'Earth', 'Search', 'Heart']],
+    ['Types of Bridges', ['Arch', 'Suspension', 'Beam', 'Truss']],
+    ['Words After "STAR"', ['Dust', 'Fish', 'Gaze', 'Light']],
+  ], 'Look inside PEARL, EARTH, SEARCH, and HEART — all 4 hide the letters E-A-R!'),
+  mkBoard('wg3-21', 4, [
+    ['Water Roots "AQUA / HYDR"', ['Aquarium', 'Aqueduct', 'Hydrant', 'Hydroelectric']],
+    ['Parts of a Volcano', ['Crater', 'Magma', 'Vent', 'Lava']],
+    ['Words Before "PAPER"', ['News', 'Wall', 'Sand', 'Tissue']],
+  ], 'Match the water-root vocabulary, volcano anatomy, and ___PAPER compounds!'),
+  mkBoard('wg3-22', 4, [
+    ['Greek Root "SCOPE" (Look/See)', ['Telescope', 'Microscope', 'Periscope', 'Kaleidoscope']],
+    ['Famous Inventors & Scientists', ['Edison', 'Tesla', 'Curie', 'Wright']],
+    ['Words After "RAIN"', ['Bow', 'Drop', 'Forest', 'Coat']],
+  ], 'Spot the 4 -SCOPE viewing tools, 4 famous innovators, and 4 RAIN___ words!'),
+  mkBoard('wg3-23', 4, [
+    ['Things With "Branches"', ['Oak Tree', 'River', 'Library', 'Government']],
+    ['Latin Root "RUPT" (Break)', ['Erupt', 'Interrupt', 'Disrupt', 'Bankrupt']],
+    ['Earth Ecosystems', ['Tundra', 'Savanna', 'Wetland', 'Coral Reef']],
+  ], 'Trees, rivers, library systems, and governments all have branches!'),
+  mkBoard('wg3-24', 4, [
+    ['Prefix "SUB-" (Under)', ['Submarine', 'Subway', 'Submerge', 'Subzero']],
+    ['Musical Tempo Terms', ['Allegro', 'Adagio', 'Presto', 'Andante']],
+    ['Words Before "WORK"', ['Home', 'Team', 'Net', 'Art']],
+  ], 'Group SUB- (under) words, Italian music speed marks, and ___WORK compounds!'),
 
-  // 8 boards: 4 groups of 4 (16 tiles!)
+  // 16 boards: 4 groups of 4 (16 tiles!)
   mkBoard('wg3-09', 4, [
     ['Planets in Our Solar System', ['Venus', 'Mars', 'Neptune', 'Uranus']],
     ['Things With Teeth', ['Comb', 'Zipper', 'Saw', 'Shark']],
@@ -293,10 +487,58 @@ export const TIER3_BOARDS = [
     ['Words After "BOOK"', ['Mark', 'Worm', 'Shelf', 'Case']],
     ['Classic Fairy Tales', ['Cinderella', 'Rapunzel', 'Pinocchio', 'Aladdin']],
   ], 'Watch "Worm" — it pairs with BOOK (Bookworm) rather than animals that hibernate!'),
+  mkBoard('wg3-25', 4, [
+    ['Words After "HEAD"', ['Phones', 'Line', 'Start', 'Quarters']],
+    ['Latin Root "DICT" (Speak)', ['Predict', 'Dictionary', 'Dictate', 'Verdict']],
+    ['Layers of Earth', ['Crust', 'Mantle', 'Outer Core', 'Inner Core']],
+    ['Parts of a Microscope', ['Eyepiece', 'Stage', 'Lens', 'Mirror']],
+  ], 'Sort Earth layers, microscope parts, DICT (speak) words, and HEAD___ words!'),
+  mkBoard('wg3-26', 4, [
+    ['Words Before "ROOM"', ['Mush', 'Class', 'Ball', 'Sun']],
+    ['Greek Root "ASTRO" (Star)', ['Astronaut', 'Astronomy', 'Asteroid', 'Astrophysics']],
+    ['Synonyms for "Calm"', ['Serene', 'Tranquil', 'Placid', 'Peaceful']],
+    ['Units of Weight & Mass', ['Ounce', 'Pound', 'Kilogram', 'Ton']],
+  ], 'Watch "Mush" — it combines with ROOM to spell Mushroom!'),
+  mkBoard('wg3-27', 4, [
+    ['Things With "Wings"', ['Airplane', 'Museum', 'Butterfly', 'Theater']],
+    ['Latin Root "TRACT" (Pull)', ['Tractor', 'Attract', 'Subtract', 'Extract']],
+    ['Fractions & Ratios', ['Numerator', 'Denominator', 'Decimal', 'Percent']],
+    ['Words After "SAND"', ['Box', 'Paper', 'Castle', 'Stone']],
+  ], 'Museums and theater stages have side wings just like airplanes and butterflies!'),
+  mkBoard('wg3-28', 4, [
+    ['Words Containing "CAT"', ['Scatter', 'Catalog', 'Caterpillar', 'Location']],
+    ['Greek Root "METER" (Measure)', ['Thermometer', 'Barometer', 'Perimeter', 'Odometer']],
+    ['Elements of a Story', ['Plot', 'Setting', 'Conflict', 'Theme']],
+    ['Words Before "BELL"', ['Door', 'Dumb', 'Blue', 'Cow']],
+  ], 'Look closely at SCATTER, CATALOG, CATERPILLAR, and LOCATION — all 4 hide "CAT"!'),
+  mkBoard('wg3-29', 4, [
+    ['Things With a "Key"', ['Map', 'Piano', 'Diary', 'Crossword']],
+    ['Latin Root "SCRIB / SCRIPT" (Write)', ['Scribble', 'Describe', 'Manuscript', 'Transcript']],
+    ['Forms of Energy', ['Kinetic', 'Potential', 'Thermal', 'Electrical']],
+    ['Words After "SIDE"', ['Walk', 'Kick', 'Line', 'Track']],
+  ], 'Maps have legends/keys, crosswords have answer keys, and diaries have lock keys!'),
+  mkBoard('wg3-30', 4, [
+    ['Greek Root "AUTO" (Self)', ['Autograph', 'Autobiography', 'Autopilot', 'Automobile']],
+    ['Parts of a Flower', ['Petal', 'Stamen', 'Pistil', 'Sepal']],
+    ['Synonyms for "Huge"', ['Colossal', 'Immense', 'Gigantic', 'Vast']],
+    ['Words Before "STONE"', ['Lime', 'Sand', 'Cobble', 'Mile']],
+  ], 'Group AUTO- (self) words, flower botany parts, huge synonyms, and ___STONE words!'),
+  mkBoard('wg3-31', 4, [
+    ['Things That Can Be "Pitched"', ['Tent', 'Baseball', 'Voice', 'Idea']],
+    ['Greek Root "PHONE" (Sound)', ['Microphone', 'Symphony', 'Megaphone', 'Xylophone']],
+    ['World Mountain Ranges', ['Andes', 'Alps', 'Rockies', 'Himalayas']],
+    ['Words After "MOON"', ['Beam', 'Light', 'Walk', 'Rise']],
+  ], 'You can pitch a tent, a baseball, a musical note/voice, or a clever idea!'),
+  mkBoard('wg3-32', 4, [
+    ['Words Ending in "OWL"', ['Bowl', 'Growl', 'Prowl', 'Scowl']],
+    ['Latin Roots "AUD / VIS"', ['Audible', 'Audience', 'Visible', 'Vision']],
+    ['Map & Globe Terms', ['Legend', 'Scale', 'Latitude', 'Longitude']],
+    ['Words Before "DROP"', ['Rain', 'Dew', 'Gum', 'Back']],
+  ], 'Spot the 4 words hiding OWL at the end (Bowl, Growl, Prowl, Scowl)!'),
 ];
 
 // =========================================================================
-// TIER 4 (Trailblazer, Ages 11+): 16 full 4×4 boards with clever red herrings!
+// TIER 4 (Trailblazer, Ages 11+): 32 full 4×4 boards with clever red herrings!
 // =========================================================================
 export const TIER4_BOARDS = [
   mkBoard('wg4-01', 4, [
@@ -395,6 +637,102 @@ export const TIER4_BOARDS = [
     ['Things With "Leaves"', ['Maple', 'Table', 'Book', 'Tea']],
     ['Words With Silent "G"', ['Align', 'Design', 'Campaign', 'Foreign']],
   ], 'A dining table has extendable leaves, a book has paper leaves, and tea & maples have plant leaves!'),
+  mkBoard('wg4-17', 4, [
+    ['Words Containing a Hidden Number', ['Atone', 'Height', 'Often', 'Network']],
+    ['Latin Root "JECT" (Throw)', ['Eject', 'Inject', 'Project', 'Trajectory']],
+    ['Multi-Layer Cloud Types', ['Cumulonimbus', 'Cirrostratus', 'Altocumulus', 'Nimbostratus']],
+    ['Words Before "GLASS"', ['Hour', 'Spy', 'Stained', 'Looking']],
+  ], 'Peek inside AtONE, hEIGHT, ofTEN, and neTWOrk — every one hides a spelled number!'),
+  mkBoard('wg4-18', 4, [
+    ['Things With a "Spine"', ['Book', 'Cactus', 'Porcupine', 'Skeleton']],
+    ['Words After "CROSS"', ['Road', 'Word', 'Walk', 'Check']],
+    ['Greek Root "PATH" (Feeling)', ['Empathy', 'Apathy', 'Sympathy', 'Antipathy']],
+    ['Ancient Civilizations', ['Mesopotamia', 'Phoenicia', 'Carthage', 'Mycenae']],
+  ], 'Books, cacti, porcupines, and skeletons all have spines!'),
+  mkBoard('wg4-19', 4, [
+    ['Anagrams of "STAR"', ['Arts', 'Rats', 'Tars', 'Tsar']],
+    ['Words Before "MARK"', ['Bench', 'Land', 'Trade', 'Water']],
+    ['Optical Phenomena', ['Refraction', 'Diffraction', 'Mirage', 'Aurora']],
+    ['Latin Root "MIT / MISS" (Send)', ['Transmit', 'Emit', 'Omit', 'Mission']],
+  ], 'Shuffle the 4 letters S-T-A-R to uncover Arts, Rats, Tars, and Tsar!'),
+  mkBoard('wg4-20', 4, [
+    ['Things That Have "Hands"', ['Clock', 'Poker', 'Farm Crew', 'Bananas']],
+    ['Words With Silent "P"', ['Psychology', 'Pneumonia', 'Receipt', 'Raspberry']],
+    ['Latin Root "DUCT" (Lead)', ['Aqueduct', 'Viaduct', 'Conduct', 'Deduct']],
+    ['Words After "DOUBLE"', ['Agent', 'Helix', 'Take', 'Standard']],
+  ], 'A cluster of bananas is called a hand, alongside clock hands, poker hands, and farm hands!'),
+  mkBoard('wg4-21', 4, [
+    ['Things That Can Be "Drawn"', ['Curtain', 'Conclusion', 'Sword', 'Portrait']],
+    ['Prefixes Meaning "Not/Against"', ['Anti', 'Contra', 'Non', 'Dis']],
+    ['Musical Intervals', ['Unison', 'Third', 'Fifth', 'Octave']],
+    ['Words Before "HOUSE"', ['Power', 'Green', 'Clear', 'Ware']],
+  ], 'You can draw a curtain, a logical conclusion, a sword, or a portrait!'),
+  mkBoard('wg4-22', 4, [
+    ['Words Ending in Silent "N"', ['Autumn', 'Column', 'Hymn', 'Solemn']],
+    ['Latin Root "SECT" (Cut)', ['Bisect', 'Dissect', 'Intersect', 'Transect']],
+    ['Parts of a Computer CPU', ['Cache', 'Register', 'Clock', 'Core']],
+    ['Words After "BLIND"', ['Spot', 'Fold', 'Side', 'Alley']],
+  ], 'Check the silent trailing N after M in Autumn, Column, Hymn, and Solemn!'),
+  mkBoard('wg4-23', 4, [
+    ['Things With a "Current"', ['River', 'Ocean', 'Wire', 'Jet Stream']],
+    ['Greek Root "CRACY" (Rule)', ['Democracy', 'Autocracy', 'Aristocracy', 'Bureaucracy']],
+    ['Words Before "LIGHT"', ['Lime', 'Flood', 'Spot', 'High']],
+    ['Famous Constellations', ['Pegasus', 'Lyra', 'Scorpius', 'Andromeda']],
+  ], 'Water, electricity, and high-altitude wind streams all flow as currents!'),
+  mkBoard('wg4-24', 4, [
+    ['Words Hiding "TEN" Inside', ['Listen', 'Often', 'Sentence', 'Glisten']],
+    ['Latin Root "PEL / PULS" (Push)', ['Compel', 'Repel', 'Propel', 'Impulse']],
+    ['Statistical Measures', ['Mean', 'Median', 'Mode', 'Range']],
+    ['Words After "IRON"', ['Clad', 'Curtain', 'Lung', 'Will']],
+  ], 'Look closely at lisTEN, ofTEN, senTENce, and glisTEN!'),
+  mkBoard('wg4-25', 4, [
+    ['Things With a "Bed"', ['River', 'Oyster', 'Garden', 'Truck']],
+    ['Greek Root "NYM" (Name)', ['Synonym', 'Antonym', 'Pseudonym', 'Acronym']],
+    ['Chemistry & Atomic Terms', ['Covalent', 'Ionic', 'Catalyst', 'Isotope']],
+    ['Words Before "BACK"', ['Feed', 'Flash', 'Draw', 'Set']],
+  ], 'Riverbeds, oyster beds, garden beds, and truck beds all share the word "bed"!'),
+  mkBoard('wg4-26', 4, [
+    ['Homophones of Letters', ['Sea', 'Bee', 'Eye', 'Queue']],
+    ['Latin Root "CEDE / CESS" (Go/Yield)', ['Recede', 'Concede', 'Precede', 'Success']],
+    ['Economics Concepts', ['Inflation', 'Scarcity', 'Tariff', 'Monopoly']],
+    ['Words After "GROUND"', ['Work', 'Hog', 'Breaking', 'Zero']],
+  ], 'Say SEA (C), BEE (B), EYE (I), and QUEUE (Q) aloud — all sound like alphabet letters!'),
+  mkBoard('wg4-27', 4, [
+    ['Things With a "Tail"', ['Comet', 'Coin', 'Kite', 'Airplane']],
+    ['Words Starting With a Solfège Note', ['Dovetail', 'Remedy', 'Mitten', 'Falcon']],
+    ['Latin Root "GRESS" (Step)', ['Progress', 'Regress', 'Digress', 'Congress']],
+    ['Regions of the Brain', ['Cortex', 'Cerebellum', 'Hippocampus', 'Amygdala']],
+  ], 'Watch the opening syllables of DO-vetail, RE-medy, MI-tten, and FA-lcon!'),
+  mkBoard('wg4-28', 4, [
+    ['Words Before "BOARD"', ['Clip', 'Dash', 'Spring', 'Sound']],
+    ['Greek Root "CENTR" (Center)', ['Heliocentric', 'Geocentric', 'Concentric', 'Eccentric']],
+    ['Civic & Legal Documents', ['Charter', 'Treaty', 'Constitution', 'Statute']],
+    ['Things That Have "Rings"', ['Boxing', 'Tree', 'Onion', 'Saturn']],
+  ], 'Group ___BOARD words, CENTR- (center) words, civic documents, and ringed things!'),
+  mkBoard('wg4-29', 4, [
+    ['Words With Silent "H"', ['Rhythm', 'Ghost', 'Honest', 'Echo']],
+    ['Latin Root "CLUDE" (Shut/Close)', ['Exclude', 'Include', 'Preclude', 'Seclude']],
+    ['Famous Straits & Canals', ['Gibraltar', 'Panama', 'Suez', 'Bering']],
+    ['Words After "SHORT"', ['Circuit', 'Cut', 'Hand', 'Sight']],
+  ], 'Pronounce Rhythm, Ghost, Honest, and Echo — the letter H stays completely silent!'),
+  mkBoard('wg4-30', 4, [
+    ['Things That Can Be "Struck"', ['Match', 'Chord', 'Deal', 'Lightning']],
+    ['Greek Root "-LOGY" (Study Of)', ['Etymology', 'Chronology', 'Archaeology', 'Meteorology']],
+    ['Poetic Forms', ['Sonnet', 'Elegy', 'Ballad', 'Villanelle']],
+    ['Words Before "CAST"', ['Broad', 'Fore', 'Out', 'Pod']],
+  ], 'You can strike a match, a musical chord, a deal, or be struck by lightning!'),
+  mkBoard('wg4-31', 4, [
+    ['Words Hiding an Animal Inside', ['Catalog', 'Scowl', 'Pantry', 'Rampage']],
+    ['Latin Root "STRUCT" (Build)', ['Construct', 'Obstruct', 'Instruct', 'Infrastructure']],
+    ['Renaissance Pioneers', ['Da Vinci', 'Michelangelo', 'Copernicus', 'Gutenberg']],
+    ['Words After "HIGH"', ['Light', 'Tide', 'Way', 'Tech']],
+  ], 'Spot CATalog, scOWL, pANTry, and RAMpage — each word hides an animal!'),
+  mkBoard('wg4-32', 4, [
+    ['Words Before "STREAM"', ['Main', 'Slip', 'Gulf', 'Down']],
+    ['Latin Root "FER" (Carry/Bear)', ['Infer', 'Transfer', 'Conifer', 'Aquifer']],
+    ['Logical Fallacies', ['Strawman', 'Ad Hominem', 'Red Herring', 'Slippery Slope']],
+    ['Things With a "Lens"', ['Telescope', 'Eyeball', 'Camera', 'Microscope']],
+  ], 'Spot ___STREAM compounds, FER (carry) words, debate fallacies, and optical lenses!'),
 ];
 
 export const ALL_WORD_GROUP_BANKS = {
@@ -464,7 +802,7 @@ export function generateSession(tier = 1, profile = null, skill = null) {
     profile,
     scopeKey,
     picked.map((b) => b.id),
-    14
+    28
   );
 
   return picked.map((board) => {
@@ -682,7 +1020,9 @@ export function renderRound(container, round, callbacks) {
   remainingTiles.forEach((tile) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `wg-tile ${round.tier === 1 ? 'tier1-tile' : ''}`;
+    const maxTokLen = Math.max(...tile.word.split(/\s+/).map((tok) => tok.length));
+    const lenClass = maxTokLen >= 13 ? 'is-xl-word' : maxTokLen >= 10 ? 'is-long-word' : '';
+    btn.className = `wg-tile ${round.tier === 1 ? 'tier1-tile' : ''} ${lenClass}`.trim();
     btn.dataset.word = tile.word;
     btn.setAttribute('aria-pressed', 'false');
     btn.textContent = tile.word;

@@ -225,23 +225,30 @@ function layerCounts(grid) {
 }
 
 /**
- * Generates a strictly monotone 3x3 stepped 3D tower (grid[r][c] >= grid[r+1][c] and >= grid[r][c+1])
+ * Generates a strictly monotone stepped 3D tower (grid[r][c] >= grid[r+1][c] and >= grid[r][c+1])
  * so every single column's height and every empty floor cell is 100% unambiguously visible!
+ * - Tier 1: friendly 2×2 blueprint mat, max height 2 (3–6 cubes)
+ * - Tier 2: 3×3 blueprint mat, max height 2 (5–10 cubes)
+ * - Tier 3: 3×3 blueprint mat, max height 3 (8–14 cubes)
+ * - Tier 4: 3×3 blueprint mat, max height 4 (11–20 cubes)
  */
 function generateBuildStructure(tier) {
-  const maxAllowedH = tier >= 4 ? 4 : 3;
-  const minTotal = tier >= 4 ? 11 : 8;
-  const maxTotal = tier >= 4 ? 20 : 14;
+  const cfg =
+    tier === 1
+      ? { size: 2, maxAllowedH: 2, minTotal: 3, maxTotal: 6, minBase: 2, maxBase: 4, minMaxH: 2, minHeights: 2 }
+      : tier === 2
+        ? { size: 3, maxAllowedH: 2, minTotal: 5, maxTotal: 10, minBase: 4, maxBase: 7, minMaxH: 2, minHeights: 2 }
+        : tier === 3
+          ? { size: 3, maxAllowedH: 3, minTotal: 8, maxTotal: 14, minBase: 4, maxBase: 8, minMaxH: 3, minHeights: 2 }
+          : { size: 3, maxAllowedH: 4, minTotal: 11, maxTotal: 20, minBase: 4, maxBase: 8, minMaxH: 3, minHeights: 3 };
+
+  const { size, maxAllowedH, minTotal, maxTotal, minBase, maxBase, minMaxH, minHeights } = cfg;
 
   for (let attempt = 0; attempt < 240; attempt++) {
-    const grid = [
-      [0, 0, 0],
-      [0, 0, 0],
-      [0, 0, 0],
-    ];
-    grid[0][0] = tier >= 4 ? randInt(3, 4) : 3;
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 3; c++) {
+    const grid = Array.from({ length: size }, () => Array(size).fill(0));
+    grid[0][0] = tier >= 4 ? randInt(3, 4) : maxAllowedH;
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
         if (r === 0 && c === 0) continue;
         const boundR = r > 0 ? grid[r - 1][c] : maxAllowedH;
         const boundC = c > 0 ? grid[r][c - 1] : maxAllowedH;
@@ -253,8 +260,8 @@ function generateBuildStructure(tier) {
     let baseCount = 0;
     let maxH = 0;
     const heights = new Set();
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 3; c++) {
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
         const h = grid[r][c];
         total += h;
         if (h > 0) {
@@ -267,19 +274,23 @@ function generateBuildStructure(tier) {
     if (
       total >= minTotal &&
       total <= maxTotal &&
-      baseCount >= 4 &&
-      baseCount <= 8 &&
-      maxH >= 3 &&
-      heights.size >= (tier >= 4 ? 3 : 2)
+      baseCount >= minBase &&
+      baseCount <= maxBase &&
+      maxH >= minMaxH &&
+      heights.size >= minHeights
     ) {
       return { grid, total, maxH, baseCount, maxAllowedH };
     }
   }
 
   const fallback =
-    tier >= 4
-      ? [[4, 3, 1], [3, 2, 0], [1, 0, 0]]
-      : [[3, 2, 1], [2, 1, 0], [1, 0, 0]];
+    tier === 1
+      ? [[2, 1], [1, 0]]
+      : tier === 2
+        ? [[2, 2, 1], [1, 1, 0], [0, 0, 0]]
+        : tier === 3
+          ? [[3, 2, 1], [2, 1, 0], [1, 0, 0]]
+          : [[4, 3, 1], [3, 2, 0], [1, 0, 0]];
   let total = 0;
   let baseCount = 0;
   for (const row of fallback) {
@@ -303,9 +314,7 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   const gridSig = (g) => g.map((r) => r.join('')).join('/');
 
   for (let i = 0; i < totalRounds; i++) {
-    const isBuild =
-      (tier === 2 && subStage >= 3 && !isRescue && i === 4) ||
-      (tier >= 3 && (i === 4 || (subStage >= 3 && !isRescue && i === 2)));
+    const isBuild = i === 4 || (subStage >= 3 && !isRescue && i === 2);
     const isTopView = !isBuild && tier >= 3 && (i === 1 || i === 3);
     let struct = null;
     let fallback = null;

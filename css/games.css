@@ -1616,6 +1616,16 @@
   transform: translateX(-50%) translateY(10px);
 }
 
+.forge-stack-tile.layer-4 {
+  width: 64%;
+  height: 100%;
+  top: 0;
+  z-index: 0;
+  background: #E79F7D;
+  border: 1.5px solid #9F3E22;
+  transform: translateX(-50%) translateY(14px);
+}
+
 .forge-stack-top {
   position: relative;
   z-index: 3;
@@ -1646,6 +1656,17 @@
 
 .forge-op-trigger:hover:not(:disabled):not(.is-open) .forge-stack-tile.layer-3 {
   transform: translateX(-50%) translateY(12px);
+}
+
+.forge-op-trigger:hover:not(:disabled):not(.is-open) .forge-stack-tile.layer-4 {
+  transform: translateX(-50%) translateY(17px);
+}
+
+.forge-result.is-frac,
+.forge-sub-pill.is-frac {
+  color: #B45309;
+  border-color: #F59E0B;
+  background: #FEF3C7;
 }
 
 .forge-op-trigger.is-open .forge-stack-tile {
@@ -2346,6 +2367,37 @@
 
   .forge-equation-card.is-three .forge-stack-tile.layer-3 {
     transform: translateX(-50%) translateY(8px);
+  }
+
+  .forge-equation-card.is-three .forge-stack-tile.layer-4 {
+    transform: translateX(-50%) translateY(11px);
+  }
+
+  .forge-op-popover.is-four {
+    gap: 5px;
+    padding: 6px;
+  }
+
+  .forge-op-popover.is-four .forge-op-opt {
+    width: 39px;
+    height: 39px;
+    font-size: 1.32rem;
+  }
+
+  .forge-op-wrap[data-op-which="1"] .forge-op-popover.is-four {
+    left: 72%;
+  }
+
+  .forge-op-wrap[data-op-which="1"] .forge-op-popover.is-four::before {
+    left: 41%;
+  }
+
+  .forge-op-wrap[data-op-which="2"] .forge-op-popover.is-four {
+    left: 28%;
+  }
+
+  .forge-op-wrap[data-op-which="2"] .forge-op-popover.is-four::before {
+    left: 59%;
   }
 
   .forge-result {
@@ -5076,6 +5128,18 @@
     font-size: 0.72rem;
   }
 
+  .wg-tile.is-long-word {
+    font-size: 0.62rem;
+    letter-spacing: -0.02em;
+    padding: 6px 2px;
+  }
+
+  .wg-tile.is-xl-word {
+    font-size: 0.56rem;
+    letter-spacing: -0.03em;
+    padding: 6px 2px;
+  }
+
   .wg-tile.tier1-tile {
     font-size: 0.86rem;
   }
@@ -5841,6 +5905,7 @@
 }
 
 .sd-case-head {
+  width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -5854,6 +5919,20 @@
   background: var(--success-soft);
   border: 1.5px solid var(--success);
   color: var(--success-dark);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.sd-transfer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: #FEF3C7;
+  border: 1.5px solid #D97706;
+  color: #92400E;
+  font-family: var(--font-display);
   font-size: 0.78rem;
   font-weight: 700;
 }

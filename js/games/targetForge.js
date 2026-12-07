@@ -113,7 +113,78 @@ function makeFactorRound() {
 
 function makeThreeCardRound(tier, preferredPattern = null) {
   if (tier >= 4) {
-    const pattern = preferredPattern || pickOne(['mulAddSub', 'addThenMul', 'subThenMul']);
+    const t4Ops = ['+', '−', '×', '÷'];
+    const pattern = preferredPattern || pickOne(['mulAddSub', 'addThenMul', 'subThenMul', 'divThenMul', 'divThenAdd', 'mulThenDiv']);
+
+    if (pattern === 'divThenMul') {
+      const b = randInt(3, 8);
+      const q = randInt(4, 9);
+      const a = b * q;
+      const minC = Math.max(5, Math.ceil(28 / q));
+      let c = randInt(minC, 11);
+      if (c === b || c === a) c = c < 11 ? c + 1 : minC;
+      const target = q * c;
+      const largeDistractor = Math.max(18, a + pickOne([-6, 6, 8, -4]));
+      const cards = makeUniqueCards([a, b, c, largeDistractor], 5, 3, 14);
+      return {
+        kind: 'three-card',
+        ops: t4Ops,
+        defaultOp: '+',
+        target,
+        cards,
+        sampleSolution: `(${a} ÷ ${b}) × ${c} = ${target}`,
+        signature: `tf4:dm:${target}:${a}/${b}x${c}`,
+        prompt: `Use 3 cards to make ${target}!`,
+        speakPrompt: `Build a three-card expression using parentheses and plus, minus, times, or divide to make ${target}!`,
+        strategyTip: `Look for a pair of cards that divides evenly first — then multiply that quotient by a third card to hit ${target}!`,
+      };
+    }
+
+    if (pattern === 'divThenAdd') {
+      const b = randInt(3, 9);
+      const q = randInt(4, 9);
+      const a = b * q;
+      const c = randInt(Math.max(20, 28 - q), 36);
+      const target = q + c;
+      const midDistractor = randInt(16, 48);
+      const cards = makeUniqueCards([a, b, c, midDistractor], 5, 3, 13);
+      return {
+        kind: 'three-card',
+        ops: t4Ops,
+        defaultOp: '+',
+        target,
+        cards,
+        sampleSolution: `(${a} ÷ ${b}) + ${c} = ${target}`,
+        signature: `tf4:da:${target}:${a}/${b}+${c}`,
+        prompt: `Use 3 cards to make ${target}!`,
+        speakPrompt: `Build a three-card expression using parentheses and plus, minus, times, or divide to make ${target}!`,
+        strategyTip: `Divide a big card evenly inside the parentheses to make a small number, then add another card to reach ${target}!`,
+      };
+    }
+
+    if (pattern === 'mulThenDiv') {
+      const c = pickOne([3, 4, 5, 6]);
+      const k = randInt(2, 4);
+      const a = c * k;
+      const minB = Math.max(6, Math.ceil(28 / k));
+      let b = randInt(minB, Math.min(18, Math.floor(64 / k)));
+      if (b === a || b === c) b += 1;
+      const target = k * b;
+      const cards = makeUniqueCards([a, b, c], 5, 3, Math.max(15, a + 2));
+      return {
+        kind: 'three-card',
+        ops: t4Ops,
+        defaultOp: '+',
+        target,
+        cards,
+        sampleSolution: `(${a} × ${b}) ÷ ${c} = ${target}`,
+        signature: `tf4:md:${target}:${Math.min(a, b)}x${Math.max(a, b)}/${c}`,
+        prompt: `Use 3 cards to make ${target}!`,
+        speakPrompt: `Build a three-card expression using parentheses and plus, minus, times, or divide to make ${target}!`,
+        strategyTip: `Try multiplying two cards inside the parentheses, then dividing cleanly by a third card to land on ${target}!`,
+      };
+    }
+
     if (pattern === 'addThenMul') {
       const a = randInt(4, 11);
       const b = randInt(4, 10);
@@ -122,14 +193,14 @@ function makeThreeCardRound(tier, preferredPattern = null) {
       const cards = makeUniqueCards([a, b, c], 5, 3, 14);
       return {
         kind: 'three-card',
-        ops: ['+', '−', '×'],
+        ops: t4Ops,
         defaultOp: '+',
         target,
         cards,
         sampleSolution: `(${a} + ${b}) × ${c} = ${target}`,
         signature: `tf4:am:${target}:${Math.min(a, b)}+${Math.max(a, b)}x${c}`,
         prompt: `Use 3 cards to make ${target}!`,
-        speakPrompt: `Build a three-card expression using parentheses and plus, minus, or times to make ${target}!`,
+        speakPrompt: `Build a three-card expression using parentheses and plus, minus, times, or divide to make ${target}!`,
         strategyTip: `Check which card divides evenly into ${target} — then add two cards inside the parentheses to make the other factor!`,
       };
     }
@@ -142,14 +213,14 @@ function makeThreeCardRound(tier, preferredPattern = null) {
       const cards = makeUniqueCards([a, b, c], 5, 3, Math.max(15, a + 2));
       return {
         kind: 'three-card',
-        ops: ['+', '−', '×'],
+        ops: t4Ops,
         defaultOp: '+',
         target,
         cards,
         sampleSolution: `(${a} − ${b}) × ${c} = ${target}`,
         signature: `tf4:sm:${target}:${a}-${b}x${c}`,
         prompt: `Use 3 cards to make ${target}!`,
-        speakPrompt: `Build a three-card expression using parentheses and plus, minus, or times to make ${target}!`,
+        speakPrompt: `Build a three-card expression using parentheses and plus, minus, times, or divide to make ${target}!`,
         strategyTip: `Find a factor of ${target} on the outside, then subtract two cards inside the parentheses to build the other factor!`,
       };
     }
@@ -163,14 +234,14 @@ function makeThreeCardRound(tier, preferredPattern = null) {
     const cards = makeUniqueCards([a, b, c], 5, 3, Math.max(14, c + 2));
     return {
       kind: 'three-card',
-      ops: ['+', '−', '×'],
+      ops: t4Ops,
       defaultOp: '+',
       target,
       cards,
       sampleSolution: `(${a} × ${b}) ${op2} ${c} = ${target}`,
       signature: `tf4:ms:${target}:${Math.min(a, b)}x${Math.max(a, b)}${op2}${c}`,
       prompt: `Use 3 cards to make ${target}!`,
-      speakPrompt: `Build a three-card equation using plus, minus, or times to make ${target}!`,
+      speakPrompt: `Build a three-card equation using plus, minus, times, or divide to make ${target}!`,
       strategyTip: `Try multiplying two cards to land close to ${target}, then add or subtract the third card!`,
     };
   }
@@ -199,9 +270,15 @@ function makeThreeCardRound(tier, preferredPattern = null) {
 }
 
 export function evalOp(a, op, b) {
+  if (a === null || b === null || !Number.isFinite(a) || !Number.isFinite(b)) return null;
   if (op === '+') return a + b;
   if (op === '−') return a - b;
-  return a * b;
+  if (op === '×') return a * b;
+  if (op === '÷') {
+    if (b === 0 || a % b !== 0) return null;
+    return a / b;
+  }
+  return null;
 }
 
 function countDistinctSolutions(round) {
@@ -230,6 +307,7 @@ function countDistinctSolutions(round) {
           if (k === i || k === j) continue;
           for (const o1 of ops) {
             const mid = evalOp(cards[i], o1, cards[j]);
+            if (mid === null) continue;
             for (const o2 of ops) {
               if (evalOp(mid, o2, cards[k]) === round.target) {
                 sols.add(`(${canonPair(cards[i], o1, cards[j])})${o2}${cards[k]}`);
@@ -262,10 +340,10 @@ export function generateSession(tier = 1, profile = null, skill = null) {
     ],
     4: [
       () => makeThreeCardRound(4, 'mulAddSub'),
+      () => makeThreeCardRound(4, 'divThenMul'),
       () => makeThreeCardRound(4, 'addThenMul'),
+      () => makeThreeCardRound(4, Math.random() < 0.55 ? 'divThenAdd' : 'mulThenDiv'),
       () => makeThreeCardRound(4, 'subThenMul'),
-      () => makeThreeCardRound(4, 'mulAddSub'),
-      () => makeThreeCardRound(4, 'addThenMul'),
     ],
   };
 
@@ -306,7 +384,19 @@ const OP_NAMES = {
   '+': 'plus',
   '−': 'minus',
   '×': 'times',
+  '÷': 'divided by',
 };
+
+function evalPreview(a, op, b) {
+  if (a === null || b === null) return null;
+  const exact = evalOp(a, op, b);
+  if (exact !== null) return { exact: true, value: exact, display: String(exact) };
+  if (op === '÷') {
+    if (b === 0) return { exact: false, value: null, display: '—' };
+    return { exact: false, value: a / b, display: String(Number((a / b).toFixed(1))) };
+  }
+  return null;
+}
 
 export function renderRound(container, round, callbacks) {
   const isThree = round.kind === 'three-card';
@@ -325,18 +415,19 @@ export function renderRound(container, round, callbacks) {
   wrap.className = 'forge-stage';
   container.appendChild(wrap);
 
-  function computeStep1() {
+  function computeStep1Preview() {
     if (!isThree || slots[0] === null || slots[1] === null) return null;
-    return evalOp(round.cards[slots[0]], op1, round.cards[slots[1]]);
+    return evalPreview(round.cards[slots[0]], op1, round.cards[slots[1]]);
   }
 
-  function computeCurrent() {
+  function computeCurrentPreview() {
     if (slots.some((s) => s === null)) return null;
     const v0 = round.cards[slots[0]];
     const v1 = round.cards[slots[1]];
-    const mid = evalOp(v0, op1, v1);
-    if (!isThree) return mid;
-    return evalOp(mid, op2, round.cards[slots[2]]);
+    const p1 = evalPreview(v0, op1, v1);
+    if (!isThree) return p1;
+    if (!p1 || !p1.exact) return { exact: false, value: null, display: '—' };
+    return evalPreview(p1.value, op2, round.cards[slots[2]]);
   }
 
   function canonicalCurrent() {
@@ -381,8 +472,10 @@ export function renderRound(container, round, callbacks) {
   }
 
   function render() {
-    const step1Val = computeStep1();
-    const curResult = computeCurrent();
+    const step1Prev = computeStep1Preview();
+    const curPrev = computeCurrentPreview();
+    const curResult = curPrev && curPrev.exact ? curPrev.value : null;
+    const allFilled = !slots.includes(null);
     const usedSet = new Set(slots.filter((x) => x !== null));
     const currentLanded = landedOp;
     landedOp = null;
@@ -411,7 +504,12 @@ export function renderRound(container, round, callbacks) {
       const justLanded = !isOpen && currentLanded === which;
       const opCount = round.ops.length;
       const opLabel = OP_NAMES[activeVal] || activeVal;
-      const fanOffsets = opCount === 3 ? ['52px', '0px', '-52px'] : ['26px', '-26px'];
+      const fanOffsets =
+        opCount === 4
+          ? ['74px', '24px', '-24px', '-74px']
+          : opCount === 3
+            ? ['52px', '0px', '-52px']
+            : ['26px', '-26px'];
       return `
         <div class="forge-op-wrap ${isOpen ? 'is-open' : ''}" data-op-which="${which}">
           <button type="button"
@@ -421,13 +519,14 @@ export function renderRound(container, round, callbacks) {
                   aria-expanded="${isOpen}"
                   aria-label="Spread ${opCount} operation tiles, currently ${opLabel} on top"
                   ${solved ? 'disabled' : ''}>
+            ${opCount >= 4 ? '<span class="forge-stack-tile layer-4" aria-hidden="true"></span>' : ''}
             ${opCount >= 3 ? '<span class="forge-stack-tile layer-3" aria-hidden="true"></span>' : ''}
             <span class="forge-stack-tile layer-2" aria-hidden="true"></span>
             <span class="forge-stack-top">${activeVal}</span>
           </button>
           ${
             isOpen
-              ? `<div class="forge-op-popover" role="listbox" aria-label="Choose operation tile to put on top">
+              ? `<div class="forge-op-popover ${opCount >= 4 ? 'is-four' : ''}" role="listbox" aria-label="Choose operation tile to put on top">
                    ${round.ops
                      .map(
                        (op, idx) =>
@@ -450,24 +549,29 @@ export function renderRound(container, round, callbacks) {
       `;
     };
 
+    const resultText = curPrev ? curPrev.display : '?';
+    const resultFracClass = curPrev && !curPrev.exact ? 'is-frac' : '';
+    const step1Text = step1Prev ? (step1Prev.exact ? `= ${step1Prev.display}` : `≈ ${step1Prev.display}`) : 'Step 1';
+    const step1FracClass = step1Prev && !step1Prev.exact ? 'is-frac' : '';
+
     const equationHtml = isThree
       ? `
         <div class="forge-equation-card is-three">
           <div class="forge-expr-row">
-            <div class="forge-paren-group ${step1Val !== null ? 'is-ready' : ''}">
+            <div class="forge-paren-group ${step1Prev && step1Prev.exact ? 'is-ready' : ''}">
               <span class="forge-paren" aria-hidden="true">(</span>
               ${slotBtn(0)}
               ${opPicker(1, op1)}
               ${slotBtn(1)}
               <span class="forge-paren" aria-hidden="true">)</span>
-              <span class="forge-sub-pill ${step1Val !== null ? 'is-filled' : ''}" aria-live="polite">
-                ${step1Val !== null ? `= ${step1Val}` : 'Step 1'}
+              <span class="forge-sub-pill ${step1Prev ? 'is-filled' : ''} ${step1FracClass}" aria-live="polite">
+                ${step1Text}
               </span>
             </div>
             ${opPicker(2, op2)}
             ${slotBtn(2)}
             <span class="forge-eq-sign" aria-hidden="true">=</span>
-            <span class="forge-result ${curResult === round.target ? 'match' : ''}" aria-live="polite">${curResult === null ? '?' : curResult}</span>
+            <span class="forge-result ${curResult === round.target ? 'match' : ''} ${resultFracClass}" aria-live="polite">${resultText}</span>
           </div>
         </div>
       `
@@ -478,7 +582,7 @@ export function renderRound(container, round, callbacks) {
             ${opPicker(1, op1)}
             ${slotBtn(1)}
             <span class="forge-eq-sign" aria-hidden="true">=</span>
-            <span class="forge-result ${curResult === round.target ? 'match' : ''}" aria-live="polite">${curResult === null ? '?' : curResult}</span>
+            <span class="forge-result ${curResult === round.target ? 'match' : ''} ${resultFracClass}" aria-live="polite">${resultText}</span>
           </div>
         </div>
       `;
@@ -515,7 +619,7 @@ export function renderRound(container, round, callbacks) {
 
       <div class="rotate-controls">
         <button type="button" class="btn btn-secondary" id="btn-forge-clear" ${usedSet.size === 0 || solved ? 'disabled' : ''}>Clear</button>
-        <button type="button" class="btn btn-primary" id="btn-forge-check" ${curResult === null || solved ? 'disabled' : ''}>
+        <button type="button" class="btn btn-primary" id="btn-forge-check" ${!allFilled || solved ? 'disabled' : ''}>
           ${firstWayExpr ? 'Forge Way #2!' : 'Forge It!'}
         </button>
       </div>
@@ -588,7 +692,13 @@ export function renderRound(container, round, callbacks) {
     wrap.querySelector('#btn-forge-check').addEventListener('click', () => {
       if (solved) return;
       openOp = null;
-      const val = computeCurrent();
+      const preview = computeCurrentPreview();
+      if (!preview || !preview.exact) {
+        hadMistake = true;
+        callbacks.onRetry('That doesn’t divide evenly into a whole number — pick cards that divide cleanly!');
+        return;
+      }
+      const val = preview.value;
       if (val === round.target) {
         const expr = isThree
           ? `(${round.cards[slots[0]]} ${op1} ${round.cards[slots[1]]}) ${op2} ${round.cards[slots[2]]} = ${round.target}`

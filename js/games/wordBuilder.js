@@ -462,6 +462,60 @@ function speakTileCue(opt, round) {
   speakText(digraphCues[clean] || clean, true);
 }
 
+const ROOT_FAMILY_RULES = {
+  2: [
+    ['un-', ['un-']],
+    ['re-', ['re-']],
+    ['pre-', ['pre-']],
+    ['dis-', ['dis-']],
+    ['mis-', ['mis-']],
+    ['-ful', ['-ful']],
+    ['-less', ['-less']],
+    ['-able', ['-able']],
+  ],
+  3: [
+    ['tele', ['tele', 'tele-', 'phone']],
+    ['bio', ['bio', 'bio-', 'logy']],
+    ['geo', ['geo', 'geo-', 'terr', 'thermo']],
+    ['aqua', ['aqua', 'aqu-/hydr-', 'hydrate', 'sub']],
+    ['port', ['port']],
+    ['rupt', ['rupt', 'tract']],
+    ['micro', ['micro', 'micro-', 'scope', 'photo', 'astro', 'meter']],
+    ['audvis', ['aud', 'vis', 'aud/vis', 'spect', 'dict', 'scrib', 'ped', 'man', 'sol', 'lun']],
+  ],
+  4: [
+    ['chrono', ['chrono', 'chron-', 'etymo', 'baro', 'meter']],
+    ['spect', ['spect', 'struct', 'dict']],
+    ['path', ['pathy', 'path-', 'cracy', 'biotic']],
+    ['duct', ['duct', 'clude', 'port']],
+    ['ject', ['ject', 'mit', 'pel', 'pend', 'fer']],
+    ['sect', ['sect', 'script', 'rupt']],
+    ['nym', ['nym', 'nym/centr', 'centric']],
+    ['gress', ['gress', 'cede', 'vent', 'voke', 'vore']],
+  ],
+};
+
+export function extractRootFamily(item, tier = item?.tier || 1) {
+  if (!item || tier < 2 || item.kind === 'rhyme') return null;
+  const tokens = new Set();
+  if (item.rootTag) tokens.add(String(item.rootTag).toLowerCase());
+  if (item.answer && item.kind !== 'transfer') tokens.add(String(item.answer).toLowerCase());
+  if (Array.isArray(item.parts)) {
+    for (const p of item.parts) {
+      if (p && p !== '?') tokens.add(String(p).toLowerCase());
+    }
+  }
+  if (Array.isArray(item.matchKeys)) {
+    for (const k of item.matchKeys) tokens.add(String(k).toLowerCase());
+  }
+
+  const tierRules = ROOT_FAMILY_RULES[tier] || [];
+  for (const [family, keys] of tierRules) {
+    if (keys.some((k) => tokens.has(k))) return family;
+  }
+  return null;
+}
+
 export function generateSession(tier = 1, profile = null, skill = null) {
   const bank = tier === 1 ? TIER1_BANK : tier === 2 ? TIER2_BANK : tier === 3 ? TIER3_BANK : TIER4_BANK;
   const scopeKey = `word-builder:${tier}`;
@@ -489,10 +543,12 @@ export function generateSession(tier = 1, profile = null, skill = null) {
     const shuffledOptions = shuffle(item.options);
     const isTransfer = item.kind === 'transfer';
     const wordKey = `wb:${item.id}`;
+    const rootFamily = extractRootFamily(item, tier);
     return {
       ...item,
       tier,
       wordKey,
+      rootFamily,
       subkind: isTransfer ? 'novel-transfer' : item.kind,
       shuffledOptions,
       prompt: buildPromptForItem(item, tier),
@@ -602,7 +658,10 @@ function renderTransferRound(container, round, callbacks) {
         solved = true;
         btn.classList.add('is-correct');
         if (callbacks.profile) {
-          recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake, undefined, { constructed: false });
+          recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake, undefined, {
+            constructed: false,
+            rootFamily: round.rootFamily,
+          });
         }
         callbacks.onCorrect(!hadMistake, `Awesome transfer! "${round.novelWord}" = ${round.answer}. ${round.tip}`, {
           subtype: 'novel-transfer',
@@ -900,7 +959,10 @@ function renderTileAssemblyRound(container, round, callbacks) {
           solved = true;
           if (callbacks.profile) {
             // Constructed tile assembly earns Box 3 (+7d) mastery on clean build!
-            recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake, undefined, { constructed: true });
+            recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake, undefined, {
+              constructed: true,
+              rootFamily: round.rootFamily,
+            });
           }
           render();
           callbacks.onCorrect(!hadMistake, `Awesome! You built "${round.fullWord}"! ${round.tip}`, {

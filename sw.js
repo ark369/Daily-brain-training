@@ -5,7 +5,7 @@
  * updates seamlessly whenever online (network-first with cache fallback).
  */
 
-const CACHE_NAME = 'dts-shell-v17';
+const CACHE_NAME = 'dts-shell-v18';
 
 const APP_SHELL = [
   './',

@@ -3,7 +3,8 @@
  * Stress-tests all 16 mini-game generators across all 4 tiers,
  * 128-day Daily Mix rotation, exact 3D cube-net folding, logic-grid unique solvability,
  * Track & Beam raytracer, Cage Math CSP uniqueness, Traffic Jam BFS depths,
- * Code Cracker Mastermind logic, all 64 Word Groups boards, and spaced-retrieval scheduling.
+ * Code Cracker Mastermind logic, all 128 Word Groups boards, Tier 4 Target Forge division,
+ * Tier 1-4 Cube Architect build mode, cross-game root transfer, and spaced-retrieval scheduling.
  */
 
 import assert from 'node:assert/strict';
@@ -20,6 +21,10 @@ import {
   getVerifiedFactKeys,
   recordGameResult,
   recordWordAttempt,
+  recordPracticedRoot,
+  getDueTransferRoots,
+  markRootTransferred,
+  daysBetweenKeys,
   recordRoundTelemetry,
   getDifficultyInsights,
   clearRoundTelemetry,
@@ -43,6 +48,8 @@ import { countValidAssignments } from '../js/games/clueGrid.js';
 import { solveTrafficJam, DEEP_RUSH_BANKS } from '../js/games/trafficJam.js';
 import { evaluateCodeGuess, countConsistentCodes, findContradictedRowIndex } from '../js/games/codeCracker.js';
 import { ALL_WORD_GROUP_BANKS } from '../js/games/wordGroups.js';
+import { extractRootFamily } from '../js/games/wordBuilder.js';
+import { ROOT_TRANSFER_STORIES } from '../js/games/storyDetective.js';
 
 let passed = 0;
 function check(name, fn) {
@@ -152,14 +159,17 @@ for (const game of GAMES) {
           if (game.meta.id === 'cube-architect') {
             assert.ok(r.total >= 2, 'Total cubes must be >= 2');
             if (r.kind === 'build') {
-              assert.ok(tier >= 3, 'Cube Architect build mode should appear on Tiers 3–4');
-              assert.equal(r.grid.length, 3, 'Cube Architect build mode must use 3x3 blueprint mat');
-              assert.ok(r.total >= (tier >= 4 ? 11 : 8), `Build total ${r.total} too low for T${tier}`);
+              const expectedSize = tier === 1 ? 2 : 3;
+              const expectedMaxH = tier <= 2 ? 2 : tier === 3 ? 3 : 4;
+              const [minTot, maxTot] = tier === 1 ? [3, 6] : tier === 2 ? [5, 10] : tier === 3 ? [8, 14] : [11, 20];
+              assert.equal(r.grid.length, expectedSize, `Cube Architect T${tier} build must use ${expectedSize}x${expectedSize} blueprint mat`);
+              assert.equal(r.maxAllowedH, expectedMaxH, `Cube Architect T${tier} build maxAllowedH mismatch`);
+              assert.ok(r.total >= minTot && r.total <= maxTot, `Build total ${r.total} out of [${minTot}, ${maxTot}] for T${tier}`);
               // Verify strict monotonicity so every column and empty cell is 100% visible
-              for (let row = 0; row < 3; row++) {
-                for (let col = 0; col < 3; col++) {
-                  if (row < 2) assert.ok(r.grid[row][col] >= r.grid[row + 1][col], 'Build tower must be monotone along rows');
-                  if (col < 2) assert.ok(r.grid[row][col] >= r.grid[row][col + 1], 'Build tower must be monotone along cols');
+              for (let row = 0; row < expectedSize; row++) {
+                for (let col = 0; col < expectedSize; col++) {
+                  if (row < expectedSize - 1) assert.ok(r.grid[row][col] >= r.grid[row + 1][col], 'Build tower must be monotone along rows');
+                  if (col < expectedSize - 1) assert.ok(r.grid[row][col] >= r.grid[row][col + 1], 'Build tower must be monotone along cols');
                 }
               }
             } else {
@@ -337,6 +347,8 @@ for (const game of GAMES) {
             if (tier === 4) {
               assert.equal(r.kind, 'three-card', 'Tier 4 Target Forge must be 100% 3-card expressions');
               assert.equal(r.defaultOp, '+', 'Tier 4 Target Forge must default to + (no operator giveaway)');
+              assert.equal(r.ops.length, 4, 'Tier 4 Target Forge must expose 4 stacked operator tiles');
+              assert.ok(r.ops.includes('÷'), 'Tier 4 Target Forge must include ÷ operator tile');
               assert.ok(r.target >= 28, `T4 Target Forge target ${r.target} must be >= 28`);
             }
           }
@@ -510,6 +522,9 @@ for (const game of GAMES) {
           }
         }
 
+        if (game.meta.id === 'cube-architect') {
+          assert.ok(rounds.some((r) => r.kind === 'build'), `Cube Architect T${tier} session must include interactive build mode`);
+        }
         if (game.meta.id === 'balance-lab') {
           const sigs = new Set(rounds.map((r) => r.signature));
           assert.equal(sigs.size, rounds.length, 'Balance Lab must never repeat a puzzle inside a session');
@@ -884,13 +899,13 @@ check('PWA manifest, PNG icons, CI workflow, and all Service Worker APP_SHELL pa
   }
 });
 
-// 13. Exhaustively audit ALL 64 curated Word Groups boards across Tiers 1–4
-check('All 64 curated Word Groups boards have unique IDs, zero duplicate words, exact group sizes, and T1 picture cues', () => {
+// 13. Exhaustively audit ALL 128 curated Word Groups boards across Tiers 1–4
+check('All 128 curated Word Groups boards have unique IDs, zero duplicate words, exact group sizes, and T1 picture cues', () => {
   let total = 0;
   const seenIds = new Set();
   for (let tier = 1; tier <= 4; tier++) {
     const bank = ALL_WORD_GROUP_BANKS[tier];
-    assert.equal(bank.length, 16, `Expected 16 Word Groups boards on Tier ${tier}`);
+    assert.equal(bank.length, 32, `Expected 32 Word Groups boards on Tier ${tier}`);
     for (const b of bank) {
       total += 1;
       assert.ok(b.id && !seenIds.has(b.id), `Duplicate Word Groups id ${b.id}`);
@@ -912,7 +927,7 @@ check('All 64 curated Word Groups boards have unique IDs, zero duplicate words, 
       }
     }
   }
-  assert.equal(total, 64);
+  assert.equal(total, 128);
 });
 
 // 14. Exhaustively verify ALL 42×2=84 deep 6×6 Traffic Jam boards + Code Cracker duplicate scoring & space counter
@@ -972,11 +987,21 @@ check('All 5 new games avoid back-to-back repeats and sustain high multi-week un
       for (let k = 0; k < 6; k++) {
         for (const r of mod.generateSession(tier, profile)) seen.add(r.signature);
       }
-      const minExpectedUnique = id === 'word-groups' ? 12 : 14;
+      const minExpectedUnique = id === 'word-groups' ? 16 : 14;
       assert.ok(
         seen.size >= minExpectedUnique,
         `${id} T${tier} longevity too narrow: only ${seen.size} unique puzzles over 8 plays`
       );
+      if (id === 'word-groups') {
+        // With 32 boards/tier and a 28-board rolling buffer, 14 plays should yield >= 24 unique boards!
+        for (let k = 0; k < 6; k++) {
+          for (const r of mod.generateSession(tier, profile)) seen.add(r.signature);
+        }
+        assert.ok(
+          seen.size >= 24,
+          `word-groups T${tier} expanded 32-board longevity too narrow: only ${seen.size} unique boards over 14 plays`
+        );
+      }
     }
   }
 });
@@ -1172,6 +1197,95 @@ check('WordCraft enforces 2-recall MCQ vs constructed Box-3 mastery, Code Cracke
   assert.equal(t4Rounds[0].predictMode, true, 'Tier 4 Beam Lab must default to Predict & Fire');
   const t3Rescue = tblMod.generateSession(3, null, { tier: 3, subStage: 1, isRescue: true });
   assert.equal(t3Rescue[0].predictMode, false, 'Rescue mode must keep live beam scaffolding on');
+});
+
+// 21. Target Forge Tier 4 exact integer division operator & division blueprints
+check('Target Forge Tier 4 enforces exact integer division and serves division-capable rounds', () => {
+  assert.equal(evalOp(24, '÷', 6), 4);
+  assert.equal(evalOp(10, '÷', 3), null, 'Inexact division must return null');
+  assert.equal(evalOp(8, '÷', 0), null, 'Division by zero must return null');
+  assert.equal(evalOp(null, '+', 5), null, 'Null operand must propagate cleanly');
+
+  const tfMod = GAMES.find((g) => g.meta.id === 'target-forge');
+  let sawDivSolution = false;
+  for (let run = 0; run < 10; run++) {
+    const rounds = tfMod.generateSession(4, null);
+    assert.equal(rounds.length, 5);
+    for (const r of rounds) {
+      assert.deepEqual(r.ops, ['+', '−', '×', '÷']);
+      if (r.sampleSolution && r.sampleSolution.includes('÷')) sawDivSolution = true;
+    }
+  }
+  assert.equal(sawDivSolution, true, 'Tier 4 Target Forge sessions must include exact-division blueprints');
+});
+
+// 22. Cross-Game Root Transfer (Word Builder -> Story Detective 7-14 days later)
+check('Cross-game root transfer resurfaces Word Builder roots inside unseen Story Detective mysteries 7-14 days later without spam', () => {
+  // Audit all 24 curated cross-game transfer mysteries
+  assert.equal(ROOT_TRANSFER_STORIES.length, 24, 'Expected 24 cross-game root transfer stories (8 per tier T2-T4)');
+  const seenIds = new Set();
+  for (const tier of [2, 3, 4]) {
+    const tierStories = ROOT_TRANSFER_STORIES.filter((s) => s.tier === tier);
+    assert.equal(tierStories.length, 8, `Expected 8 root transfer stories on Tier ${tier}`);
+    for (const s of tierStories) {
+      assert.ok(!seenIds.has(s.id), `Duplicate transfer story id ${s.id}`);
+      seenIds.add(s.id);
+      assert.ok(s.before.length > 5 && typeof s.after === 'string');
+      assert.equal(new Set(s.options).size, 4);
+      assert.ok(s.options.includes(s.answer));
+      assert.ok(Array.isArray(s.transferRoots) && s.transferRoots.length >= 1);
+    }
+  }
+
+  // Verify extractRootFamily maps Word Builder items accurately across tiers
+  assert.equal(extractRootFamily({ kind: 'cvc', parts: ['?', 'at'], answer: 'c' }, 1), null);
+  assert.equal(extractRootFamily({ kind: 'part', parts: ['?', 'heat'], answer: 'pre-' }, 2), 'pre-');
+  assert.equal(extractRootFamily({ kind: 'part', parts: ['tele', '?'], answer: 'scope' }, 3), 'tele');
+  assert.equal(extractRootFamily({ kind: 'part', parts: ['?', 'logy'], answer: 'chrono' }, 4), 'chrono');
+  assert.equal(daysBetweenKeys('2026-12-01', '2026-12-11'), 10);
+
+  const sdMod = GAMES.find((g) => g.meta.id === 'story-detective');
+  const st = loadState();
+  const kid = st.profiles[2]; // Challenger (Tier 3)
+  kid.wordHistory = {};
+  kid.rootHistory = {};
+
+  // Day 0: Child practices "tele" in Word Builder
+  recordWordAttempt(kid, 'wb:t3-telescope', true, '2026-12-01', { constructed: true, rootFamily: 'tele' });
+  assert.equal(kid.rootHistory.tele.lastPracticedDay, '2026-12-01');
+
+  // Day 3 (too early — < 7 days): must NOT surface yet
+  assert.equal(getDueTransferRoots(kid, '2026-12-04', 7, 14).length, 0);
+  const sDay3 = sdMod.generateSession(3, kid, null, '2026-12-04');
+  assert.equal(sDay3.filter((r) => r.isRootTransfer).length, 0, 'Must not surface transfer story at Day 3');
+
+  // Day 20 (too late — > 14 days): outside 7-14 day window
+  assert.equal(getDueTransferRoots(kid, '2026-12-21', 7, 14).length, 0);
+  const sDay20 = sdMod.generateSession(3, kid, null, '2026-12-21');
+  assert.equal(sDay20.filter((r) => r.isRootTransfer).length, 0, 'Must not surface transfer story at Day 20');
+
+  // Day 10 (inside 7-14 day sweet spot): MUST surface unseen "tele" mystery!
+  const due10 = getDueTransferRoots(kid, '2026-12-11', 7, 14);
+  assert.equal(due10.length, 1);
+  assert.equal(due10[0].root, 'tele');
+  assert.equal(due10[0].daysAgo, 10);
+  const sDay10 = sdMod.generateSession(3, kid, null, '2026-12-11');
+  const transfers = sDay10.filter((r) => r.isRootTransfer);
+  assert.equal(transfers.length, 1, 'Day 10 session must include 1 cross-game root transfer round');
+  assert.equal(transfers[0].transferRoot, 'tele');
+  assert.equal(transfers[0].subkind, 'root-transfer');
+  assert.equal(transfers[0].id, 'sd-rt3-tele');
+
+  // Backup round-trip preserves rootHistory
+  const restored = importStateJson(exportStateJson(st));
+  assert.equal(restored.profiles[2].rootHistory.tele.lastPracticedDay, '2026-12-01');
+
+  // After solving on Day 10, Day 11 must NOT re-trigger the same root (anti-spam!)
+  recordWordAttempt(kid, transfers[0].wordKey, true, '2026-12-11', { constructed: false });
+  markRootTransferred(kid, 'tele', '2026-12-11');
+  assert.equal(getDueTransferRoots(kid, '2026-12-12', 7, 14).length, 0);
+  const sDay11 = sdMod.generateSession(3, kid, null, '2026-12-12');
+  assert.equal(sDay11.filter((r) => r.isRootTransfer).length, 0, 'Must not spam transfer root after completion');
 });
 
 console.log(`ALL ${passed} GENERATOR & LOGIC VERIFICATION CHECKS PASSED!`);
