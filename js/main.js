@@ -2,13 +2,15 @@
  * Daily Thinking Studio — Main Application Controller
  */
 
-import { loadState, saveState, getActiveProfile } from './storage.js';
+import { loadState, saveState, getActiveProfile, touchProfileSettings } from './storage.js';
 import { setSoundEnabled, setSpeechEnabled, playClick, stopSpeaking } from './audio.js';
 import { UI_ICONS } from './avatars.js';
 import { getGameById } from './games/index.js';
 import { renderHome } from './ui/home.js';
 import { runGameSession } from './ui/session.js';
 import { openParentModal } from './ui/parent.js';
+import { openSyncModal, openIncomingSyncModal } from './ui/syncModal.js';
+import { extractSyncTokenFromHash, decodeSyncPayload } from './sync.js';
 
 const state = loadState();
 let activeFilter = 'all';
@@ -40,7 +42,7 @@ function showToast(msg) {
   toastTimer = setTimeout(() => {
     toastRoot.innerHTML = '';
     toastTimer = null;
-  }, 2400);
+  }, 2600);
 }
 
 function syncAudioControls() {
@@ -59,6 +61,17 @@ function cleanupSession() {
     sessionCleanup();
     sessionCleanup = null;
   }
+}
+
+function openDeviceSync() {
+  const profile = getActiveProfile(state);
+  openSyncModal(modalRoot, state, profile, {
+    onToast: showToast,
+    onStateUpdated: () => {
+      syncAudioControls();
+      if (currentView === 'home') goHome();
+    },
+  });
 }
 
 function goHome({ preserveScroll = false } = {}) {
@@ -83,6 +96,10 @@ function goHome({ preserveScroll = false } = {}) {
     onStartGame: (gameId, opts) => {
       playClick();
       startGame(gameId, opts);
+    },
+    onOpenSync: () => {
+      playClick();
+      openDeviceSync();
     },
   });
   if (!preserveScroll) {
@@ -122,6 +139,7 @@ soundBtn.addEventListener('click', () => {
 speechBtn.addEventListener('click', () => {
   const profile = getActiveProfile(state);
   profile.readAloud = !profile.readAloud;
+  touchProfileSettings(profile);
   saveState(state);
   syncAudioControls();
   playClick();
@@ -170,8 +188,38 @@ brandBtn.addEventListener('click', () => {
   goHome();
 });
 
+async function checkIncomingSyncHash() {
+  const token = extractSyncTokenFromHash(window.location.hash);
+  if (!token) return;
+  // Clear #sync= from URL immediately so page reloads never re-prompt
+  try {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  } catch {
+    // ignore history errors in restricted frames
+  }
+  try {
+    // Refresh from localStorage in case another browser tab wrote newer progress
+    Object.assign(state, loadState());
+    const incoming = await decodeSyncPayload(token);
+    openIncomingSyncModal(modalRoot, state, incoming, {
+      onToast: showToast,
+      onStateUpdated: () => {
+        syncAudioControls();
+        goHome();
+      },
+    });
+  } catch {
+    showToast('Sync link looks incomplete — please scan or copy it again.');
+  }
+}
+
+window.addEventListener('hashchange', () => {
+  checkIncomingSyncHash();
+});
+
 // Boot
 goHome();
+checkIncomingSyncHash();
 
 // Offline-first PWA Service Worker registration
 if (

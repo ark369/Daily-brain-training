@@ -20,3 +20,6 @@ jobs:
 
       - name: Run generator, logic & tier-calibration verification suite
         run: node tests/verify_generators.mjs
+
+      - name: Run multi-device sync, merge & QR verification suite
+        run: node tests/verify_sync_merge.mjs

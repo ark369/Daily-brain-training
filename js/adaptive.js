@@ -201,6 +201,7 @@ export function updateGameSkill(
   rec.recentQualities = [...rec.recentQualities, Number(q.toFixed(2))].slice(-8);
   rec.roundsLogged = (rec.roundsLogged || 0) + 1;
   rec.lastPlayedDay = todayKey;
+  rec.updatedAt = Date.now();
 
   const isCleanOutcome = firstTry && !usedWorkedExample && !rapidMash && q >= 0.8;
   if (isCleanOutcome) {
@@ -318,6 +319,9 @@ export function setGameSkillOverride(profile, gameId, ratingOrNull, pillarId = n
   rec.highEdgeStreak = 0;
   rec.lowEdgeStreak = 0;
   rec.isRescue = false;
+  const now = Date.now();
+  rec.updatedAt = now;
+  rec.manualOverrideAt = now;
   return rec;
 }
 

@@ -13,11 +13,13 @@ import {
   addProfile,
   deleteProfile,
   saveState,
+  touchProfileSettings,
   getTrickyFacts,
   getTodayKey,
   exportStateJson,
-  importStateJson,
 } from '../storage.js';
+import { decodeSyncPayload } from '../sync.js';
+import { openSyncModal, openIncomingSyncModal } from './syncModal.js';
 import {
   getParentCoachingInsights,
   setGameSkillOverride,
@@ -253,14 +255,15 @@ export function openParentModal(modalRoot, state, handlers) {
           </div>
 
           <div class="parent-row">
-            <strong>Backup / Transfer Between Devices</strong>
+            <strong>Sync &amp; Backup Across Devices</strong>
             <p style="font-size:0.84rem;color:var(--ink-secondary);">
-              Progress stays 100% private in this browser. Export a JSON snapshot if you switch tablets or laptops.
+              Progress stays 100% private in this browser. Sync with a 1-scan QR code or magic link, or merge a JSON backup safely.
             </p>
-            <div style="display:flex;flex-wrap:wrap;gap:10px;">
-              <button type="button" class="btn btn-secondary" id="btn-export-json" style="min-height:40px;font-size:0.88rem;">Download Progress JSON</button>
+            <div class="parent-sync-actions">
+              <button type="button" class="btn btn-primary" id="btn-parent-sync-qr" style="min-height:40px;font-size:0.88rem;">Sync via QR / Link</button>
+              <button type="button" class="btn btn-secondary" id="btn-export-json" style="min-height:40px;font-size:0.88rem;">Download JSON</button>
               <label class="btn btn-secondary" style="min-height:40px;font-size:0.88rem;cursor:pointer;">
-                Import Progress JSON
+                Import / Merge JSON
                 <input type="file" id="input-import-json" accept="application/json" hidden />
               </label>
             </div>
@@ -345,6 +348,7 @@ export function openParentModal(modalRoot, state, handlers) {
       const nameInput = modalRoot.querySelector('#input-kid-name');
       nameInput.addEventListener('input', () => {
         selectedProfile.name = nameInput.value.trim() || 'Explorer';
+        touchProfileSettings(selectedProfile);
         saveState(state);
       });
 
@@ -356,6 +360,7 @@ export function openParentModal(modalRoot, state, handlers) {
           selectedProfile.calmMode = true;
         }
         selectedProfile.labMode = selectedProfile.tier === 4;
+        touchProfileSettings(selectedProfile);
         // Re-seed unplayed games cleanly to the new starting tier
         for (const g of GAMES) {
           const sk = selectedProfile.gameSkills && selectedProfile.gameSkills[g.meta.id];
@@ -370,6 +375,7 @@ export function openParentModal(modalRoot, state, handlers) {
       modalRoot.querySelectorAll('[data-avatar-key]').forEach((btn) => {
         btn.addEventListener('click', () => {
           selectedProfile.avatar = btn.dataset.avatarKey;
+          touchProfileSettings(selectedProfile);
           saveState(state);
           render();
         });
@@ -377,18 +383,21 @@ export function openParentModal(modalRoot, state, handlers) {
 
       modalRoot.querySelector('#sw-readaloud').addEventListener('click', () => {
         selectedProfile.readAloud = !selectedProfile.readAloud;
+        touchProfileSettings(selectedProfile);
         saveState(state);
         render();
       });
 
       modalRoot.querySelector('#sw-calm').addEventListener('click', () => {
         selectedProfile.calmMode = !selectedProfile.calmMode;
+        touchProfileSettings(selectedProfile);
         saveState(state);
         render();
       });
 
       modalRoot.querySelector('#sw-labmode').addEventListener('click', () => {
         selectedProfile.labMode = !selectedProfile.labMode;
+        touchProfileSettings(selectedProfile);
         saveState(state);
         render();
       });
@@ -444,6 +453,11 @@ export function openParentModal(modalRoot, state, handlers) {
         });
       }
 
+      modalRoot.querySelector('#btn-parent-sync-qr').addEventListener('click', () => {
+        window.removeEventListener('keydown', onEscKey);
+        openSyncModal(modalRoot, state, selectedProfile, handlers);
+      });
+
       modalRoot.querySelector('#btn-export-json').addEventListener('click', () => {
         const blob = new Blob([exportStateJson(state)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
@@ -460,10 +474,9 @@ export function openParentModal(modalRoot, state, handlers) {
         if (!file) return;
         try {
           const text = await file.text();
-          const imported = importStateJson(text);
-          Object.assign(state, imported);
-          handlers.onToast('Backup restored!');
-          render();
+          const decoded = await decodeSyncPayload(text);
+          window.removeEventListener('keydown', onEscKey);
+          openIncomingSyncModal(modalRoot, state, decoded, handlers);
         } catch {
           handlers.onToast('Could not read backup file — please choose a valid JSON backup.');
         }

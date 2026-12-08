@@ -251,6 +251,10 @@ export const UI_ICONS = {
   bulb: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V16a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-1.3A7 7 0 0 0 12 2z"/>
   </svg>`,
+  sync: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="2.5" y="4.5" width="11" height="14" rx="2"/><rect x="14.5" y="9.5" width="7" height="10" rx="1.6"/>
+    <path d="M10 8h5l-1.8-1.8"/><path d="M16 14h-5l1.8 1.8"/>
+  </svg>`,
 };
 
 export const PILLAR_ICONS = {

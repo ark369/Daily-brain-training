@@ -6,7 +6,7 @@
  * - Icon-first All Games launcher where every game has its own recognizable artwork
  */
 
-import { getAvatarSvg, getGameIcon, STAR_SVG, STUDIO_BADGES, STUDIO_SHELF_ITEMS } from '../avatars.js';
+import { getAvatarSvg, getGameIcon, STAR_SVG, STUDIO_BADGES, STUDIO_SHELF_ITEMS, UI_ICONS } from '../avatars.js';
 import { getDailyMix, getBonusMix, getMonthCalendarData } from '../daily.js';
 import { PILLARS, GAMES } from '../games/index.js';
 import { getTodayKey, saveState } from '../storage.js';
@@ -57,21 +57,30 @@ export function renderHome(container, state, activeProfile, activeFilter, handle
     activeFilter === 'all' ? GAMES : GAMES.filter((g) => g.meta.pillar === activeFilter);
 
   container.innerHTML = `
-    <section class="profile-strip" aria-label="Switch player">
-      ${state.profiles
-        .map((p) => {
-          const isCurrent = p.id === activeProfile.id;
-          return `
-            <button type="button"
-                    class="profile-chip ${isCurrent ? 'active' : ''}"
-                    data-profile-id="${escapeHtml(p.id)}"
-                    aria-pressed="${isCurrent}">
-              <span class="profile-avatar">${getAvatarSvg(p.avatar)}</span>
-              <span class="profile-name">${escapeHtml(p.name)}</span>
-            </button>
-          `;
-        })
-        .join('')}
+    <section class="profile-bar" aria-label="Switch player">
+      <div class="profile-strip">
+        ${state.profiles
+          .map((p) => {
+            const isCurrent = p.id === activeProfile.id;
+            return `
+              <button type="button"
+                      class="profile-chip ${isCurrent ? 'active' : ''}"
+                      data-profile-id="${escapeHtml(p.id)}"
+                      aria-pressed="${isCurrent}">
+                <span class="profile-avatar">${getAvatarSvg(p.avatar)}</span>
+                <span class="profile-name">${escapeHtml(p.name)}</span>
+              </button>
+            `;
+          })
+          .join('')}
+      </div>
+      <button type="button"
+              class="profile-sync-btn"
+              id="btn-open-sync"
+              aria-label="Sync to another device"
+              title="Sync to another device">
+        ${UI_ICONS.sync}
+      </button>
     </section>
 
     <section class="card daily-hero ${isLabView ? 'is-lab-view' : ''}" aria-label="Today's Mix">
@@ -317,6 +326,11 @@ export function renderHome(container, state, activeProfile, activeFilter, handle
   container.querySelectorAll('[data-profile-id]').forEach((btn) => {
     btn.addEventListener('click', () => handlers.onSelectProfile(btn.dataset.profileId));
   });
+
+  const syncBtn = container.querySelector('#btn-open-sync');
+  if (syncBtn && handlers.onOpenSync) {
+    syncBtn.addEventListener('click', () => handlers.onOpenSync());
+  }
 
   const progressBtn = container.querySelector('#btn-toggle-progress');
   const progressBody = container.querySelector('#progress-drawer-body');

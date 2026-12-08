@@ -43,7 +43,38 @@ export function getTodayKey(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-function createProfile({ id, name, avatar, tier, readAloud = false, calmMode = false, labMode = false }) {
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const FACT_INTERVAL_DAYS = { 1: 1, 2: 2, 3: 7, 4: 14, 5: 30 };
+const WORD_INTERVAL_DAYS = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30 };
+const VALID_AVATAR_KEYS = new Set([
+  'fox', 'owl', 'otter', 'dino', 'panda', 'bunny', 'cat', 'turtle',
+  'narwhal', 'sloth', 'wolf', 'dragon',
+]);
+
+export function isValidDateKey(val) {
+  if (typeof val !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(val)) return false;
+  const [y, m, d] = val.split('-').map(Number);
+  if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function safeRecordEntries(obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return [];
+  return Object.entries(obj).filter(([k]) => !FORBIDDEN_KEYS.has(k));
+}
+
+function createProfile({
+  id,
+  name,
+  avatar,
+  tier,
+  readAloud = false,
+  calmMode = false,
+  labMode = false,
+  settingsUpdatedAt = 0,
+  updatedAt = 0,
+}) {
   return {
     id,
     name,
@@ -64,7 +95,15 @@ function createProfile({ id, name, avatar, tier, readAloud = false, calmMode = f
     recentPuzzles: {}, // { 'balance-lab:3': ['alg:2:5:3', ...] } persisted rolling freshness buffer
     roundHistory: [], // local-only per-round timing & first-try telemetry (capped at 300)
     unlockedBadges: [], // non-punitive competence badges
+    settingsUpdatedAt,
+    updatedAt,
   };
+}
+
+export function touchProfileSettings(profile, now = Date.now()) {
+  if (!profile || typeof profile !== 'object') return;
+  profile.settingsUpdatedAt = Math.max(Number(profile.settingsUpdatedAt) || 0, now);
+  profile.updatedAt = Math.max(Number(profile.updatedAt) || 0, now);
 }
 
 function defaultState() {
@@ -116,65 +155,273 @@ function migrateFactHistory(rawFactHistory) {
   const out = {};
   if (!rawFactHistory || typeof rawFactHistory !== 'object') return out;
   const today = getTodayKey();
-  for (const [k, rec] of Object.entries(rawFactHistory)) {
+  for (const [k, rec] of safeRecordEntries(rawFactHistory)) {
     if (!rec || typeof rec !== 'object') continue;
-    const box = Math.max(1, Math.min(5, Number(rec.box) || 1));
+    const box = Math.max(1, Math.min(5, Math.round(Number(rec.box) || 1)));
+    const attempts = Math.max(0, Math.round(Number(rec.attempts) || 0));
+    const misses = Math.max(0, Math.min(attempts || Number.MAX_SAFE_INTEGER, Math.round(Number(rec.misses) || 0)));
     const verifiedUntimed =
       typeof rec.verifiedUntimed === 'boolean'
         ? rec.verifiedUntimed
-        : box >= 3 || (box === 2 && (rec.misses || 0) === 0);
-    const dueDay =
-      typeof rec.dueDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rec.dueDay)
-        ? rec.dueDay
-        : addDaysToKey(rec.lastSeenDay || today, box >= 3 ? 7 : box === 2 ? 2 : 1);
+        : box >= 3 || (box === 2 && misses === 0);
+    const lastSeenDay = isValidDateKey(rec.lastSeenDay) ? rec.lastSeenDay : today;
+    const dueDay = isValidDateKey(rec.dueDay)
+      ? rec.dueDay
+      : addDaysToKey(lastSeenDay, box >= 3 ? 7 : box === 2 ? 2 : 1);
+    const lastMs = Math.max(0, Math.min(300000, Math.round(Number(rec.lastMs) || 0)));
+    const avgMs = Math.max(0, Math.min(300000, Math.round(Number(rec.avgMs) || lastMs)));
+    const lastSeenAt = Math.max(0, Math.round(Number(rec.lastSeenAt) || 0));
     out[k] = {
-      ...rec,
       box,
+      attempts,
+      misses,
+      lastMs,
+      avgMs,
       verifiedUntimed,
       dueDay,
+      lastSeenDay,
+      lastSeenAt,
     };
   }
   return out;
 }
 
-function hydrateState(parsed) {
-  if (!parsed || !Array.isArray(parsed.profiles) || parsed.profiles.length === 0) {
+function sanitizeWordHistory(raw) {
+  const out = {};
+  for (const [k, rec] of safeRecordEntries(raw)) {
+    if (!rec || typeof rec !== 'object') continue;
+    const box = Math.max(1, Math.min(5, Math.round(Number(rec.box) || 1)));
+    const attempts = Math.max(0, Math.round(Number(rec.attempts) || 0));
+    const misses = Math.max(0, Math.min(attempts || Number.MAX_SAFE_INTEGER, Math.round(Number(rec.misses) || 0)));
+    const lastSeenDay = isValidDateKey(rec.lastSeenDay) ? rec.lastSeenDay : getTodayKey();
+    const dueDay = isValidDateKey(rec.dueDay)
+      ? rec.dueDay
+      : addDaysToKey(lastSeenDay, WORD_INTERVAL_DAYS[box] || 7);
+    const lastSeenAt = Math.max(0, Math.round(Number(rec.lastSeenAt) || 0));
+    out[k] = { box, attempts, misses, dueDay, lastSeenDay, lastSeenAt };
+  }
+  return out;
+}
+
+function sanitizeRootHistory(raw) {
+  const out = {};
+  for (const [k, rec] of safeRecordEntries(raw)) {
+    if (!rec || typeof rec !== 'object') continue;
+    const key = String(k).trim().toLowerCase().slice(0, 24);
+    if (!key || FORBIDDEN_KEYS.has(key)) continue;
+    const lastPracticedDay = isValidDateKey(rec.lastPracticedDay) ? rec.lastPracticedDay : null;
+    if (!lastPracticedDay) continue;
+    const lastTransferredDay = isValidDateKey(rec.lastTransferredDay) ? rec.lastTransferredDay : null;
+    const count = Math.max(1, Math.round(Number(rec.count) || 1));
+    out[key] = { lastPracticedDay, count, lastTransferredDay };
+  }
+  return out;
+}
+
+function sanitizeDailyProgress(raw) {
+  const out = {};
+  for (const [dayKey, dp] of safeRecordEntries(raw)) {
+    if (!isValidDateKey(dayKey) || !dp || typeof dp !== 'object') continue;
+    const doneGameIds = Array.isArray(dp.doneGameIds)
+      ? Array.from(new Set(dp.doneGameIds.filter((id) => typeof id === 'string' && id.trim())))
+      : [];
+    const bonusDoneIds = Array.isArray(dp.bonusDoneIds)
+      ? Array.from(new Set(dp.bonusDoneIds.filter((id) => typeof id === 'string' && id.trim())))
+      : [];
+    const mixIds = Array.isArray(dp.mixIds)
+      ? dp.mixIds.filter((id) => typeof id === 'string' && id.trim()).slice(0, 6)
+      : undefined;
+    const rec = {
+      doneGameIds,
+      completed: Boolean(dp.completed),
+    };
+    if (mixIds && mixIds.length > 0) rec.mixIds = mixIds;
+    if (bonusDoneIds.length > 0) rec.bonusDoneIds = bonusDoneIds;
+    out[dayKey] = rec;
+  }
+  return out;
+}
+
+function sanitizeGameStats(raw) {
+  const out = {};
+  for (const [gid, st] of safeRecordEntries(raw)) {
+    if (!st || typeof st !== 'object') continue;
+    const plays = Math.max(0, Math.round(Number(st.plays) || 0));
+    const bestScore = Math.max(0, Math.round(Number(st.bestScore) || 0));
+    const totalAttempts = Math.max(0, Math.round(Number(st.totalAttempts) || 0));
+    const totalCorrect = Math.max(0, Math.min(totalAttempts || Number.MAX_SAFE_INTEGER, Math.round(Number(st.totalCorrect) || 0)));
+    const lastNote = typeof st.lastNote === 'string' ? st.lastNote.slice(0, 140) : '';
+    out[gid] = { plays, bestScore, totalCorrect, totalAttempts, lastNote };
+  }
+  return out;
+}
+
+function sanitizeGameMastery(raw) {
+  const out = {};
+  for (const [gid, gm] of safeRecordEntries(raw)) {
+    if (!gm || typeof gm !== 'object') continue;
+    const cleanPlays = Math.max(0, Math.round(Number(gm.cleanPlays) || 0));
+    const rawStage = Math.max(1, Math.min(3, Math.round(Number(gm.stage) || 1)));
+    const derivedStage = cleanPlays >= 6 ? 3 : cleanPlays >= 3 ? 2 : 1;
+    const recentAccuracies = Array.isArray(gm.recentAccuracies)
+      ? gm.recentAccuracies
+          .map((n) => Math.max(0, Math.min(100, Math.round(Number(n) || 0))))
+          .slice(-6)
+      : [];
+    out[gid] = {
+      stage: Math.max(rawStage, derivedStage),
+      cleanPlays,
+      recentAccuracies,
+    };
+  }
+  return out;
+}
+
+function sanitizeGameSkills(raw, fallbackTier) {
+  const out = {};
+  for (const [gid, sk] of safeRecordEntries(raw)) {
+    if (!sk || typeof sk !== 'object') continue;
+    const numRating = Number(sk.rating);
+    const rating = Number.isFinite(numRating)
+      ? Math.max(1.0, Math.min(4.95, Number(numRating.toFixed(2))))
+      : Number((fallbackTier + 0.22).toFixed(2));
+    const numSeed = Number(sk.seedRating);
+    const seedRating = Number.isFinite(numSeed)
+      ? Math.max(1.0, Math.min(4.95, Number(numSeed.toFixed(2))))
+      : rating;
+    const recentQualities = Array.isArray(sk.recentQualities)
+      ? sk.recentQualities
+          .map((q) => Number(q))
+          .filter((q) => Number.isFinite(q))
+          .map((q) => Math.max(0, Math.min(1, Number(q.toFixed(2)))))
+          .slice(-8)
+      : [];
+    const subtypeMastery = {};
+    for (const [subKey, sub] of safeRecordEntries(sk.subtypeMastery)) {
+      if (!sub || typeof sub !== 'object') continue;
+      const box = Math.max(1, Math.min(5, Math.round(Number(sub.box) || 1)));
+      const attempts = Math.max(0, Math.round(Number(sub.attempts) || 0));
+      const misses = Math.max(0, Math.min(attempts || Number.MAX_SAFE_INTEGER, Math.round(Number(sub.misses) || 0)));
+      const lastSeenDay = isValidDateKey(sub.lastSeenDay) ? sub.lastSeenDay : getTodayKey();
+      const dueDay = isValidDateKey(sub.dueDay) ? sub.dueDay : addDaysToKey(lastSeenDay, 7);
+      subtypeMastery[String(subKey).slice(0, 36)] = { box, attempts, misses, dueDay, lastSeenDay };
+    }
+    const cleanRec = {
+      rating,
+      seedRating,
+      recentQualities,
+      streakClean: Math.max(0, Math.round(Number(sk.streakClean) || 0)),
+      streakMiss: Math.max(0, Math.round(Number(sk.streakMiss) || 0)),
+      highEdgeStreak: Math.max(0, Math.round(Number(sk.highEdgeStreak) || 0)),
+      lowEdgeStreak: Math.max(0, Math.round(Number(sk.lowEdgeStreak) || 0)),
+      isRescue: Boolean(sk.isRescue),
+      roundsLogged: Math.max(0, Math.round(Number(sk.roundsLogged) || 0)),
+      lastPlayedDay: isValidDateKey(sk.lastPlayedDay) ? sk.lastPlayedDay : null,
+      subtypeMastery,
+      updatedAt: Math.max(0, Math.round(Number(sk.updatedAt) || 0)),
+    };
+    if (Number(sk.manualOverrideAt) > 0) {
+      cleanRec.manualOverrideAt = Math.round(Number(sk.manualOverrideAt));
+    }
+    out[gid] = cleanRec;
+  }
+  return out;
+}
+
+function sanitizeRecentPuzzles(raw) {
+  const out = {};
+  for (const [scopeKey, list] of safeRecordEntries(raw)) {
+    if (!Array.isArray(list)) continue;
+    const clean = [];
+    for (const sig of list) {
+      if (typeof sig === 'string' && sig.length > 0 && sig.length <= 64) {
+        const idx = clean.indexOf(sig);
+        if (idx !== -1) clean.splice(idx, 1);
+        clean.push(sig);
+      }
+    }
+    if (clean.length > 0) out[scopeKey] = clean.slice(-30);
+  }
+  return out;
+}
+
+function sanitizeRoundHistory(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const row of raw.slice(-300)) {
+    if (!row || typeof row !== 'object' || typeof row.g !== 'string') continue;
+    out.push({
+      g: row.g.slice(0, 32),
+      t: Math.max(1, Math.min(4, Math.round(Number(row.t) || 1))),
+      s: String(row.s || 'default').slice(0, 32),
+      ok: Boolean(row.ok),
+      ms: Math.max(0, Math.min(300000, Math.round(Number(row.ms) || 0))),
+      tip: Boolean(row.tip),
+      d: isValidDateKey(row.d) ? row.d : getTodayKey(),
+    });
+  }
+  return out;
+}
+
+export function hydrateProfile(p) {
+  if (!p || typeof p !== 'object' || typeof p.id !== 'string' || !p.id.trim()) return null;
+  const id = p.id.trim().slice(0, 64);
+  if (FORBIDDEN_KEYS.has(id)) return null;
+  const tier = Math.max(1, Math.min(4, Math.round(Number(p.tier) || 1)));
+  const rawAvatar = typeof p.avatar === 'string' ? p.avatar.trim() : '';
+  const avatar = VALID_AVATAR_KEYS.has(rawAvatar) ? rawAvatar : 'fox';
+  const name = typeof p.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 40) : 'Explorer';
+  const completedDates = Array.isArray(p.completedDates)
+    ? Array.from(new Set(p.completedDates.filter(isValidDateKey))).sort()
+    : [];
+  const unlockedBadges = Array.isArray(p.unlockedBadges)
+    ? Array.from(new Set(p.unlockedBadges.filter((b) => typeof b === 'string' && b.trim()).map((b) => b.trim().slice(0, 40))))
+    : [];
+  const pillarTiers = {};
+  for (const [pil, t] of safeRecordEntries(p.pillarTiers)) {
+    const num = Math.round(Number(t));
+    if (num >= 1 && num <= 4) pillarTiers[pil] = num;
+  }
+
+  return {
+    id,
+    name,
+    avatar,
+    tier,
+    pillarTiers,
+    readAloud: typeof p.readAloud === 'boolean' ? p.readAloud : tier === 1,
+    calmMode: typeof p.calmMode === 'boolean' ? p.calmMode : tier === 1,
+    labMode: typeof p.labMode === 'boolean' ? p.labMode : tier === 4,
+    completedDates,
+    dailyProgress: sanitizeDailyProgress(p.dailyProgress),
+    gameStats: sanitizeGameStats(p.gameStats),
+    gameMastery: sanitizeGameMastery(p.gameMastery),
+    gameSkills: sanitizeGameSkills(p.gameSkills, tier),
+    factHistory: migrateFactHistory(p.factHistory),
+    wordHistory: sanitizeWordHistory(p.wordHistory),
+    rootHistory: sanitizeRootHistory(p.rootHistory),
+    recentPuzzles: sanitizeRecentPuzzles(p.recentPuzzles),
+    roundHistory: sanitizeRoundHistory(p.roundHistory),
+    unlockedBadges,
+    settingsUpdatedAt: Math.max(0, Math.round(Number(p.settingsUpdatedAt) || 0)),
+    updatedAt: Math.max(0, Math.round(Number(p.updatedAt) || 0)),
+  };
+}
+
+export function hydrateState(parsed) {
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.profiles) || parsed.profiles.length === 0) {
     return null;
   }
-  const validProfiles = parsed.profiles.filter(
-    (p) => p && typeof p === 'object' && typeof p.id === 'string' && p.id.trim()
-  );
-  if (validProfiles.length === 0) return null;
-
-  const profiles = validProfiles.map((p) => {
-    const tier = Math.max(1, Math.min(4, Number(p.tier) || 1));
-    return {
-      pillarTiers: {},
-      readAloud: tier === 1,
-      calmMode: tier === 1,
-      labMode: tier === 4,
-      completedDates: [],
-      dailyProgress: {},
-      gameStats: {},
-      gameMastery: {},
-      gameSkills: {},
-      factHistory: {},
-      wordHistory: {},
-      rootHistory: {},
-      recentPuzzles: {},
-      roundHistory: [],
-      unlockedBadges: [],
-      ...p,
-      factHistory: migrateFactHistory(p.factHistory),
-      rootHistory: p.rootHistory && typeof p.rootHistory === 'object' ? p.rootHistory : {},
-      gameSkills: p.gameSkills && typeof p.gameSkills === 'object' ? p.gameSkills : {},
-      labMode: typeof p.labMode === 'boolean' ? p.labMode : tier === 4,
-      roundHistory: Array.isArray(p.roundHistory) ? p.roundHistory.slice(-300) : [],
-      name: typeof p.name === 'string' && p.name.trim() ? p.name.trim() : 'Explorer',
-      avatar: typeof p.avatar === 'string' && p.avatar.trim() ? p.avatar : 'fox',
-      tier,
-    };
-  });
+  const seenIds = new Set();
+  const profiles = [];
+  for (const raw of parsed.profiles) {
+    const clean = hydrateProfile(raw);
+    if (clean && !seenIds.has(clean.id)) {
+      seenIds.add(clean.id);
+      profiles.push(clean);
+    }
+  }
+  if (profiles.length === 0) return null;
 
   const activeProfileId = profiles.some((p) => p.id === parsed.activeProfileId)
     ? parsed.activeProfileId
@@ -221,7 +468,8 @@ export function getEffectiveTier(profile, pillarId) {
 }
 
 export function addProfile(state, { name, avatar = 'dino', tier = 1 }) {
-  const id = `kid-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const now = Date.now();
+  const id = `kid-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const profile = createProfile({
     id,
     name: name.trim() || 'New Explorer',
@@ -230,6 +478,8 @@ export function addProfile(state, { name, avatar = 'dino', tier = 1 }) {
     readAloud: Number(tier) === 1,
     calmMode: Number(tier) === 1,
     labMode: Number(tier) === 4,
+    settingsUpdatedAt: now,
+    updatedAt: now,
   });
   state.profiles.push(profile);
   state.activeProfileId = profile.id;
@@ -274,6 +524,42 @@ const BONUS_AVATAR_THRESHOLDS = [
   { key: 'dragon', stars: 25 },
 ];
 
+export function evaluateThresholdBadges(profile) {
+  if (!profile) return [];
+  if (!Array.isArray(profile.unlockedBadges)) profile.unlockedBadges = [];
+  const granted = [];
+  const grant = (badgeId) => {
+    if (badgeId && !profile.unlockedBadges.includes(badgeId)) {
+      profile.unlockedBadges.push(badgeId);
+      granted.push(badgeId);
+    }
+  };
+
+  const totalStars = Array.isArray(profile.completedDates) ? profile.completedDates.length : 0;
+  if (totalStars >= 1) grant('daily-star');
+  if (totalStars >= 5) grant('five-stars');
+  if (totalStars >= 15) grant('fifteen-stars');
+  if (totalStars >= 30) grant('thirty-stars');
+
+  const playedGames = Object.values(profile.gameStats || {}).filter((st) => (st?.plays || 0) > 0).length;
+  const statKeyCount = Math.max(playedGames, Object.keys(profile.gameStats || {}).length);
+  if (statKeyCount >= 4) grant('all-rounder');
+  if (statKeyCount >= 8) grant('grand-explorer');
+
+  const masteredWords = Object.values(profile.wordHistory || {}).filter((r) => r && r.box >= 3).length;
+  if (masteredWords >= 15) grant('word-collector');
+  if (masteredWords >= 45) grant('word-scholar');
+
+  const smoothFacts = Object.values(profile.factHistory || {}).filter((r) => r && r.box >= 3).length;
+  if (smoothFacts >= 20) grant('fact-smooth');
+
+  const maxStage = Math.max(1, ...Object.values(profile.gameMastery || {}).map((m) => (m && m.stage) || 1));
+  if (maxStage >= 2) grant('stage-2-unlock');
+  if (maxStage >= 3) grant('stage-3-master');
+
+  return granted;
+}
+
 export function recordGameResult(state, profileId, {
   gameId,
   correct,
@@ -316,6 +602,7 @@ export function recordGameResult(state, profileId, {
 
   if (profile.gameSkills && profile.gameSkills[gameId]) {
     profile.gameSkills[gameId].lastPlayedDay = todayKey;
+    profile.gameSkills[gameId].updatedAt = Date.now();
   }
 
   // Update within-tier 3-stage Mastery progression
@@ -378,24 +665,9 @@ export function recordGameResult(state, profileId, {
 
   if (isCleanSession) grant(GAME_TO_BADGE[gameId]);
   if (!isFactSprint && attempts >= 4 && correct === attempts) grant('perfect-round');
-  if (totalStars >= 1) grant('daily-star');
-  if (totalStars >= 5) grant('five-stars');
-  if (totalStars >= 15) grant('fifteen-stars');
-  if (totalStars >= 30) grant('thirty-stars');
-  if (Object.keys(profile.gameStats).length >= 4) grant('all-rounder');
-  if (Object.keys(profile.gameStats).length >= 8) grant('grand-explorer');
+  newBadges.push(...evaluateThresholdBadges(profile));
 
-  const masteredWords = Object.values(profile.wordHistory || {}).filter((r) => r.box >= 3).length;
-  if (masteredWords >= 15) grant('word-collector');
-  if (masteredWords >= 45) grant('word-scholar');
-
-  const smoothFacts = Object.values(profile.factHistory || {}).filter((r) => r.box >= 3).length;
-  if (smoothFacts >= 20) grant('fact-smooth');
-
-  const maxStage = Math.max(1, ...Object.values(profile.gameMastery || {}).map((m) => m.stage || 1));
-  if (maxStage >= 2) grant('stage-2-unlock');
-  if (maxStage >= 3) grant('stage-3-master');
-
+  profile.updatedAt = Date.now();
   saveState(state);
   return {
     completedDailyNow,
@@ -456,8 +728,6 @@ export function getTierUpRecommendations(profile, pillars, games) {
  * - Box 2: Hesitant (>3200ms) or 1 smooth recall after a miss (due +2d).
  * - Box 3–5: Smooth & automatic (due +7d -> +14d -> +30d for real multi-week retention!).
  */
-const FACT_INTERVAL_DAYS = { 1: 1, 2: 2, 3: 7, 4: 14, 5: 30 };
-
 export function recordFactAttempt(
   profile,
   factKey,
@@ -469,6 +739,7 @@ export function recordFactAttempt(
   if (!profile.factHistory) profile.factHistory = {};
   const existing = profile.factHistory[factKey];
   const isFast = elapsedMs <= 3200;
+  const now = Date.now();
 
   if (!existing) {
     const box = !isCorrect ? 1 : isFast ? 3 : 2;
@@ -481,8 +752,9 @@ export function recordFactAttempt(
       verifiedUntimed: Boolean(isCorrect && (isUntimed || isFast)),
       dueDay: addDaysToKey(todayKey, FACT_INTERVAL_DAYS[box] || 7),
       lastSeenDay: todayKey,
-      lastSeenAt: Date.now(),
+      lastSeenAt: now,
     };
+    profile.updatedAt = now;
     return;
   }
 
@@ -491,7 +763,7 @@ export function recordFactAttempt(
   rec.lastMs = Math.round(elapsedMs);
   rec.avgMs = Math.round((rec.avgMs * (rec.attempts - 1) + elapsedMs) / rec.attempts);
   rec.lastSeenDay = todayKey;
-  rec.lastSeenAt = Date.now();
+  rec.lastSeenAt = now;
 
   if (!isCorrect) {
     rec.misses += 1;
@@ -510,6 +782,7 @@ export function recordFactAttempt(
   rec.dueDay = addDaysToKey(todayKey, FACT_INTERVAL_DAYS[rec.box] || 7);
 
   profile.factHistory[factKey] = rec;
+  profile.updatedAt = now;
 }
 
 export function getTrickyFacts(profile, limit = 8) {
@@ -593,6 +866,7 @@ export function recordPracticedRoot(profile, rootFamily, todayKey = getTodayKey(
     count: (prev && Number(prev.count) ? Number(prev.count) : 0) + 1,
     lastTransferredDay: (prev && prev.lastTransferredDay) || null,
   };
+  profile.updatedAt = Date.now();
 }
 
 export function getDueTransferRoots(profile, todayKey = getTodayKey(), minDays = 7, maxDays = 14) {
@@ -630,6 +904,7 @@ export function markRootTransferred(profile, rootFamily, todayKey = getTodayKey(
     ...prev,
     lastTransferredDay: todayKey,
   };
+  profile.updatedAt = Date.now();
 }
 
 /**
@@ -639,8 +914,6 @@ export function markRootTransferred(profile, rootFamily, todayKey = getTodayKey(
  * - Missed -> Box 1 (due +1d; resurfaces tomorrow)
  * - Climbs Box 1 (+1d) -> Box 2 (+3d) -> Box 3 (+7d) -> Box 4 (+14d) -> Box 5 (+30d)
  */
-const WORD_INTERVAL_DAYS = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30 };
-
 export function recordWordAttempt(
   profile,
   wordKey,
@@ -660,6 +933,7 @@ export function recordWordAttempt(
 
   if (!profile.wordHistory) profile.wordHistory = {};
   const existing = profile.wordHistory[wordKey];
+  const now = Date.now();
 
   let nextBox;
   let attempts;
@@ -680,8 +954,9 @@ export function recordWordAttempt(
     misses,
     dueDay: addDaysToKey(todayKey, WORD_INTERVAL_DAYS[nextBox] || 7),
     lastSeenDay: todayKey,
-    lastSeenAt: Date.now(),
+    lastSeenAt: now,
   };
+  profile.updatedAt = now;
 
   if (opts.rootFamily) {
     recordPracticedRoot(profile, opts.rootFamily, todayKey);

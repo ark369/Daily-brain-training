@@ -2548,3 +2548,365 @@ body.in-session .app-shell {
   }
 }
 
+/* =====================================================================
+   Local-Only Device Sync UI (QR, #sync= Magic Link & Safe Merge Preview)
+   ===================================================================== */
+.profile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: var(--space-4);
+}
+
+.profile-bar .profile-strip {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.profile-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-soft);
+  color: var(--ink-secondary);
+  box-shadow: var(--shadow-xs);
+  flex-shrink: 0;
+  transition: transform var(--dur-fast) var(--ease-spring), border-color var(--dur-fast), color var(--dur-fast), background-color var(--dur-fast);
+}
+
+.profile-sync-btn:hover {
+  border-color: var(--visualize);
+  color: var(--visualize-dark);
+  background: var(--visualize-soft);
+  transform: translateY(-1px);
+}
+
+.parent-sync-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sync-modal-panel {
+  max-width: 470px;
+}
+
+.sync-sub {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+
+.sync-scope-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sync-qr-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+
+.sync-qr-frame {
+  width: min(244px, 72vw);
+  aspect-ratio: 1 / 1;
+  padding: 8px;
+  background: #FFFFFF;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-strong);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sync-qr-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sync-qr-loading {
+  padding: 40px 12px;
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+}
+
+.sync-qr-fallback {
+  padding: 14px 10px;
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+}
+
+.sync-qr-fallback p {
+  margin: 6px 0 0;
+}
+
+.sync-scan-hint {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+  max-width: 34ch;
+}
+
+.sync-action-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sync-action-row .btn {
+  min-height: 44px;
+  font-size: 0.92rem;
+}
+
+.sync-import-box {
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  overflow: hidden;
+}
+
+.sync-import-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  background: transparent;
+}
+
+.sync-import-toggle:hover {
+  color: var(--ink-primary);
+}
+
+.sync-import-body {
+  padding: 0 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sync-paste-row {
+  display: flex;
+  gap: 8px;
+}
+
+.sync-paste-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.86rem;
+}
+
+.sync-file-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sync-error-text {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #B54729;
+}
+
+.sync-privacy-note {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.sync-privacy-note code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.74rem;
+  background: var(--surface-inset);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+.sync-delta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sync-delta-card {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sync-delta-card.is-new {
+  background: var(--visualize-soft);
+  border-color: var(--visualize-mid);
+}
+
+.sync-delta-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sync-delta-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.96rem;
+}
+
+.sync-delta-tag {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-secondary);
+}
+
+.sync-delta-tag.is-new {
+  background: var(--visualize);
+  border-color: var(--visualize);
+  color: #FFFFFF;
+}
+
+.sync-delta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sync-chip {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--success-soft);
+  color: var(--success-dark);
+  border: 1px solid var(--success);
+}
+
+.sync-chip.is-muted {
+  background: var(--surface-card);
+  color: var(--ink-muted);
+  border-color: var(--border-soft);
+}
+
+.sync-primary-actions {
+  display: flex;
+  flex-direction: column;
+}
+
+.sync-primary-actions .btn-lg {
+  width: 100%;
+}
+
+.sync-replace-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.sync-text-link {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  background: transparent;
+}
+
+.sync-text-link:hover {
+  color: var(--ink-secondary);
+}
+
+.sync-replace-warn {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #B54729;
+  text-align: center;
+}
+
+.sync-replace-btns {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .profile-bar {
+    margin-bottom: 10px;
+  }
+
+  .profile-bar .profile-strip {
+    margin-bottom: 0;
+    padding-bottom: 2px;
+  }
+
+  .profile-sync-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .sync-modal-panel {
+    gap: 12px;
+  }
+
+  .sync-qr-stage {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .sync-qr-frame {
+    width: min(206px, 60vw);
+  }
+
+  .sync-action-row {
+    gap: 8px;
+  }
+
+  .sync-action-row .btn {
+    min-height: 40px;
+    padding: 6px 10px;
+    font-size: 0.84rem;
+  }
+
+  .parent-sync-actions {
+    gap: 8px;
+  }
+
+  .parent-sync-actions .btn-primary {
+    flex: 1 1 100%;
+  }
+
+  .parent-sync-actions .btn-secondary {
+    flex: 1 1 130px;
+  }
+}
+
+
