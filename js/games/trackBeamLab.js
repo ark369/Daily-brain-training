@@ -700,10 +700,10 @@ function renderTrackCellSvg(cell, isLit, solved) {
   const tieColor = isLit ? '#D69524' : '#B3824B';
 
   if (cell.type === 'empty') {
-    return `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="2.2" fill="#C6C0AC"/></svg>`;
+    return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><circle cx="32" cy="32" r="2.2" fill="#C6C0AC"/></svg>`;
   }
   if (cell.type === 'rock') {
-    return `<svg viewBox="0 0 64 64" aria-hidden="true">
+    return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
       <ellipse cx="32" cy="52" rx="16" ry="5" fill="#CFCAB5"/>
       <rect x="28" y="42" width="8" height="11" rx="2" fill="#7F5539"/>
       <polygon points="32,20 50,44 14,44" fill="#4FA066" stroke="#235130" stroke-width="2.2" stroke-linejoin="round"/>
@@ -711,7 +711,7 @@ function renderTrackCellSvg(cell, isLit, solved) {
     </svg>`;
   }
   if (cell.type === 'start') {
-    return `<svg viewBox="0 0 64 64" aria-hidden="true">
+    return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
       <line x1="36" y1="32" x2="64" y2="32" stroke="#168A83" stroke-width="12"/>
       <line x1="38" y1="32" x2="64" y2="32" stroke="#80F3EA" stroke-width="3" stroke-dasharray="5 5"/>
       <rect x="13" y="10" width="9" height="9" rx="2.5" fill="#E46B49" stroke="#164E4A" stroke-width="1.8"/>
@@ -724,7 +724,7 @@ function renderTrackCellSvg(cell, isLit, solved) {
     </svg>`;
   }
   if (cell.type === 'goal') {
-    return `<svg viewBox="0 0 64 64" aria-hidden="true">
+    return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
       <line x1="0" y1="32" x2="26" y2="32" stroke="${railColor}" stroke-width="12"/>
       <line x1="0" y1="32" x2="24" y2="32" stroke="${railHi}" stroke-width="3" stroke-dasharray="5 5"/>
       <rect x="17" y="22" width="38" height="30" rx="6" fill="${isLit ? '#2EA462' : '#E56946'}" stroke="#1F2937" stroke-width="2.4"/>
@@ -773,7 +773,7 @@ function renderTrackCellSvg(cell, isLit, solved) {
       : '';
 
   if (cell.type === 'straight') {
-    return `<svg viewBox="0 0 64 64" aria-hidden="true">
+    return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
       <g transform="rotate(${rotDeg} 32 32)">
         <g stroke="${tieColor}" stroke-width="4.4" stroke-linecap="round">
           <line x1="11" y1="18" x2="11" y2="46"/><line x1="25" y1="18" x2="25" y2="46"/>
@@ -788,7 +788,7 @@ function renderTrackCellSvg(cell, isLit, solved) {
   }
 
   // Curve: base rot=0 connects N(32,0) to E(64,32)
-  return `<svg viewBox="0 0 64 64" aria-hidden="true">
+  return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
     <g transform="rotate(${rotDeg} 32 32)">
       <path d="M32 0 A32 32 0 0 0 64 32" fill="none" stroke="${tieColor}" stroke-width="23" stroke-dasharray="4.5 8.5"/>
       <path d="M24.5 0 A39.5 39.5 0 0 0 64 39.5" fill="none" stroke="${railColor}" stroke-width="5.4"/>
@@ -829,10 +829,15 @@ function renderTrackRound(container, round, callbacks) {
   statusBar.hidden = true;
   wrap.appendChild(statusBar);
 
+  const stage = document.createElement('div');
+  stage.className = 'tbl-stage tbl-track-stage';
+  wrap.appendChild(stage);
+
   const board = document.createElement('div');
   board.className = 'tbl-board track-mode';
   board.style.gridTemplateColumns = `repeat(${round.size}, minmax(0, 1fr))`;
-  wrap.appendChild(board);
+  board.style.gridTemplateRows = `repeat(${round.size}, minmax(0, 1fr))`;
+  stage.appendChild(board);
 
   function draw() {
     const tr = traceTrack(grid);
@@ -890,14 +895,14 @@ function renderTrackRound(container, round, callbacks) {
 
 function renderBeamCellSvg(cell, { isHit, isMirrorHit, solved }) {
   if (cell.type === 'empty') {
-    return `<svg viewBox="0 0 64 64" aria-hidden="true">
+    return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
       <line x1="28.5" y1="32" x2="35.5" y2="32" stroke="rgba(148,184,228,0.22)" stroke-width="1.4" stroke-linecap="round"/>
       <line x1="32" y1="28.5" x2="32" y2="35.5" stroke="rgba(148,184,228,0.22)" stroke-width="1.4" stroke-linecap="round"/>
     </svg>`;
   }
 
   if (cell.type === 'wall') {
-    return `<svg viewBox="0 0 64 64" aria-hidden="true">
+    return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
       <rect x="5" y="5" width="54" height="54" rx="8" fill="#5D6F8A" stroke="#1E293B" stroke-width="2.4"/>
       <rect x="7" y="7" width="50" height="4" rx="2" fill="#94A3B8" opacity="0.72"/>
       <rect x="7" y="53" width="50" height="4" rx="2" fill="#334155" opacity="0.8"/>
@@ -918,7 +923,7 @@ function renderBeamCellSvg(cell, { isHit, isMirrorHit, solved }) {
     const deg = (cell.dir - 1) * 90;
     const beamTint = solved ? '#34D399' : '#FFB72B';
     const beamGlow = solved ? 'rgba(52,211,153,0.34)' : 'rgba(255,183,43,0.34)';
-    return `<svg viewBox="0 0 64 64" aria-hidden="true">
+    return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
       <circle cx="32" cy="32" r="26" fill="${beamGlow}"/>
       <g transform="rotate(${deg} 32 32)">
         <rect x="40" y="23" width="17" height="18" rx="4" fill="#CBD5E1" stroke="#0F172A" stroke-width="2.2"/>
@@ -937,7 +942,7 @@ function renderBeamCellSvg(cell, { isHit, isMirrorHit, solved }) {
 
   if (cell.type === 'target') {
     if (isHit) {
-      return `<svg viewBox="0 0 64 64" aria-hidden="true">
+      return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
         <circle cx="32" cy="32" r="27" fill="rgba(52,211,153,0.3)"/>
         <circle cx="32" cy="32" r="22.5" fill="#0E3B2E" stroke="#34D399" stroke-width="2.8"/>
         <g stroke="#6EE7B7" stroke-width="2.6" stroke-linecap="round" fill="none">
@@ -953,7 +958,7 @@ function renderBeamCellSvg(cell, { isHit, isMirrorHit, solved }) {
         </g>
       </svg>`;
     }
-    return `<svg viewBox="0 0 64 64" aria-hidden="true">
+    return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
       <circle cx="32" cy="32" r="23" fill="#0F1F36" stroke="#38BDF8" stroke-width="2" stroke-dasharray="5 4"/>
       <g stroke="#7DD3FC" stroke-width="2.8" stroke-linecap="round" fill="none">
         <path d="M9 17V9H17"/><path d="M55 17V9H47"/>
@@ -968,7 +973,7 @@ function renderBeamCellSvg(cell, { isHit, isMirrorHit, solved }) {
 
   if (cell.type === 'star') {
     if (isHit) {
-      return `<svg viewBox="0 0 64 64" aria-hidden="true">
+      return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
         <circle cx="32" cy="32" r="26" fill="rgba(253,224,71,0.28)"/>
         <circle cx="32" cy="32" r="22" fill="rgba(253,224,71,0.16)" stroke="#FDE047" stroke-width="2.4"/>
         <path d="M32 10L37.8 23.2L52 24.7L41.2 34.3L44.2 48.5L32 41L19.8 48.5L22.8 34.3L12 24.7L26.2 23.2Z"
@@ -977,7 +982,7 @@ function renderBeamCellSvg(cell, { isHit, isMirrorHit, solved }) {
               fill="#FFFBEB"/>
       </svg>`;
     }
-    return `<svg viewBox="0 0 64 64" aria-hidden="true">
+    return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
       <circle cx="32" cy="32" r="23" fill="rgba(251,191,36,0.08)" stroke="#FBBF24" stroke-width="2" stroke-dasharray="6 5"/>
       <g stroke="#FBBF24" stroke-width="2" stroke-linecap="round">
         <line x1="32" y1="6" x2="32" y2="11"/><line x1="32" y1="53" x2="32" y2="58"/>
@@ -997,7 +1002,7 @@ function renderBeamCellSvg(cell, { isHit, isMirrorHit, solved }) {
   if (cell.type === 'mirror') {
     const faceFill = isMirrorHit ? '#2E6694' : '#244E75';
     const rimStroke = isMirrorHit ? '#A5F3FC' : '#5EEAD4';
-    return `<svg viewBox="0 0 64 64" aria-hidden="true">
+    return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
       <rect x="3.5" y="7.5" width="57" height="53" rx="11" fill="#0B2239"/>
       <rect x="3.5" y="3.5" width="57" height="53" rx="11" fill="${faceFill}" stroke="${rimStroke}" stroke-width="2.4"/>
       <line x1="12" y1="6.8" x2="52" y2="6.8" stroke="rgba(255,255,255,0.3)" stroke-width="1.6" stroke-linecap="round"/>
@@ -1013,7 +1018,7 @@ function renderBeamCellSvg(cell, { isHit, isMirrorHit, solved }) {
   // Tier 4 Beam Splitter: elevated royal-violet tactile button with translucent gold half-silvered prism
   const splitFill = isMirrorHit ? '#5D409E' : '#4A3180';
   const splitRim = isMirrorHit ? '#FEF08A' : '#FBBF24';
-  return `<svg viewBox="0 0 64 64" aria-hidden="true">
+  return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
     <rect x="3.5" y="7.5" width="57" height="53" rx="11" fill="#221242"/>
     <rect x="3.5" y="3.5" width="57" height="53" rx="11" fill="${splitFill}" stroke="${splitRim}" stroke-width="2.4"/>
     <line x1="12" y1="6.8" x2="52" y2="6.8" stroke="rgba(255,255,255,0.28)" stroke-width="1.6" stroke-linecap="round"/>
@@ -1070,12 +1075,13 @@ function renderBeamRound(container, round, callbacks) {
   wrap.appendChild(goalStrip);
 
   const stage = document.createElement('div');
-  stage.className = 'tbl-beam-stage';
+  stage.className = 'tbl-stage tbl-beam-stage';
   wrap.appendChild(stage);
 
   const board = document.createElement('div');
   board.className = 'tbl-board beam-mode';
   board.style.gridTemplateColumns = `repeat(${round.size}, minmax(0, 1fr))`;
+  board.style.gridTemplateRows = `repeat(${round.size}, minmax(0, 1fr))`;
   stage.appendChild(board);
 
   const overlaySvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
