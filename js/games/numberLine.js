@@ -786,16 +786,16 @@ export function renderRound(container, round, callbacks) {
             : round.targetLabel;
       callbacks.onCorrect(
         !hadMistake,
-        `Great landing! ${resolvedDesc} sits right here on the line.`,
+        `Landed on ${resolvedDesc}!`,
         {
           subtype: round.displayMode || 'linear',
-          teachBack: `Draw a quick 0 to ${round.max} number line on paper and ask someone to mark ${resolvedDesc}!`,
+          teachBack: `Draw a 0 to ${round.max} line on paper and ask someone to mark ${resolvedDesc}!`,
         }
       );
     } else {
       hadMistake = true;
       missCount += 1;
-      const dirHint = currentVal < round.target ? 'further to the RIGHT →' : 'further to the LEFT ←';
+      const dirHint = currentVal < round.target ? 'RIGHT →' : 'LEFT ←';
       // On self-partition rounds, nudge learners to choose a Split cut themselves on Miss #1; reveal guide ticks on Miss #2+
       if (!round.showAllTicks && activePartitions === 0 && (!round.allowSelfPartition || missCount >= 2)) {
         showGuides = true;
@@ -803,7 +803,7 @@ export function renderRound(container, round, callbacks) {
       updateDisplay(false);
 
       // Misconception-diagnostic feedback across hops, negatives, percents, and fractions
-      let diag = `Close! Try sliding the frog ${dirHint}`;
+      let diag = `Close! Slide ${dirHint}`;
       const fracMatch = String(round.targetLabel || '').match(/^(\d+)\/(\d+)$/);
 
       if (round.hopDelta !== 0) {
@@ -811,43 +811,42 @@ export function renderRound(container, round, callbacks) {
           (round.hopDelta > 0 && currentVal < round.startPos) ||
           (round.hopDelta < 0 && currentVal > round.startPos);
         if (wrongWay) {
-          diag = `Watch the sign! ${round.hopDelta > 0 ? 'Adding (+) hops RIGHT →' : 'Subtracting (−) hops LEFT ←'} from the gold START pin (${round.startPos})!`;
+          diag = `${round.hopDelta > 0 ? '+ hops RIGHT →' : '− hops LEFT ←'} from START (${round.startPos})!`;
         } else if (
           round.startPos !== 0 &&
           Math.abs(currentVal - Math.abs(round.hopDelta)) <= Math.max(round.tolerance, 0.5) &&
           Math.abs(round.target - Math.abs(round.hopDelta)) > round.tolerance
         ) {
-          diag = `Remember to start hopping from the gold START pin (${round.startPos}), not from 0 — slide ${dirHint}`;
+          diag = `Hop from START (${round.startPos}), not 0 — slide ${dirHint}`;
         } else if (
           round.min < 0 &&
           ((round.startPos < 0 && round.target > 0 && currentVal < 0) ||
             (round.startPos > 0 && round.target < 0 && currentVal > 0))
         ) {
-          diag = `This jump crosses right past 0! Bridge from ${round.startPos} to 0 first, then keep going ${dirHint}`;
+          diag = `Jump past 0! Hop from ${round.startPos} to 0, then ${dirHint}`;
         }
       } else if (round.displayMode === 'percent') {
         const rawSrc = String(round.targetLabel || '').split('→')[0].trim();
         if ((round.target > 50 && currentVal < 50) || (round.target < 50 && currentVal > 50)) {
-          diag = `Use 50% as your halfway landmark! Is ${rawSrc} more or less than half? Slide ${dirHint}`;
+          diag = `Check halfway (50%): is ${rawSrc} more or less than half? Slide ${dirHint}`;
         } else if (round.allowSelfPartition && activePartitions === 0 && missCount === 1) {
-          diag = `Try tapping a number on the Split bar to cut the 0%–100% bar into equal parts first — slide ${dirHint}`;
+          diag = `Try the Split bar to cut 0–100% into equal parts — slide ${dirHint}`;
         }
       } else if (fracMatch && round.max <= 2) {
         const num = Number(fracMatch[1]);
         const den = Number(fracMatch[2]);
         const concatDecimal = Number(`0.${num}${den}`);
         if (Math.abs(currentVal - concatDecimal) <= 0.08 && Math.abs(concatDecimal - round.target) > 0.1) {
-          diag = `Watch out for the whole-number trap! ${num}/${den} does NOT mean 0.${num}${den} — cut 0→1 into ${den} equal pieces and hop ${num} of them!`;
+          diag = `${num}/${den} ≠ 0.${num}${den}! Cut 0→1 into ${den} equal parts, hop ${num}.`;
         } else if ((round.target > 0.5 && currentVal < 0.5) || (round.target < 0.5 && currentVal > 0.5)) {
-          const side = round.target > 0.5 ? 'MORE than halfway (½)' : 'LESS than halfway (½)';
-          diag = `Use ½ as your landmark! Since ${num} is ${round.target > 0.5 ? 'more' : 'less'} than half of ${den}, ${num}/${den} sits ${side} — slide ${dirHint}`;
+          diag = `Compare to ½: ${num}/${den} is ${round.target > 0.5 ? 'past' : 'before'} halfway — slide ${dirHint}`;
         } else if (round.allowSelfPartition && activePartitions === 0 && missCount === 1) {
-          diag = `Try tapping ${den} on the Split bar to cut 0–1 into ${den} equal parts, then hop ${num} jumps — slide ${dirHint}`;
+          diag = `Tap ${den} on the Split bar, then hop ${num} parts — slide ${dirHint}`;
         } else {
-          diag = `Cut the 0–1 bar into ${den} equal parts, then hop ${num} parts — slide ${dirHint}`;
+          diag = `Cut 0–1 into ${den} equal parts, then hop ${num} — slide ${dirHint}`;
         }
       } else if (round.allowSelfPartition && activePartitions === 0 && missCount === 1) {
-        diag = `Try tapping a number on the Split bar to cut each whole into equal parts — slide ${dirHint}`;
+        diag = `Try the Split bar to mark equal parts — slide ${dirHint}`;
       }
       callbacks.onRetry(diag);
     }

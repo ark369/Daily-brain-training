@@ -42,6 +42,6 @@ When changes touch CSS, SVG rendering, touch/drag interactions, or modal/session
    - Test across key viewports when layout changed:
      - **Desktop** (`1280×800`)
      - **iPad Tablet** (`768×1024` and `1024×768`) — pay special attention to square grid boards (`track-beam-lab`, `cage-math`, `traffic-jam`, `shape-composer`, `shape-shifter`).
-     - **Phone** (`390×844`) — confirm topbar, choice grids, and picker docks stay compact without clipping.
-   - Exercise the specific modified game(s) through at least 1 interactive move + Strategy Tip + Worked Example + Back to Home.
+     - **Phone** (`390×844`) — confirm topbar, choice grids, picker docks, and sticky retry/correct feedback stay visible without scrolling or clipping.
+   - Exercise the specific modified game(s) through at least 1 interactive move + Strategy Tip (confirm "Show Me How →" appears ONLY on games with real walkthroughs) + win transition (smooth auto-advance on visual wins, clean pause on concept reveals) + Back to Home.
 3. Stop any temporary local server if no longer needed (or keep running if the user asked for a preview).

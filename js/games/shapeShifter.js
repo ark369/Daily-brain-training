@@ -413,7 +413,7 @@ function renderDiagonalMirrorRound(container, round, callbacks) {
       }
     }
     if (painted === 0) {
-      callbacks.onRetry('Tap squares across the diagonal line to paint the reflection first!', { skipCooldown: true });
+      callbacks.onRetry('Tap squares across the diagonal line first!', { skipCooldown: true });
       return;
     }
     let mismatches = 0;
@@ -437,7 +437,7 @@ function renderDiagonalMirrorRound(container, round, callbacks) {
           if (buttons[r][c]) buttons[r][c].classList.remove('hint-pulse');
         }
       }
-      callbacks.onCorrect(!hadMistake, 'Diagonal symmetry mastered! Every tile reflected cleanly across the line.');
+      callbacks.onCorrect(!hadMistake, 'Clean diagonal mirror!');
     } else {
       hadMistake = true;
       missCount += 1;
@@ -458,12 +458,12 @@ function renderDiagonalMirrorRound(container, round, callbacks) {
         }
       }
       const parts = [];
-      if (extraCount > 0) parts.push(`${extraCount} extra square${extraCount === 1 ? '' : 's'} (pulsing coral)`);
-      if (missingCount > 0) parts.push(`${missingCount} missing square${missingCount === 1 ? '' : 's'}`);
+      if (extraCount > 0) parts.push(`${extraCount} extra`);
+      if (missingCount > 0) parts.push(`${missingCount} missing`);
       const tipTail = isAnti
-        ? 'count perpendicular steps across the diagonal line from each teal square!'
-        : 'remember rows and columns trade places across the diagonal!';
-      callbacks.onRetry(`Almost! You have ${parts.join(' and ')} — ${tipTail}`);
+        ? 'count steps straight across the diagonal!'
+        : 'rows and columns trade places!';
+      callbacks.onRetry(`${parts.join(', ')} — ${tipTail}`);
     }
   });
 
@@ -540,7 +540,7 @@ function renderMirrorRound(container, round, callbacks) {
     let painted = 0;
     for (let r = 0; r < round.rows; r++) for (let c = 0; c < round.cols; c++) painted += userGrid[r][c];
     if (painted === 0) {
-      callbacks.onRetry('Tap squares on your side to paint the reflection first!', { skipCooldown: true });
+      callbacks.onRetry('Tap squares on your side first!', { skipCooldown: true });
       return;
     }
     let mismatches = 0;
@@ -567,7 +567,7 @@ function renderMirrorRound(container, round, callbacks) {
       for (let r = 0; r < round.rows; r++) {
         for (let c = 0; c < round.cols; c++) rightButtons[r][c].classList.remove('hint-pulse');
       }
-      callbacks.onCorrect(!hadMistake, 'Awesome symmetry! Every square reflects cleanly across the mirror line.');
+      callbacks.onCorrect(!hadMistake, 'Clean symmetry!');
     } else {
       hadMistake = true;
       missCount += 1;
@@ -594,7 +594,7 @@ function renderMirrorRound(container, round, callbacks) {
           ? `Column ${firstBadCol + 1}`
           : `Row ${firstBadRow + 1}`;
       callbacks.onRetry(
-        `Check ${region} (${parts.join(', ')}) — count how far each teal square sits from the dotted mirror line!`
+        `Check ${region} (${parts.join(', ')}) — count steps from the mirror line!`
       );
     }
   });
@@ -687,8 +687,8 @@ function renderPredictRotateRound(container, round, callbacks) {
         solved = true;
         btn.classList.add('is-correct');
         const msg = round.isFlippedImpostor
-          ? 'Sharp mental rotation! Mirror-flipping proves no pure spin could ever line it up.'
-          : `Nailed it! Rotating ${opt.label.replace(/[↻↺]\s*/, '')} lines up every single corner!`;
+          ? 'Flipped — no spin can match it!'
+          : `${opt.label.replace(/[↻↺]\s*/, '')} — exact match!`;
         callbacks.onCorrect(!hadMistake, msg);
       } else {
         hadMistake = true;
@@ -702,10 +702,10 @@ function renderPredictRotateRound(container, round, callbacks) {
         // Strictly neutral with respect to isFlippedImpostor so we never spoil the answer!
         const hint =
           opt.key === 'flip'
-            ? 'Mirror-flipping reversed the silhouette — track the gold dot and imagine spinning it clockwise or counterclockwise instead!'
+            ? 'Flipping reversed it — track the gold dot and try a spin!'
             : round.canBeFlipped
-              ? 'Watch where the gold dot and arm landed on that turn — compare carefully with the Target to see if another spin fits or if the arm points the opposite way!'
-              : 'Watch where the gold dot landed on that turn — imagine spinning it again from its starting spot!';
+              ? 'Watch the gold dot — check if another spin fits or if the arm points the opposite way!'
+              : 'Watch the gold dot and try another turn!';
         callbacks.onRetry(hint);
       }
     });
@@ -794,10 +794,10 @@ function renderLiveRotateRound(container, round, callbacks) {
     if (solved) return;
     if (cellsSignature(currentCells) === round.targetSig) {
       solved = true;
-      callbacks.onCorrect(!hadMistake, 'Bullseye! You rotated the piece to match the exact silhouette.');
+      callbacks.onCorrect(!hadMistake, 'Exact match!');
     } else {
       hadMistake = true;
-      callbacks.onRetry('Not quite lined up yet — try another 90° turn and compare the corners!');
+      callbacks.onRetry('Not lined up yet — try another 90° turn!');
     }
   });
 

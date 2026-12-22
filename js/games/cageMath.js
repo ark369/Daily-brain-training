@@ -935,29 +935,29 @@ export function renderRound(container, round, callbacks) {
       return;
     }
     if (!state.isFull) {
-      callbacks.onRetry('Fill every square with a wooden tile from 1 to ' + n + ' first!', { skipCooldown: true });
+      callbacks.onRetry(`Fill every square (1–${n}) first!`, { skipCooldown: true });
     } else if (state.hasDup) {
       hadMistake = true;
-      callbacks.onRetry('Watch the orange tiles — two matching numbers are in the same row or column!');
+      callbacks.onRetry('Orange tiles repeat in a row or column!');
     } else {
       hadMistake = true;
       const badCage = round.cages.find((_, i) => !state.cageStates[i].valid);
-      let msg = 'Double-check each bold cage target!';
+      let msg = 'Check each cage target!';
       if (badCage) {
         const vals = badCage.cells.map(([r, c]) => values[r][c]);
         if (badCage.op === '+') {
           const sum = vals.reduce((a, b) => a + b, 0);
-          msg = `Check the ${badCage.label} cage — your tiles currently add up to ${sum} instead of ${badCage.target}!`;
+          msg = `Cage ${badCage.label}: adds to ${sum}, not ${badCage.target}!`;
         } else if (badCage.op === '×') {
           const prod = vals.reduce((a, b) => a * b, 1);
-          msg = `Check the ${badCage.label} cage — your tiles currently multiply to ${prod} instead of ${badCage.target}!`;
+          msg = `Cage ${badCage.label}: multiplies to ${prod}, not ${badCage.target}!`;
         } else if (badCage.op === '−') {
           const diff = Math.abs(vals[0] - vals[1]);
-          msg = `Check the ${badCage.label} cage — the difference between your tiles is ${diff} instead of ${badCage.target}!`;
+          msg = `Cage ${badCage.label}: difference is ${diff}, not ${badCage.target}!`;
         } else if (badCage.op === '÷') {
-          msg = `Check the ${badCage.label} cage — divide the bigger tile by the smaller tile to equal ${badCage.target}!`;
+          msg = `Cage ${badCage.label}: divide bigger ÷ smaller to get ${badCage.target}!`;
         } else {
-          msg = `Check the single-square ${badCage.label} freebie box!`;
+          msg = `Check the ${badCage.label} single-box freebie!`;
         }
       }
       callbacks.onRetry(msg);

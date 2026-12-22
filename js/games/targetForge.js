@@ -693,7 +693,7 @@ export function renderRound(container, round, callbacks) {
       const preview = computeCurrentPreview();
       if (!preview || !preview.exact) {
         hadMistake = true;
-        callbacks.onRetry('That doesn’t divide evenly into a whole number — pick cards that divide cleanly!');
+        callbacks.onRetry('Not a whole number — pick cards that divide evenly!');
         return;
       }
       const val = preview.value;
@@ -714,34 +714,31 @@ export function renderRound(container, round, callbacks) {
           return;
         }
         if (round.requireSecondWay && canon === firstWayCanon) {
-          callbacks.onRetry(`You already built ${expr} — try different cards or a different operator for Way #2!`);
+          callbacks.onRetry('Already built that way — try different cards or operators!');
           return;
         }
 
         solved = true;
         render();
-        const msg = firstWayExpr
-          ? `Double Forge! ${firstWayExpr} AND ${expr}!`
-          : `Forged! ${expr}!`;
+        const msg = firstWayExpr ? `Two ways forged!` : expr;
         callbacks.onCorrect(!hadMistake, msg, {
           subtype: round.requireSecondWay ? 'two-way-forge' : round.kind,
           teachBack: firstWayExpr
-            ? `Challenge someone to make ${round.target} two different ways using [${round.cards.join(', ')}]!`
-            : `Ask someone how they would build ${round.target} from the cards [${round.cards.join(', ')}]!`,
+            ? `Challenge someone to make ${round.target} two ways from [${round.cards.join(', ')}]!`
+            : `Ask someone how they’d make ${round.target} from [${round.cards.join(', ')}]!`,
         });
       } else {
         hadMistake = true;
         const gap = Math.abs(val - round.target);
         let msg;
         if (gap <= 3) {
-          msg = `So close! That makes ${val} — just ${gap} ${val < round.target ? 'below' : 'above'} ${round.target}. Try adjusting one card or operator!`;
+          msg = `Close! ${val} is just ${gap} ${val < round.target ? 'under' : 'over'} ${round.target}.`;
         } else if (round.ops.includes('×') && val < round.target / 2) {
-          msg = `That makes ${val}, much smaller than ${round.target} — try using × to grow closer to the target!`;
+          msg = `${val} is too small — try × to grow faster!`;
         } else if (round.ops.includes('÷') && val > round.target * 2) {
-          msg = `That makes ${val}, way bigger than ${round.target} — try − or ÷ to bring it down closer!`;
+          msg = `${val} is too big — try − or ÷!`;
         } else {
-          const diffHint = val < round.target ? `too small (${val} < ${round.target})` : `too big (${val} > ${round.target})`;
-          msg = `That makes ${val}, which is ${diffHint}. Try swapping a card or operator!`;
+          msg = `${val} is ${val < round.target ? 'too small' : 'too big'} — swap a card or operator!`;
         }
         callbacks.onRetry(msg);
       }

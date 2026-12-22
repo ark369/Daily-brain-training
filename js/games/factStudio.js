@@ -688,12 +688,11 @@ export function renderRound(container, round, callbacks) {
             <div class="fact-solved-banner">
               <span class="fact-solved-check" aria-hidden="true">✓</span>
               <div class="fact-solved-copy">
-                <div class="fact-solved-headline">Nice! ${item.equation.replace('?', item.answer)}</div>
                 <div class="fact-solved-recap">${recapText}</div>
               </div>
             </div>
             <button type="button" class="btn btn-primary btn-lg fact-next-btn" id="btn-warmup-next">
-              ${isLastWarmup ? 'Continue to Practice →' : 'Next Trick →'}
+              ${isLastWarmup ? 'Continue →' : 'Next Trick →'}
             </button>
           </div>
         `;
@@ -762,17 +761,17 @@ export function renderRound(container, round, callbacks) {
         } else {
           hadMistake = true;
           callbacks.playRetry();
-          const dirNote = guess < item.answer ? 'try a bit higher' : 'try a bit lower';
+          const dirNote = guess < item.answer ? 'Try higher' : 'Try lower';
           if (!visualActivated && trickBtn) {
             visualActivated = true;
             wTyped = '';
             drawWarmup();
             const mb = root.querySelector('#warmup-msg');
-            if (mb) mb.innerHTML = `<div class="feedback-banner retry">Not ${guess} (${dirNote}) — try the visual trick! ${item.strategyTip}</div>`;
+            if (mb) mb.innerHTML = `<div class="feedback-banner retry">${dirNote} — use the visual above!</div>`;
           } else {
             wTyped = '';
             if (inputEl) inputEl.textContent = '\u00A0';
-            msgBox.innerHTML = `<div class="feedback-banner retry">Not ${guess} (${dirNote}) — ${item.strategyTip}</div>`;
+            msgBox.innerHTML = `<div class="feedback-banner retry">${dirNote} — ${item.strategyTip}</div>`;
           }
         }
       }
@@ -867,32 +866,32 @@ export function renderRound(container, round, callbacks) {
   }
 
   function buildFactStrategyNudge(f, guess) {
-    const dir = guess < f.answer ? 'Try a bit higher' : 'Try a bit lower';
+    const dir = guess < f.answer ? 'Try higher' : 'Try lower';
     if (f.op === '+') {
-      if (f.a === f.b) return `${dir} — use doubles: two equal groups of ${f.a}!`;
+      if (f.a === f.b) return `${dir} — double ${f.a}!`;
       const big = Math.max(f.a, f.b);
       const small = Math.min(f.a, f.b);
       if (big < 10 && big + small > 10) {
-        return `${dir} — bridge through 10: take ${10 - big} from ${small} to make 10, then add the leftover!`;
+        return `${dir} — make 10 first: ${big} + ${10 - big}, then add the rest!`;
       }
-      return `${dir} — start from ${big} and add ${small} in friendly chunks (tens, then ones)!`;
+      return `${dir} — start at ${big}, then add ${small} in chunks.`;
     }
     if (f.op === '-') {
-      return `${dir} — think addition: ${f.b} plus WHAT equals ${f.a}?`;
+      return `${dir} — think: ${f.b} + ? = ${f.a}`;
     }
     if (f.op === 'x') {
       const hi = Math.max(f.a, f.b);
       const lo = Math.min(f.a, f.b);
-      if (hi === 9) return `${dir} — think (10 × ${lo}) minus one group of ${lo}!`;
-      if (hi === 4) return `${dir} — double-double: find 2 × ${lo}, then double it!`;
-      if (hi >= 6 && hi <= 8) return `${dir} — split ${hi} into 5 + ${hi - 5}: find (5 × ${lo}) + (${hi - 5} × ${lo})!`;
-      if (hi >= 11) return `${dir} — split ${hi} into 10 + ${hi - 10}: find (10 × ${lo}) + (${hi - 10} × ${lo})!`;
-      return `${dir} — skip-count by ${hi}s, ${lo} times!`;
+      if (hi === 9) return `${dir} — try (10 × ${lo}) − ${lo}!`;
+      if (hi === 4) return `${dir} — double 2 × ${lo}!`;
+      if (hi >= 6 && hi <= 8) return `${dir} — split: (5 × ${lo}) + (${hi - 5} × ${lo})`;
+      if (hi >= 11) return `${dir} — split: (10 × ${lo}) + (${hi - 10} × ${lo})`;
+      return `${dir} — skip-count by ${hi}, ${lo} times!`;
     }
     if (f.op === '/') {
-      return `${dir} — think backwards: ${f.b} times WHAT equals ${f.a}?`;
+      return `${dir} — think: ${f.b} × ? = ${f.a}`;
     }
-    return `${dir} — break the numbers into friendlier chunks and double-check!`;
+    return `${dir} — split into friendlier chunks!`;
   }
 
   function startFluency() {
@@ -908,7 +907,7 @@ export function renderRound(container, round, callbacks) {
 
     callbacks.setPrompt(
       dynamicUseTimedSprint ? 'Calm 60s Sprint' : 'Mastery Practice',
-      'Use your thinking strategies! Accuracy always comes before speed.',
+      'Split tricky facts into 5s and 10s. Accuracy comes first!',
       ''
     );
 

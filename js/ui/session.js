@@ -1,11 +1,10 @@
 /**
- * Game Session Shell (Closed-Loop Adaptive Edition):
+ * Game Session Shell (Closed-Loop Adaptive, Low-Noise Mobile-First Edition):
  * - Runs each game at its live continuous skill rating (1.0–4.9) via js/adaptive.js
- * - Provides 2-step graduated scaffolding (Step 1 non-spoiler Strategy Tip ->
- *   Step 2 visual Worked Example + automatic fresh isomorphic follow-up puzzle)
- * - Embeds 1 ultra-brief (~5s) structured metacognitive reflection beat per session
- * - Guards Daily Stars against rapid blind-click mashing while forgiving honest struggle
- * - Renders concrete "Teach-Back" cards & Lab View (Tier 4 / toggleable) celebrations
+ * - Provides graduated scaffolding ONLY where a game supplies a real puzzle-specific walkthrough
+ * - Auto-advances smoothly on visual/kinesthetic wins; pauses manually ONLY for genuine concept reveals
+ * - Uses tailored game-specific reflections (never mismatched generic pillar prompts)
+ * - Uses a snappy Mix Handoff between Daily/Bonus Mix games, saving full celebration + Teach-Back for the finish
  */
 
 import {
@@ -47,55 +46,6 @@ import {
   recordGameScaffold,
   recordFeatureEvent,
 } from '../telemetry.js';
-
-const DEFAULT_REFLECTIONS = {
-  visualize: {
-    question: 'Which trick helped?',
-    options: [
-      { label: 'Tracked 1 corner', good: true, reply: 'Nice! Locking onto one anchor frees up your brain.' },
-      { label: 'Moved it step by step', good: true, reply: 'Mental step-by-step moves build strong spatial skills!' },
-      { label: 'Mostly guessed', good: false, reply: 'Honest check! Next puzzle, watch one anchor corner first.' },
-    ],
-  },
-  compute: {
-    question: 'Which number trick helped?',
-    options: [
-      { label: 'Split into friendly chunks', good: true, reply: 'Breaking numbers into 5s and 10s is a math superpower!' },
-      { label: 'Used a landmark', good: true, reply: 'Landmarks like 5, 10, and ½ make mental math smooth!' },
-      { label: 'Mostly guessed', good: false, reply: 'Honest check! Next round, spot a friendly 5, 10, or ½ first.' },
-    ],
-  },
-  analyze: {
-    question: 'How did you narrow it down?',
-    options: [
-      { label: 'Ruled out wrong ones', good: true, reply: 'Crossing out impossibilities is pure detective logic!' },
-      { label: 'Looked ahead', good: true, reply: 'Planning 1–2 moves ahead cracks tricky puzzles cleanly!' },
-      { label: 'Tapped around', good: false, reply: 'Good catch! Next puzzle, spot your strongest clue first.' },
-    ],
-  },
-  wordcraft: {
-    question: 'What clue unlocked it?',
-    options: [
-      { label: 'Word parts', good: true, reply: 'Spotting familiar word parts unlocks hundreds of new words!' },
-      { label: 'Context clues', good: true, reply: 'Connecting meaning clues is how strong readers decode!' },
-      { label: 'Fast guess', good: false, reply: 'Honest check! Next round, look for a root or context clue first.' },
-    ],
-  },
-};
-
-function buildFallbackWorkedSteps(round) {
-  if (Array.isArray(round.workedSteps) && round.workedSteps.length > 0) {
-    return round.workedSteps;
-  }
-  const tip = round.strategyTip || 'Look for the clearest anchor clue first and check one piece at a time.';
-  return [
-    { label: 'Step 1 · Spot the anchor', text: tip },
-    {
-      label: 'Step 2 · Test & check',
-      text: 'Apply that rule to one part at a time, then double-check that every clue matches.',
-    },
-  ];
-}
 
 function buildFallbackTeachBack(gameMod, round) {
   if (round && round.teachBack) return round.teachBack;
@@ -292,11 +242,23 @@ export function runGameSession(container, state, profile, gameMod, options, hand
         ? STUDIO_SHELF_ITEMS.find((it) => it.starsRequired === unlockedShelfCount)
         : null;
 
+    const isMidMixHandoff = Boolean(effortVerified && nextStepGame && !completedDailyNow);
+    const activeMixTotal = isDailyMix ? dailyGames.length : isBonusMix ? bonusGames.length : 0;
+    const activeMixDone = isDailyMix
+      ? dp.doneGameIds.length
+      : isBonusMix
+        ? bonusDone.filter((id) => bonusGames.some((g) => g.meta.id === id)).length
+        : 0;
+    const activeMixGames = isDailyMix ? dailyGames : isBonusMix ? bonusGames : [];
+    const activeDoneSet = new Set(isDailyMix ? dp.doneGameIds : bonusDone);
+
     const speakSummary = !effortVerified
       ? 'Let us slow down and try one careful round!'
       : completedDailyNow
         ? `Way to go ${profile.name}! You finished your whole daily mix!`
-        : `Awesome job finishing ${gameMod.meta.title}!`;
+        : isMidMixHandoff
+          ? `Nice job! Up next, ${nextStepGame.meta.title}!`
+          : `Awesome job finishing ${gameMod.meta.title}!`;
     speakText(speakSummary);
 
     const deltaTag =
@@ -304,101 +266,138 @@ export function runGameSession(container, state, profile, gameMod, options, hand
         ? ` (+${skillDelta.toFixed(2)})`
         : '';
 
+    const badgesHtml =
+      effortVerified && (newBadgeObjs.length > 0 || isNewPersonalBest || stageUp || newAvatarKey || sessionCrossedUp)
+        ? `<div class="badge-pills" style="justify-content:center;">
+            ${sessionCrossedUp ? `<span class="studio-badge unlocked visualize">★ Level Up: ${escapeHtml(getTierInfo(updatedSkill.tier).name)}!</span>` : ''}
+            ${stageUp && !sessionCrossedUp ? `<span class="studio-badge unlocked visualize">★ Stage ${stageUp.to}!</span>` : ''}
+            ${!isLabView && newAvatarKey ? `<span class="studio-badge unlocked analyze">★ New Avatar: ${escapeHtml(getAvatarLabel(newAvatarKey))}!</span>` : ''}
+            ${isNewPersonalBest ? '<span class="studio-badge unlocked compute">★ Personal Best!</span>' : ''}
+            ${newBadgeObjs
+              .map(
+                (b) =>
+                  `<span class="studio-badge unlocked ${b.pillar}">★ ${escapeHtml(b.title)}</span>`
+              )
+              .join('')}
+           </div>`
+        : '';
+
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    container.innerHTML = `
-      <section class="card celebration-card ${isLabView ? 'is-lab-view' : ''} animate-pop" aria-label="Game summary" style="position:relative;overflow:hidden;">
-        ${effortVerified && !isLabView ? renderConfettiHtml() : ''}
-        ${
-          !isLabView
-            ? `<div class="celebration-mascots">
-                 <div class="celebration-avatar">${getAvatarSvg(profile.avatar)}</div>
-                 <div class="celebration-medal">
-                   ${completedDailyNow ? STAR_SVG.replace('class="cal-star-svg"', 'width="54" height="54"') : MEDAL_SVG}
-                 </div>
-               </div>`
-            : `<div class="lab-cel-header">
-                 <span class="game-pillar-tag ${gameMod.meta.pillar}">${escapeHtml(gameMod.meta.pillarLabel)} Lab</span>
-                 <span class="lab-level-chip">${escapeHtml(formatSkillBadge(updatedSkill.rating, { labMode: true }))}${escapeHtml(deltaTag)}</span>
-               </div>`
-        }
-        <div>
-          <h1 style="font-size:clamp(1.55rem, 3.2vw, 2.15rem);margin-bottom:${subText ? '8px' : '0'};">${escapeHtml(headline)}</h1>
-          ${subText ? `<p class="daily-desc" style="margin:0 auto;">${escapeHtml(subText)}</p>` : ''}
-        </div>
-
-        ${
-          newShelfItem
-            ? `<div class="shelf-unlock-banner animate-pop">
-                 ${newShelfItem.svg}
-                 <div style="text-align:left;">
-                   <strong>Shelf Keepsake Unlocked!</strong>
-                   <div style="font-size:0.86rem;color:var(--ink-secondary);">${escapeHtml(newShelfItem.title)}</div>
-                 </div>
-               </div>`
-            : ''
-        }
-
-        ${
-          effortVerified && (newBadgeObjs.length > 0 || isNewPersonalBest || stageUp || newAvatarKey || sessionCrossedUp)
-            ? `<div class="badge-pills" style="justify-content:center;">
-                ${sessionCrossedUp ? `<span class="studio-badge unlocked visualize">★ Level Up: ${escapeHtml(getTierInfo(updatedSkill.tier).name)}!</span>` : ''}
-                ${stageUp && !sessionCrossedUp ? `<span class="studio-badge unlocked visualize">★ Stage ${stageUp.to}!</span>` : ''}
-                ${!isLabView && newAvatarKey ? `<span class="studio-badge unlocked analyze">★ New Avatar: ${escapeHtml(getAvatarLabel(newAvatarKey))}!</span>` : ''}
-                ${isNewPersonalBest ? '<span class="studio-badge unlocked compute">★ Personal Best!</span>' : ''}
-                ${newBadgeObjs
+    if (isMidMixHandoff) {
+      const scoreSummary =
+        attempts > 0 && gameMod.meta.id !== 'fact-studio'
+          ? `${correct}/${attempts} clean`
+          : `${correct} accurate`;
+      container.innerHTML = `
+        <section class="card celebration-card is-mix-handoff ${isLabView ? 'is-lab-view' : ''} animate-pop" aria-label="Game complete">
+          <div class="mix-handoff-top">
+            <span class="mix-handoff-check" aria-hidden="true">✓</span>
+            <div class="mix-progress-pill" aria-label="${activeMixDone} of ${activeMixTotal} games done">
+              <span class="mix-progress-dots" aria-hidden="true">
+                ${activeMixGames
                   .map(
-                    (b) =>
-                      `<span class="studio-badge unlocked ${b.pillar}">★ ${escapeHtml(b.title)}</span>`
+                    (g) =>
+                      `<span class="mix-pdot ${g.meta.pillar} ${activeDoneSet.has(g.meta.id) ? 'is-done' : ''}"></span>`
                   )
                   .join('')}
-               </div>`
-            : ''
-        }
-
-        <div class="celebration-stats">
-          <div class="stat-tile">
-            <div class="stat-value">${correct}${attempts > 0 && gameMod.meta.id !== 'fact-studio' ? ` / ${attempts}` : ''}</div>
-            <div class="stat-label">${gameMod.meta.id === 'fact-studio' && !profile.calmMode ? 'Accurate' : 'Clean Solves'}</div>
+              </span>
+              <span class="mix-progress-num">${activeMixDone}/${activeMixTotal}</span>
+            </div>
           </div>
+
+          <div class="mix-handoff-copy">
+            <h1>${escapeHtml(gameMod.meta.title)} Done!</h1>
+            <p class="mix-handoff-meta">${escapeHtml(scoreSummary)}${isLabView ? ` · ${escapeHtml(formatSkillBadge(updatedSkill.rating, { labMode: true }))}${escapeHtml(deltaTag)}` : ''}</p>
+          </div>
+
+          ${badgesHtml}
+
+          <div class="celebration-actions">
+            <button type="button" class="btn btn-primary btn-lg" id="btn-next-daily">
+              Next: ${escapeHtml(nextStepGame.meta.title)} →
+            </button>
+            <button type="button" class="btn btn-ghost" id="btn-pause-home">Home</button>
+          </div>
+        </section>
+      `;
+    } else {
+      container.innerHTML = `
+        <section class="card celebration-card ${isLabView ? 'is-lab-view' : ''} animate-pop" aria-label="Game summary" style="position:relative;overflow:hidden;">
+          ${effortVerified && !isLabView ? renderConfettiHtml() : ''}
           ${
-            isLabView
-              ? `<div class="stat-tile">
-                   <div class="stat-value">${escapeHtml(formatSkillBadge(updatedSkill.rating, { labMode: true }))}</div>
-                   <div class="stat-label">Skill${escapeHtml(deltaTag)}</div>
+            !isLabView
+              ? `<div class="celebration-mascots">
+                   <div class="celebration-avatar">${getAvatarSvg(profile.avatar)}</div>
+                   <div class="celebration-medal">
+                     ${completedDailyNow ? STAR_SVG.replace('class="cal-star-svg"', 'width="54" height="54"') : MEDAL_SVG}
+                   </div>
+                 </div>`
+              : `<div class="lab-cel-header">
+                   <span class="game-pillar-tag ${gameMod.meta.pillar}">${escapeHtml(gameMod.meta.pillarLabel)} Lab</span>
+                   <span class="lab-level-chip">${escapeHtml(formatSkillBadge(updatedSkill.rating, { labMode: true }))}${escapeHtml(deltaTag)}</span>
+                 </div>`
+          }
+          <div>
+            <h1 style="font-size:clamp(1.55rem, 3.2vw, 2.15rem);margin-bottom:${subText ? '8px' : '0'};">${escapeHtml(headline)}</h1>
+            ${subText ? `<p class="daily-desc" style="margin:0 auto;">${escapeHtml(subText)}</p>` : ''}
+          </div>
+
+          ${
+            newShelfItem
+              ? `<div class="shelf-unlock-banner animate-pop">
+                   ${newShelfItem.svg}
+                   <div style="text-align:left;">
+                     <strong>Shelf Keepsake Unlocked!</strong>
+                     <div style="font-size:0.86rem;color:var(--ink-secondary);">${escapeHtml(newShelfItem.title)}</div>
+                   </div>
                  </div>`
               : ''
           }
-          ${
-            isDailyMix
-              ? `<div class="stat-tile">
-                   <div class="stat-value">${dp.doneGameIds.length} / ${dailyGames.length}</div>
-                   <div class="stat-label">Today's Mix</div>
-                 </div>`
-              : isBonusMix
+
+          ${badgesHtml}
+
+          <div class="celebration-stats">
+            <div class="stat-tile">
+              <div class="stat-value">${correct}${attempts > 0 && gameMod.meta.id !== 'fact-studio' ? ` / ${attempts}` : ''}</div>
+              <div class="stat-label">${gameMod.meta.id === 'fact-studio' && !profile.calmMode ? 'Accurate' : 'Clean Solves'}</div>
+            </div>
+            ${
+              isLabView
                 ? `<div class="stat-tile">
-                     <div class="stat-value">${bonusDone.filter((id) => bonusGames.some((g) => g.meta.id === id)).length} / ${bonusGames.length}</div>
-                     <div class="stat-label">Bonus Mix</div>
+                     <div class="stat-value">${escapeHtml(formatSkillBadge(updatedSkill.rating, { labMode: true }))}</div>
+                     <div class="stat-label">Skill${escapeHtml(deltaTag)}</div>
                    </div>`
                 : ''
-          }
-        </div>
+            }
+            ${
+              isDailyMix
+                ? `<div class="stat-tile">
+                     <div class="stat-value">${activeMixDone} / ${activeMixTotal}</div>
+                     <div class="stat-label">Today's Mix</div>
+                   </div>`
+                : isBonusMix
+                  ? `<div class="stat-tile">
+                       <div class="stat-value">${activeMixDone} / ${activeMixTotal}</div>
+                       <div class="stat-label">Bonus Mix</div>
+                     </div>`
+                  : ''
+            }
+          </div>
 
-        <div class="teach-back-card">
-          <div class="teach-back-kicker">Teach Someone</div>
-          <div class="teach-back-body">${escapeHtml(finalTeachBack)}</div>
-        </div>
-
-        <div class="celebration-actions">
           ${
-            !effortVerified
-              ? `<button type="button" class="btn btn-primary btn-lg" id="btn-play-again">Try 1 Careful Round →</button>
-                 <button type="button" class="btn btn-secondary" id="btn-back-home-main">Home</button>`
-              : nextStepGame
-                ? `<button type="button" class="btn btn-primary btn-lg" id="btn-next-daily">
-                     Next: ${escapeHtml(nextStepGame.meta.title)} →
-                   </button>
-                   <button type="button" class="btn btn-secondary" id="btn-play-again">Play Again</button>
-                   <button type="button" class="btn btn-ghost" id="btn-pause-home">Home</button>`
+            effortVerified
+              ? `<div class="teach-back-card">
+                   <div class="teach-back-kicker">Teach Someone</div>
+                   <div class="teach-back-body">${escapeHtml(finalTeachBack)}</div>
+                 </div>`
+              : ''
+          }
+
+          <div class="celebration-actions">
+            ${
+              !effortVerified
+                ? `<button type="button" class="btn btn-primary btn-lg" id="btn-play-again">Try 1 Careful Round →</button>
+                   <button type="button" class="btn btn-secondary" id="btn-back-home-main">Home</button>`
                 : completedDailyNow
                   ? `<button type="button" class="btn btn-primary btn-lg" id="btn-start-bonus-mix">
                        Bonus Mix →
@@ -408,10 +407,11 @@ export function runGameSession(container, state, profile, gameMod, options, hand
                      </button>`
                   : `<button type="button" class="btn btn-primary btn-lg" id="btn-back-home-main">Home</button>
                      <button type="button" class="btn btn-secondary" id="btn-play-again">Play Again</button>`
-          }
-        </div>
-      </section>
-    `;
+            }
+          </div>
+        </section>
+      `;
+    }
 
     const nextBtn = container.querySelector('#btn-next-daily');
     if (nextBtn && nextStepGame) {
@@ -486,6 +486,10 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     const round = rounds[roundIdx];
     const isCustomFlow = rounds.length === 1 && round.kind === 'fact-studio-flow';
+    const hasWorkedWalkthrough =
+      !isCustomFlow &&
+      (typeof gameMod.renderWorkedExample === 'function' ||
+        (Array.isArray(round.workedSteps) && round.workedSteps.length > 0));
     let currentSpeakText = round.speakPrompt || round.prompt;
     let currentTipText = round.strategyTip || '';
 
@@ -544,7 +548,7 @@ export function runGameSession(container, state, profile, gameMod, options, hand
         <section class="card game-stage animate-pop">
           ${
             round.isIsomorphicFollowUp
-              ? `<div class="isomorphic-pill">Your Turn · Try a fresh one!</div>`
+              ? `<div class="isomorphic-pill">Your Turn · Fresh One</div>`
               : ''
           }
           <div class="prompt-header">
@@ -562,8 +566,8 @@ export function runGameSession(container, state, profile, gameMod, options, hand
 
           <div class="strategy-card" id="strategy-drawer" hidden>
             <div class="strategy-step1-text" id="strategy-step1-text">${escapeHtml(currentTipText)}</div>
-            <div class="strategy-step2-bar" id="strategy-step2-bar">
-              <button type="button" class="btn btn-secondary strategy-walk-btn" id="btn-worked-example">
+            <div class="strategy-step2-bar" id="strategy-step2-bar" ${hasWorkedWalkthrough ? '' : 'hidden'}>
+              <button type="button" class="btn btn-secondary strategy-walk-btn" id="btn-worked-example" ${hasWorkedWalkthrough ? '' : 'hidden'}>
                 Show Me How →
               </button>
             </div>
@@ -617,6 +621,7 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     let lastRetryTs = 0;
     let inRetryCooldown = false;
     let retryCooldownTimer = null;
+    let autoAdvanceTimer = null;
     const roundStartMs = Date.now();
     const roundSubtype =
       round.subkind ||
@@ -624,6 +629,13 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       round.displayMode ||
       round.kind ||
       (round.signature ? String(round.signature).split(':')[0] : 'default');
+
+    function clearAutoAdvance() {
+      if (autoAdvanceTimer) {
+        clearTimeout(autoAdvanceTimer);
+        autoAdvanceTimer = null;
+      }
+    }
 
     function syncProgressDots() {
       const dotsHost = container.querySelector('#session-progress-dots');
@@ -669,20 +681,23 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       e.preventDefault();
       roundRapidMashes += 1;
       totalRapidMashes += 1;
-      const nudgeEl = feedbackSlot.querySelector('.retry-pace-nudge');
-      if (nudgeEl) {
-        nudgeEl.textContent = 'Take a breath and read the clue before tapping again!';
-        nudgeEl.hidden = false;
+      const bannerEl = feedbackSlot.querySelector('.feedback-banner.retry');
+      if (bannerEl) {
+        bannerEl.setAttribute('data-pace-guarded', 'true');
+        bannerEl.classList.remove('is-pace-pulsed');
+        void bannerEl.offsetWidth;
+        bannerEl.classList.add('is-pace-pulsed');
       }
     };
     mountEl.addEventListener('click', onMountGuardClick, true);
     activeCleanups.push(() => {
       clearRetryCooldown();
+      clearAutoAdvance();
       mountEl.removeEventListener('click', onMountGuardClick, true);
     });
 
     function openWorkedExample() {
-      if (usedWorkedExample) return;
+      if (usedWorkedExample || !hasWorkedWalkthrough) return;
       usedWorkedExample = true;
       usedTip = true;
       recordGameScaffold(gameMod.meta.id, 'worked');
@@ -691,18 +706,18 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       tipBtn.classList.add('is-open');
       const lbl = tipBtn.querySelector('.strategy-btn-label');
       if (lbl) lbl.textContent = 'Hide';
+      if (tipStep1Text) tipStep1Text.hidden = true;
       if (tipStep2Bar) tipStep2Bar.hidden = true;
       workedBox.hidden = false;
 
       if (typeof gameMod.renderWorkedExample === 'function') {
         workedBox.innerHTML = '';
         gameMod.renderWorkedExample(workedBox, round);
-      } else {
-        const steps = buildFallbackWorkedSteps(round);
+      } else if (Array.isArray(round.workedSteps) && round.workedSteps.length > 0) {
         workedBox.innerHTML = `
-          <div class="worked-ex-head">Step-by-Step Walkthrough</div>
+          <div class="worked-ex-head">Step-by-Step</div>
           <ol class="worked-ex-steps">
-            ${steps
+            ${round.workedSteps
               .map(
                 (st) => `<li><strong>${escapeHtml(st.label)}:</strong> ${escapeHtml(st.text)}</li>`
               )
@@ -796,7 +811,10 @@ export function runGameSession(container, state, profile, gameMod, options, hand
         promptEl.textContent = newPrompt;
         if (newTip !== undefined) {
           currentTipText = newTip;
-          if (tipStep1Text) tipStep1Text.textContent = newTip;
+          if (tipStep1Text) {
+            tipStep1Text.textContent = newTip;
+            tipStep1Text.hidden = false;
+          }
           tipDrawer.hidden = true;
           tipBtn.hidden = !newTip;
           tipBtn.classList.remove('is-open', 'is-nudged');
@@ -811,6 +829,7 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       },
       onCorrect: (wasCleanFirstTry, message, meta = {}) => {
         clearRetryCooldown();
+        clearAutoAdvance();
         // Lock sibling choice buttons cleanly once solved
         mountEl.querySelectorAll('.choice-btn:not(.is-correct)').forEach((btn) => {
           btn.disabled = true;
@@ -871,35 +890,35 @@ export function runGameSession(container, state, profile, gameMod, options, hand
 
         const isLast = roundIdx >= rounds.length - 1;
 
-        // 1 ultra-brief (~5s) structured metacognitive reflection beat per session (Skill >= 1.8)
+        // Only surface a reflection beat when the game/round defines a tailored, puzzle-specific reflection
+        const customReflection = meta.reflection || round.reflection || null;
         const shouldShowReflection =
+          Boolean(customReflection && Array.isArray(customReflection.options)) &&
           !reflectionShown &&
           !meta.skipReflection &&
           !isCustomFlow &&
-          liveSkill.rating >= 1.8 &&
+          liveSkill.rating >= 2.0 &&
           (roundIdx === Math.min(1, rounds.length - 1) || isLast);
 
         let reflectionHtml = '';
         let reflectionData = null;
         if (shouldShowReflection) {
           reflectionShown = true;
-          reflectionData = meta.reflection || round.reflection || DEFAULT_REFLECTIONS[gameMod.meta.pillar];
-          if (reflectionData && Array.isArray(reflectionData.options)) {
-            reflectionHtml = `
-              <div class="reflection-beat animate-pop" id="reflection-beat">
-                <div class="reflection-q">${escapeHtml(reflectionData.question)}</div>
-                <div class="reflection-chips">
-                  ${reflectionData.options
-                    .map(
-                      (opt, idx) =>
-                        `<button type="button" class="reflection-chip" data-ref-idx="${idx}">${escapeHtml(opt.label)}</button>`
-                    )
-                    .join('')}
-                </div>
-                <div class="reflection-reply" id="reflection-reply" hidden></div>
+          reflectionData = customReflection;
+          reflectionHtml = `
+            <div class="reflection-beat animate-pop" id="reflection-beat">
+              <div class="reflection-q">${escapeHtml(reflectionData.question)}</div>
+              <div class="reflection-chips">
+                ${reflectionData.options
+                  .map(
+                    (opt, idx) =>
+                      `<button type="button" class="reflection-chip" data-ref-idx="${idx}">${escapeHtml(opt.label)}</button>`
+                  )
+                  .join('')}
               </div>
-            `;
-          }
+              <div class="reflection-reply" id="reflection-reply" hidden></div>
+            </div>
+          `;
         }
 
         const parBadgeHtml =
@@ -909,42 +928,12 @@ export function runGameSession(container, state, profile, gameMod, options, hand
                </span>`
             : '';
 
-        feedbackSlot.innerHTML = `
-          <div class="feedback-banner correct">
-            <span>✓ ${escapeHtml(message)}</span>
-            ${parBadgeHtml}
-          </div>
-          ${reflectionHtml}
-          <button type="button" class="btn btn-primary" id="btn-next-round">
-            ${isLast ? 'Finish Round ★' : 'Next Puzzle →'}
-          </button>
-        `;
-
-        if (reflectionData) {
-          const refReply = feedbackSlot.querySelector('#reflection-reply');
-          feedbackSlot.querySelectorAll('[data-ref-idx]').forEach((chip) => {
-            chip.addEventListener('click', () => {
-              playClick();
-              const chosen = reflectionData.options[Number(chip.dataset.refIdx)];
-              if (chosen) {
-                recordGameScaffold(gameMod.meta.id, chosen.good ? 'reflectGood' : 'reflectGuess');
-              }
-              feedbackSlot.querySelectorAll('[data-ref-idx]').forEach((b) => {
-                b.classList.toggle('is-picked', b === chip);
-                b.disabled = true;
-              });
-              if (refReply && chosen) {
-                refReply.textContent = chosen.reply;
-                refReply.hidden = false;
-              }
-            });
-          });
-        }
-
-        const nextBtn = feedbackSlot.querySelector('#btn-next-round');
-        nextBtn.focus();
-        nextBtn.addEventListener('click', () => {
-          playClick();
+        let advanced = false;
+        function advanceRound(fromUserClick = false) {
+          if (advanced) return;
+          advanced = true;
+          clearAutoAdvance();
+          if (fromUserClick) playClick();
           if (isLast) {
             showCelebration({
               correct: cleanCorrect,
@@ -955,7 +944,61 @@ export function runGameSession(container, state, profile, gameMod, options, hand
             roundIdx += 1;
             renderCurrentRound();
           }
-        });
+        }
+
+        const shouldPauseForReveal = Boolean(meta.reveal || reflectionData);
+
+        if (shouldPauseForReveal) {
+          feedbackSlot.innerHTML = `
+            <div class="feedback-banner correct">
+              <span>✓ ${escapeHtml(message)}</span>
+              ${parBadgeHtml}
+            </div>
+            ${reflectionHtml}
+            <button type="button" class="btn btn-primary" id="btn-next-round">
+              ${isLast ? 'Finish Round ★' : 'Next Puzzle →'}
+            </button>
+          `;
+
+          if (reflectionData) {
+            const refReply = feedbackSlot.querySelector('#reflection-reply');
+            feedbackSlot.querySelectorAll('[data-ref-idx]').forEach((chip) => {
+              chip.addEventListener('click', () => {
+                playClick();
+                const chosen = reflectionData.options[Number(chip.dataset.refIdx)];
+                if (chosen) {
+                  recordGameScaffold(gameMod.meta.id, chosen.good ? 'reflectGood' : 'reflectGuess');
+                }
+                feedbackSlot.querySelectorAll('[data-ref-idx]').forEach((b) => {
+                  b.classList.toggle('is-picked', b === chip);
+                  b.disabled = true;
+                });
+                if (refReply && chosen) {
+                  refReply.textContent = chosen.reply;
+                  refReply.hidden = false;
+                }
+              });
+            });
+          }
+
+          const nextBtn = feedbackSlot.querySelector('#btn-next-round');
+          if (!reflectionData) nextBtn.focus();
+          nextBtn.addEventListener('click', () => advanceRound(true));
+        } else {
+          // Smooth auto-advance for visual/kinesthetic wins (tap or Enter skips immediately)
+          const autoDelayMs = parBadgeHtml ? 1450 : 1150;
+          feedbackSlot.innerHTML = `
+            <button type="button" class="feedback-banner correct is-auto-advance" id="btn-next-round" style="--auto-ms:${autoDelayMs}ms;">
+              <span>✓ ${escapeHtml(message)}</span>
+              ${parBadgeHtml}
+              <span class="auto-next-cue" aria-hidden="true">${isLast ? '★' : '→'}</span>
+              <span class="auto-advance-bar" aria-hidden="true"></span>
+            </button>
+          `;
+          const nextBtn = feedbackSlot.querySelector('#btn-next-round');
+          nextBtn.addEventListener('click', () => advanceRound(true));
+          autoAdvanceTimer = setTimeout(() => advanceRound(false), autoDelayMs);
+        }
       },
       onRetry: (message, opts = {}) => {
         playRetry();
@@ -983,20 +1026,15 @@ export function runGameSession(container, state, profile, gameMod, options, hand
           }
         }
 
-        const offerWalkthrough = roundMissCount >= 2 && !usedWorkedExample && !isCustomFlow;
-        if (offerWalkthrough && tipBtn && !tipBtn.hidden) {
+        const offerWalkthrough = hasWorkedWalkthrough && roundMissCount >= 2 && !usedWorkedExample && !isCustomFlow;
+        if (roundMissCount >= 2 && tipBtn && !tipBtn.hidden && tipDrawer.hidden) {
           tipBtn.classList.add('is-nudged');
         }
 
-        const paceNote = isRapidRetry
-          ? 'Slow down and read the clue before tapping again!'
-          : '';
-
         feedbackSlot.innerHTML = `
-          <div class="feedback-banner retry animate-shake" role="status" aria-live="polite">
+          <div class="feedback-banner retry animate-shake${isRapidRetry ? ' is-pace-pulsed' : ''}" role="status" aria-live="polite"${isRapidRetry ? ' data-pace-guarded="true"' : ''}>
             <div class="retry-banner-body">
               <span>↺ ${escapeHtml(message)}</span>
-              <span class="retry-pace-nudge" ${paceNote ? '' : 'hidden'}>${escapeHtml(paceNote)}</span>
             </div>
             ${
               offerWalkthrough
@@ -1024,6 +1062,7 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       },
       clearFeedback: () => {
         clearRetryCooldown();
+        clearAutoAdvance();
         feedbackSlot.innerHTML = '';
       },
       onCustomComplete: (result) => {

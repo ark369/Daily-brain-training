@@ -617,11 +617,12 @@ export function renderRound(container, round, callbacks) {
           callbacks.onCorrect(
             !hadMistake,
             round.isValid
-              ? 'Yes! Every flap folds cleanly around to form all 6 faces of a cube.'
-              : 'Good eye! Two squares overlap when folded, so it cannot close into a cube.',
+              ? 'Clean fold — all 6 cube faces!'
+              : 'Good eye — two flaps collide!',
             {
               subtype: 'cube-net-valid',
-              teachBack: 'Cut a 6-square shape out of scrap paper and challenge someone to predict whether it folds into a cube!',
+              teachBack: 'Cut a 6-square shape from paper and test if it folds into a cube!',
+              reveal: true,
             }
           );
         } else {
@@ -632,7 +633,7 @@ export function renderRound(container, round, callbacks) {
           const slot = card.querySelector('#net-svg-slot');
           if (slot) slot.innerHTML = renderCubeNetSvg(round.cells, null, null, true, 1);
           callbacks.onRetry(
-            'Hold the Gold BASE flat on the table and mentally fold each attached square up 90° — watch whether all 4 walls and the lid land in separate spots or if two flaps collide!',
+            'Hold ★ flat and fold each side up 90° — do all 4 walls and the lid fit?',
             { forceFollowUp: true }
           );
         }
@@ -654,10 +655,11 @@ export function renderRound(container, round, callbacks) {
           playAnimatedFoldSequence(round.faceLabels, letter, true, letter);
           callbacks.onCorrect(
             !hadMistake,
-            `Awesome 3D folding! Face ${letter} lands right on top, opposite the ★.`,
+            `Face ${letter} lands on top, opposite ★!`,
             {
               subtype: 'cube-net-opposite',
-              teachBack: 'Draw a T-shaped 6-square cube net on paper and ask someone which face lands on top!',
+              teachBack: 'Draw a 6-square cube net and ask someone which face lands on top!',
+              reveal: true,
             }
           );
         } else {
@@ -669,8 +671,8 @@ export function renderRound(container, round, callbacks) {
           const touchesStar =
             pickedCoord && Math.abs(pickedCoord[0] - starR) + Math.abs(pickedCoord[1] - starC) === 1;
           const hint = touchesStar
-            ? `Face ${letter} shares a fold edge with ★ — when ★ stays flat on the floor, Face ${letter} folds straight up into a side WALL, not the top lid!`
-            : `Face ${letter} folds around to become one of the 4 side WALLS! Keep ★ flat on the table and trace which square folds flat across the very top.`;
+            ? `Face ${letter} touches ★ — it folds up into a side wall, not the lid!`
+            : `Face ${letter} becomes a side wall — trace which square folds across the top!`;
           callbacks.onRetry(hint);
         }
       });
@@ -857,7 +859,7 @@ function renderTileFitRound(container, round, callbacks) {
             if (nowFilled === round.targetCells.length) {
               solved = true;
               render();
-              callbacks.onCorrect(!hadMistake, 'Perfect fit! Every square of the silhouette is completely tiled.');
+              callbacks.onCorrect(!hadMistake, 'Perfect fit!');
             } else {
               render();
             }
@@ -865,8 +867,8 @@ function renderTileFitRound(container, round, callbacks) {
             hadMistake = true;
             callbacks.onRetry(
               round.allowRotate
-                ? 'That piece does not quite fit there — try rotating it or tapping a different square!'
-                : 'That piece does not fit there — try placing it in a different corner of the outline!'
+                ? 'Doesn’t fit there — try rotating or another spot!'
+                : 'Doesn’t fit there — try another corner!'
             );
           }
         });

@@ -255,14 +255,14 @@ function makeMysteryRound(tier) {
     speakPrompt: `Use these clues to match each friend! ${clueTexts.join(' ')}`,
     strategyTip:
       tier === 1
-        ? 'Start with the clue that tells you a SURE match first, then cross off what is left!'
-        : 'Mark ✕ for every "NOT" clue first! When a row or column has only one open box left, that MUST be a ✓!',
+        ? 'Lock in the sure match first, then match what is left.'
+        : 'Mark ✕ for every NOT clue first. One open box left = ✓!',
     workedSteps: [
-      { label: 'Step 1 · Mark your strongest clue', text: `Start with "${clueTexts[0]}" and mark ✕ in every box it rules out (or ✓ if it is a sure match).` },
-      { label: 'Step 2 · Spot the last open box', text: `Whenever a row or column has only 1 open box left, mark ✓ and cross off the rest of its row and column.` },
-      { label: 'Step 3 · Complete the case', text: `Following the clues uniquely solves it: ${solutionSummary}.` },
+      { label: 'Mark Clue 1', text: `Use "${clueTexts[0]}" to mark ✕ (or ✓ for a sure match).` },
+      { label: 'Last open box', text: 'When a row or column has 1 open box left, mark it ✓.' },
+      { label: 'Solution', text: solutionSummary },
     ],
-    teachBack: `Tell someone which clue in the ${theme.itemLabel} Mystery unlocked the very first match (${chars[0]} → ${items[truth[0]]})!`,
+    teachBack: `Show someone which clue unlocked your first match (${chars[0]} → ${items[truth[0]]})!`,
   };
 }
 
@@ -394,9 +394,8 @@ function renderDirectMatcher(container, round, callbacks) {
         solved = true;
         violatedIndices.clear();
         render();
-        const summary = round.chars.map((c, i) => `${c} → ${round.items[round.truth[i]]}`).join(' · ');
         const quality = mistakeCount === 0 ? 1.0 : Math.max(0.42, Number((0.8 - mistakeCount * 0.15).toFixed(2)));
-        callbacks.onCorrect(mistakeCount === 0, `Case closed! ${summary}`, {
+        callbacks.onCorrect(mistakeCount === 0, 'Case closed!', {
           quality,
           subtype: round.subkind,
           teachBack: round.teachBack,
@@ -408,13 +407,12 @@ function renderDirectMatcher(container, round, callbacks) {
           if (!satisfiesClue(picks, cl)) violatedIndices.add(idx);
         });
         render();
-        const firstBad = Array.from(violatedIndices)[0];
         const hint =
-          firstBad !== undefined
-            ? violatedIndices.size > 1
-              ? `${violatedIndices.size} clues conflict with your matches — start with Clue #${firstBad + 1}: "${round.clueTexts[firstBad]}"`
-              : `Check the highlighted clue (#${firstBad + 1}): "${round.clueTexts[firstBad]}"`
-            : 'Make sure every friend gets a different item and matches all clues!';
+          violatedIndices.size > 1
+            ? 'Check the highlighted clues above!'
+            : violatedIndices.size === 1
+              ? 'Check the highlighted clue above!'
+              : 'Give each friend a different match!';
         callbacks.onRetry(hint);
       }
     });
@@ -547,9 +545,8 @@ function renderLogicGrid(container, round, callbacks) {
         solved = true;
         violatedIndices.clear();
         render();
-        const summary = round.chars.map((c, i) => `${c} → ${round.items[round.truth[i]]}`).join(' · ');
         const quality = mistakeCount === 0 ? 1.0 : Math.max(0.42, Number((0.8 - mistakeCount * 0.15).toFixed(2)));
-        callbacks.onCorrect(mistakeCount === 0, `Case closed! ${summary}`, {
+        callbacks.onCorrect(mistakeCount === 0, 'Case closed!', {
           quality,
           subtype: round.subkind,
           teachBack: round.teachBack,
@@ -561,13 +558,12 @@ function renderLogicGrid(container, round, callbacks) {
           if (!satisfiesClue(perm, cl)) violatedIndices.add(idx);
         });
         render();
-        const firstBad = Array.from(violatedIndices)[0];
         const hint =
-          firstBad !== undefined
-            ? violatedIndices.size > 1
-              ? `${violatedIndices.size} clues conflict with your ✓ marks — start with the highlighted clue: "${round.clueTexts[firstBad]}"`
-              : `Your ✓ marks conflict with the highlighted clue: "${round.clueTexts[firstBad]}"`
-            : 'Check each clue carefully against your ✓ marks!';
+          violatedIndices.size > 1
+            ? 'Check the highlighted clues above!'
+            : violatedIndices.size === 1
+              ? 'Check the highlighted clue above!'
+              : 'Double-check your ✓ marks against the clues!';
         callbacks.onRetry(hint);
       }
     });

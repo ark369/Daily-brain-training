@@ -872,12 +872,12 @@ function renderTrackRound(container, round, callbacks) {
               draw();
               const clean = taps <= parTaps + 4;
               const quality = clean ? 1.0 : Math.max(0.5, 1.0 - (taps - (parTaps + 4)) * 0.06);
-              callbacks.onCorrect(clean, 'Choo-choo! Every curve lined up smoothly into the station!', {
+              callbacks.onCorrect(clean, 'Track connected!', {
                 subtype: 'track-route',
                 quality,
                 parMoves: parTaps,
                 actualMoves: taps,
-                teachBack: 'Trace a curvy train path on paper and ask someone how many turns it takes to reach the station!',
+                teachBack: 'Trace a curvy train path on paper and count how many turns reach the station!',
               });
             } else {
               draw();
@@ -1259,14 +1259,14 @@ function renderBeamRound(container, round, callbacks) {
     callbacks.onCorrect(
       clean,
       round.tier >= 4
-        ? 'Bullseye! Your split laser beam lit up both Crystal Targets!'
-        : 'Bullseye! Every 45° bounce reflected straight into the Crystal!',
+        ? 'Both Crystals lit!'
+        : 'Crystal lit!',
       {
         subtype: isPredict ? 'beam-predict' : 'beam-live',
         quality,
         parMoves: parFlips,
         actualMoves: flips,
-        teachBack: 'Draw a 45° slanted mirror (/) on paper and ask someone which way a laser coming from the left bounces!',
+        teachBack: 'Draw a slanted mirror (/) and ask someone which way a laser bounces!',
       }
     );
   }
@@ -1337,14 +1337,14 @@ function renderBeamRound(container, round, callbacks) {
       const missedStar = hitAllCrystals && after.totalStars > 0 && after.hitStars.size < after.totalStars;
       const hitWall = (after.impacts || []).some((imp) => imp.kind === 'wall');
       const msg = missedStar
-        ? 'Close! Your beam reached the Crystal, but missed the ★ Star — tweak a mirror to bounce through the Star too!'
+        ? 'Hit the Crystal, missed the ★ — tweak a mirror to pass through ★!'
         : after.totalTargets > 1 && after.hitTargets.size === 1
-          ? 'Halfway there! One Crystal lit up — check your Violet Splitter angle to reach the second Crystal!'
+          ? '1 Crystal lit — check the Violet Splitter angle for the second!'
           : hitWall
-            ? 'Your beam hit a brick wall! Trace back to the last mirror it bounced off and check which 45° slant clears the wall.'
+            ? 'Hit a wall — flip the last mirror it touched!'
             : after.hitMirrors.size === 0
-              ? 'Your beam sailed off the edge without hitting a mirror — check the Cannon arrow direction first!'
-              : 'Watch where the golden beam exited the lab! Check the last mirror it touched and flip its 45° slant to aim toward the Crystal.';
+              ? 'Missed all mirrors — follow the Cannon arrow first!'
+              : 'Flip the last mirror the beam hit to aim at the Crystal!';
       callbacks.onRetry(msg);
     }
   });

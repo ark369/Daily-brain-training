@@ -29,6 +29,13 @@ Follow this workflow whenever modifying any file under `js/games/` or game style
 - Never allow `prompt` or `strategyTip` to contain `"undefined"`, `"NaN"`, or exact-answer spoilers (`= <answer>` or exact Function Machine `ruleLabel`).
 - Use `escapeHtml` from `./utils.js` for any dynamic strings placed into `innerHTML`.
 
+## 2b. Low-Noise Mobile-First Copy & Signal-Only Interstitials
+
+- **Auto-advance vs. Concept Reveals**: `session.js` auto-advances visual/kinesthetic wins (`~1.15s`) via a compact tap-to-skip chip. Pass `reveal: true` in `onCorrect(..., meta)` **only** when the round unlocks a genuine concept reveal (Function Machine rule, algebra proof, morpheme/root meaning, inference evidence, 3D cube-net fold, or revealed secret code).
+- **Kid-First Copy Budgets**: Keep `prompt` ≤8 words, visual-win `onCorrect` messages ≤6 words, and `onRetry` / `strategyTip` cues ≤12–15 words of concrete kid speech. Avoid adult jargon (e.g., "whole-number trap", "partial products") and never quote an already-highlighted board clue or restate a visible counter in prose.
+- **Honest Scaffolding & No Duplicate Hints**: Only provide `renderWorkedExample` or `round.workedSteps` when they give a genuine puzzle-specific walkthrough (never duplicate `strategyTip`). Do not add a second lightbulb hint button inside a game—board helpers should highlight directly on the board without competing prose banners.
+- **Tailored Reflections Only**: `session.js` only displays a reflection beat when the round/game passes a puzzle-specific `reflection` object. Keep reflection chip labels and replies concise (≤8 words).
+
 ## 3. Lifecycle & Global Listener Hygiene
 
 - Register **every** `window` / `document` event listener, `setTimeout` / `setInterval`, and floating drag ghost appended to `document.body` via `callbacks.registerCleanup(fn)`.

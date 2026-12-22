@@ -646,7 +646,7 @@ function renderBuildRound(container, round, callbacks) {
     wrap.querySelector('#btn-build-check').addEventListener('click', () => {
       if (solved) return;
       if (userTotal() === 0) {
-        callbacks.onRetry('Tap squares on the blueprint pad to stack your blocks first!', { skipCooldown: true });
+        callbacks.onRetry('Tap squares on the mat to stack blocks first!', { skipCooldown: true });
         return;
       }
       const wrong = [];
@@ -665,7 +665,7 @@ function renderBuildRound(container, round, callbacks) {
         solved = true;
         mismatchKeys.clear();
         render();
-        callbacks.onCorrect(!hadMistake, `Master builder! All ${round.total} cubes match the 3D tower exactly.`);
+        callbacks.onCorrect(!hadMistake, `Exact match — ${round.total} cubes!`);
       } else {
         hadMistake = true;
         buildMissCount += 1;
@@ -673,13 +673,13 @@ function renderBuildRound(container, round, callbacks) {
         mismatchKeys = buildMissCount >= 2 ? new Set(wrong.slice(0, 2)) : new Set();
         render();
         const parts = [];
-        if (tooLow > 0) parts.push(`${tooLow} stack${tooLow === 1 ? ' is' : 's are'} too short`);
-        if (tooHigh > 0) parts.push(`${tooHigh} ${tooHigh === 1 ? 'is' : 'are'} too tall`);
+        if (tooLow > 0) parts.push(`${tooLow} too short`);
+        if (tooHigh > 0) parts.push(`${tooHigh} too tall`);
         const suffix =
           buildMissCount >= 2
             ? ' — check the pulsing coral square(s)!'
-            : ' — compare row by row from the coral FRONT EDGE!';
-        callbacks.onRetry(`Not quite matched yet: ${parts.join(' and ')}${suffix}`);
+            : ' — check from the coral FRONT EDGE!';
+        callbacks.onRetry(`${parts.join(', ')}${suffix}`);
       }
     });
   }
@@ -748,10 +748,10 @@ export function renderRound(container, round, callbacks) {
             svgBox.innerHTML = renderIsometricSvg(round.grid, true, isTopView);
             splitBtn.textContent = '↕ Stack Together';
           }
-          const layerText = round.layers.map((c, idx) => `Layer ${idx + 1} has ${c}`).join(', ');
+          const layerSum = round.layers.join(' + ');
           callbacks.onCorrect(
             !hadMistake,
-            `Yes! ${round.answer} cubes total (${layerText}).`
+            round.layers.length > 1 ? `${layerSum} = ${round.answer} cubes!` : `${round.answer} cubes!`
           );
         } else {
           hadMistake = true;
@@ -765,11 +765,11 @@ export function renderRound(container, round, callbacks) {
           }
           let msg;
           if (val < round.answer && val <= floorCount) {
-            msg = `${val} is too low — don't forget the hidden support cubes underneath the tall columns! Count each split layer from bottom to top.`;
+            msg = `${val} is too low — count hidden support cubes in each split layer!`;
           } else if (val < round.answer) {
-            msg = `${val} is a bit too low — count every cube in each split layer carefully from bottom to top!`;
+            msg = `${val} is too low — count each split layer from bottom to top!`;
           } else {
-            msg = `${val} is too high — count each split layer one at a time so you don't double-count any column!`;
+            msg = `${val} is too high — count each split layer one at a time!`;
           }
           callbacks.onRetry(msg);
         }
@@ -789,7 +789,7 @@ export function renderRound(container, round, callbacks) {
         if (idx === round.correctIdx) {
           solved = true;
           btn.classList.add('is-correct');
-          callbacks.onCorrect(!hadMistake, 'Spot on! That matches the exact floor footprint from above.');
+          callbacks.onCorrect(!hadMistake, 'Exact top view!');
         } else {
           hadMistake = true;
           btn.classList.add('is-wrong');
@@ -797,8 +797,8 @@ export function renderRound(container, round, callbacks) {
           const optCount = opt.footprint.flat().filter((v) => v > 0).length;
           const msg =
             optCount !== trueFootprintCount
-              ? `That view has ${optCount} filled squares, which doesn't match the bottom teal layer — count every square touching the floor!`
-              : 'Right number of floor squares, wrong layout! Match the coral FRONT EDGE and check which corners are filled vs. empty.';
+              ? `Count the bottom teal squares — that one has ${optCount}!`
+              : 'Match the coral FRONT EDGE and check each corner!';
           callbacks.onRetry(msg);
         }
       });

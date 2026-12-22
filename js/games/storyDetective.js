@@ -902,15 +902,17 @@ export function renderRound(container, round, callbacks) {
             markRootTransferred(callbacks.profile, round.transferRoot, round.sessionDay);
           }
         }
+        const isStoryReveal = round.kind === 'inference' || Boolean(round.isRootTransfer);
         const winText =
           round.kind === 'inference'
-            ? `Case solved! ${round.evidenceNote}`
+            ? round.evidenceNote
             : round.isRootTransfer
               ? `Root Recall! ${round.tip}`
-              : `Case solved! ${round.tip}`;
+              : `"${opt}" fits!`;
         callbacks.onCorrect(!hadMistake, winText, {
           subtype: round.subkind,
           teachBack: round.teachBack,
+          reveal: isStoryReveal,
         });
       } else {
         hadMistake = true;
@@ -919,15 +921,11 @@ export function renderRound(container, round, callbacks) {
         if (round.kind === 'inference') {
           const evSpan = card.querySelector(`[data-sidx="${round.evidenceIdx}"]`);
           if (evSpan) evSpan.classList.add('is-clue-nudge');
-          callbacks.onRetry(`Not "${opt}" — re-read the glowing clue in the case file: ${round.tip}`);
+          callbacks.onRetry(`Not "${opt}" — re-read the glowing clue above!`);
         } else if (round.isRootTransfer) {
-          callbacks.onRetry(
-            `Try reading "${opt}" inside the story — does it fit, and which choice uses your Word Builder word part "${round.rootLabel}"?`
-          );
+          callbacks.onRetry(`Check which choice uses your "${round.rootLabel}" word part!`);
         } else {
-          callbacks.onRetry(
-            `Try reading "${opt}" inside the blank — does it match what happened right before and after it in the story?`
-          );
+          callbacks.onRetry(`Re-read with "${opt}" in the blank — does it fit the story?`);
         }
       }
     });

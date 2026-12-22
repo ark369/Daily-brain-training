@@ -60,6 +60,7 @@
  * @property {boolean} [skipReflection]
  * @property {number} [parMoves]
  * @property {number} [actualMoves]
+ * @property {boolean} [reveal] - Set true to pause on a concept reveal (rule, root meaning, evidence, 3D fold) instead of auto-advancing
  */
 
 /**

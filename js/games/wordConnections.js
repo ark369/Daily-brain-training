@@ -611,9 +611,11 @@ export function renderRound(container, round, callbacks) {
           // 2-recall mastery rule for recognition MCQ (Box 2 / +3d on 1st clean -> Box 3 / +7d on 2nd)
           recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake, undefined, { constructed: false });
         }
+        const isConceptReveal = round.tier >= 2 && (round.subkind === 'analogy' || round.subkind === 'definition' || round.subkind === 'sentence');
         callbacks.onCorrect(!hadMistake, buildSolvedMessage(round), {
           subtype: round.subkind || 'choice',
           teachBack: round.teachBack,
+          reveal: isConceptReveal,
         });
       } else {
         hadMistake = true;
@@ -621,22 +623,22 @@ export function renderRound(container, round, callbacks) {
         btn.disabled = true;
         let retryMsg;
         if (round.subkind === 'analogy') {
-          retryMsg = `Not "${opt}" — make a short bridge sentence linking "${round.pairA[0]}" to "${round.pairA[1]}" first, then try "${round.pairBLeft}" in the same bridge!`;
+          retryMsg = `Link "${round.pairA[0]}" to "${round.pairA[1]}", then match "${round.pairBLeft}" the same way!`;
         } else if (round.subkind === 'opposite') {
-          retryMsg = `Not "${opt}" — we want the exact OPPOSITE of ${round.targetWord}, not a related word!`;
+          retryMsg = `Not "${opt}" — pick the OPPOSITE of ${round.targetWord}!`;
         } else if (round.subkind === 'synonym') {
-          retryMsg = `Not "${opt}" — swap "${opt}" into a sentence where "${round.targetWord}" belongs: does it keep the same meaning?`;
+          retryMsg = `Swap "${opt}" in for "${round.targetWord}" — same meaning?`;
         } else if (round.subkind === 'odd') {
-          retryMsg = `Not "${opt}" — "${opt}" actually shares a category with two other choices! Look for the one from a different group.`;
+          retryMsg = `"${opt}" fits with two others — spot the outsider!`;
         } else if (round.subkind === 'sentence') {
-          retryMsg = `Read it back: "${round.sentenceBefore}${opt}${round.sentenceAfter}" — check whether both the meaning and spelling fit!`;
+          retryMsg = `Re-read the sentence with "${opt}" — check meaning and spelling!`;
         } else if (round.subkind === 'definition') {
           retryMsg =
             round.badge === 'Idiom Detective'
-              ? `Not "${opt}" — watch out for taking the saying literally! Think about what the speaker really means.`
-              : `Not "${opt}" — re-read every clue word in the definition and compare the remaining choices!`;
+              ? `Not literal! Think what the saying really means.`
+              : `Re-read the key clue words in the definition!`;
         } else {
-          retryMsg = `Not "${opt}" — check how the clue words connect!`;
+          retryMsg = `Not "${opt}" — check how the words connect!`;
         }
         callbacks.onRetry(retryMsg);
       }
@@ -757,7 +759,7 @@ function renderLadderRound(container, round, callbacks) {
         render();
         callbacks.onCorrect(
           !hadMistake,
-          `Spot on! ${round.ordered.join(' → ')} climbs smoothly in strength.`,
+          `${round.ordered.join(' → ')}!`,
           {
             subtype: 'ladder',
             teachBack: round.teachBack,
@@ -768,13 +770,13 @@ function renderLadderRound(container, round, callbacks) {
         // Keep placed words so learner can inspect and tap to swap rather than losing their work!
         let ladderHint;
         if (picked[0] === round.ordered[2] && picked[2] === round.ordered[0]) {
-          ladderHint = `Reversed! You ordered them from strongest to mildest — tap slots to flip them into ${round.directionLabel}!`;
+          ladderHint = `Backwards! Flip them into ${round.directionLabel}.`;
         } else if (picked[0] === round.ordered[0]) {
-          ladderHint = `Your starting word ("${picked[0]}") is in the right spot — compare "${picked[1]}" and "${picked[2]}" to see which is stronger!`;
+          ladderHint = `"${picked[0]}" is right — swap "${picked[1]}" and "${picked[2]}"?`;
         } else if (picked[2] === round.ordered[2]) {
-          ladderHint = `Your strongest word ("${picked[2]}") is right — compare "${picked[0]}" and "${picked[1]}" to see which is milder!`;
+          ladderHint = `"${picked[2]}" is right — compare "${picked[0]}" and "${picked[1]}"!`;
         } else {
-          ladderHint = `Not quite in order yet — tap a slot to adjust, and anchor the ${round.labels[0]} and ${round.labels[2]} words first!`;
+          ladderHint = `Place the ${round.labels[0]} and ${round.labels[2]} words first!`;
         }
         callbacks.onRetry(ladderHint);
       }

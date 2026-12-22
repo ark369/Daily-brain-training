@@ -2304,6 +2304,8 @@ body.in-session .app-shell {
 .pillar-filter {
   display: flex;
   flex-wrap: nowrap;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   gap: 6px;
   scrollbar-width: none;

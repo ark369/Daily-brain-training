@@ -274,6 +274,39 @@
   border: 1.5px solid hsla(148, 52%, 38%, 0.35);
 }
 
+.feedback-banner.correct.is-auto-advance {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  width: auto;
+  min-width: min(100%, 260px);
+  padding: 11px 18px 13px;
+  box-shadow: 0 3px 0 hsla(148, 52%, 38%, 0.24);
+  transition: transform var(--dur-fast) var(--ease-spring);
+}
+
+.feedback-banner.correct.is-auto-advance:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.auto-next-cue {
+  font-weight: 700;
+  opacity: 0.72;
+  margin-left: 2px;
+}
+
+.auto-advance-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: hsla(148, 52%, 38%, 0.45);
+  transform-origin: left center;
+  animation: retryCoolShrink var(--auto-ms, 1150ms) linear forwards;
+}
+
 .feedback-banner.retry {
   position: relative;
   overflow: hidden;
@@ -283,18 +316,24 @@
   border: 1.5px solid hsla(14, 76%, 54%, 0.35);
 }
 
+.feedback-banner.retry.is-pace-pulsed {
+  border-color: var(--compute);
+  box-shadow: 0 0 0 4px hsla(14, 76%, 54%, 0.22);
+  animation: pacePulse 320ms var(--ease-spring);
+}
+
+@keyframes pacePulse {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.025); }
+  100% { transform: scale(1); }
+}
+
 .retry-banner-body {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 3px;
   flex: 1 1 220px;
-}
-
-.retry-pace-nudge {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--warm-hint-ink);
 }
 
 .retry-cooldown-bar {
@@ -320,9 +359,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .retry-cooldown-bar {
+  .retry-cooldown-bar,
+  .auto-advance-bar {
     animation: none;
     opacity: 0.35;
+  }
+
+  .feedback-banner.retry.is-pace-pulsed {
+    animation: none;
   }
 }
 
@@ -408,6 +452,45 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-4);
+}
+
+.celebration-card.is-mix-handoff {
+  max-width: 480px;
+  padding: var(--space-6) var(--space-6);
+  gap: var(--space-4);
+}
+
+.mix-handoff-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.mix-handoff-check {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--success-soft);
+  border: 2.5px solid var(--success);
+  color: var(--success-dark);
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.mix-handoff-copy h1 {
+  font-size: clamp(1.38rem, 3vw, 1.8rem);
+  margin-bottom: 4px;
+}
+
+.mix-handoff-meta {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  margin: 0;
 }
 
 .celebration-mascots {
@@ -711,5 +794,19 @@
 
   .choice-grid.cols-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .round-feedback-slot {
+    position: sticky;
+    bottom: 8px;
+    z-index: 15;
+  }
+
+  .round-feedback-slot .feedback-banner {
+    box-shadow: 0 6px 18px rgba(31, 41, 55, 0.14);
+  }
+
+  .celebration-card.is-mix-handoff {
+    padding: var(--space-5) var(--space-4);
   }
 }

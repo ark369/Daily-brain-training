@@ -221,23 +221,23 @@ function makeCodeRound(tier, skill = null) {
         : `Build a ${cfg.slots}-symbol code and press Test Code! Solid green pegs mean right symbol in the right spot. Gold rings mean right symbol in the wrong spot.`,
     strategyTip:
       tier === 1
-        ? 'Keep any symbol with a green ✓ in the exact same slot! Move any gold ↔ symbol to a different slot, and swap out gray symbols.'
+        ? 'Keep green ✓ icons in place. Move gold ↔ icons to a new spot.'
         : tier === 4
-          ? 'Test pairs like A-A-B-B first! That rapidly tells you how many of each symbol exist — even when duplicates are hiding in the code.'
-          : 'Try 4 different symbols on Guess 1, then test the remaining symbols on Guess 2! Once you know WHICH symbols are in the code, focus on swapping their order.',
+          ? 'Try pairs like A-A-B-B first to count repeated icons fast.'
+          : 'Test fresh icons first to find WHICH belong, then swap their order.',
     workedSteps: [
       {
-        label: 'Step 1 · Gather symbol facts',
+        label: 'Find the icons',
         text: cfg.allowDuplicates
-          ? 'Start with paired symbols (like A-A-B-B) to quickly count how many of each icon are in the vault.'
-          : `Test ${cfg.slots} distinct symbols first, then test the unused symbols to identify which ones belong in the code.`,
+          ? 'Try pairs (A-A-B-B) to see how many of each icon are inside.'
+          : `Test ${cfg.slots} fresh icons, then test the remaining ones.`,
       },
       {
-        label: 'Step 2 · Cross-check every row',
-        text: 'Before hitting Test Code, check that your new guess would produce the exact same ✓ and ↔ pegs on every earlier row!',
+        label: 'Check past rows',
+        text: 'Make sure your new code matches the ✓ and ↔ clues on every row above.',
       },
     ],
-    teachBack: `Explain your Code Cracker strategy: how did your first 2 guesses shrink ${totalSpace.toLocaleString()} possible codes down to just 1?`,
+    teachBack: `Show someone how your first 2 guesses narrowed ${totalSpace.toLocaleString()} codes down to 1!`,
   };
 }
 
@@ -282,33 +282,32 @@ function renderTokenChip(tokId, size = 32) {
 
 function describeContradiction(guess, guessNum, row, rowIdx, remaining, feedbackMode) {
   const rowNum = rowIdx + 1;
-  const remLabel = remaining === 1 ? '1 code left' : `${remaining.toLocaleString()} left`;
   if (feedbackMode === 'per-slot') {
     for (let s = 0; s < row.guess.length; s++) {
       if (row.eval.slotStatus[s] === 'exact' && guess[s] !== row.guess[s]) {
-        return `💡 Still ${remLabel} — Row #${rowNum} already showed ${TOKEN_MAP[row.guess[s]].short} belongs in Spot ${s + 1} (green ✓)!`;
+        return `Row #${rowNum}: keep ${TOKEN_MAP[row.guess[s]].short} in Spot ${s + 1} (✓)!`;
       }
     }
     for (let s = 0; s < row.guess.length; s++) {
       if (row.eval.slotStatus[s] === 'absent' && guess.includes(row.guess[s])) {
-        return `💡 Still ${remLabel} — Row #${rowNum} already ruled out ${TOKEN_MAP[row.guess[s]].short} (gray ·)!`;
+        return `Row #${rowNum} already ruled out ${TOKEN_MAP[row.guess[s]].short}!`;
       }
     }
     for (let s = 0; s < row.guess.length; s++) {
       if (row.eval.slotStatus[s] === 'misplaced') {
         if (guess[s] === row.guess[s]) {
-          return `💡 Still ${remLabel} — on Row #${rowNum}, ${TOKEN_MAP[row.guess[s]].short} had ↔, so move it out of Spot ${s + 1}!`;
+          return `Row #${rowNum}: move ${TOKEN_MAP[row.guess[s]].short} out of Spot ${s + 1} (↔)!`;
         }
         if (!guess.includes(row.guess[s])) {
-          return `💡 Still ${remLabel} — on Row #${rowNum}, ${TOKEN_MAP[row.guess[s]].short} had ↔, so keep it in your code in a new spot!`;
+          return `Row #${rowNum}: keep ${TOKEN_MAP[row.guess[s]].short} in a new spot (↔)!`;
         }
       }
     }
-    return `💡 Still ${remLabel} — check Row #${rowNum}'s ✓ and ↔ clues to narrow it down!`;
+    return `Check Row #${rowNum}’s ✓ and ↔ clues!`;
   }
 
   const hypEv = evaluateCodeGuess(guess, row.guess);
-  return `💡 Still ${remLabel} — Row #${rowNum} already ruled #${guessNum} out (if #${guessNum} were the secret, #${rowNum} would score ${hypEv.exact}✓ ${hypEv.misplaced}↔ instead of ${row.eval.exact}✓ ${row.eval.misplaced}↔).`;
+  return `Conflicts with Row #${rowNum}: gives ${hypEv.exact}✓ ${hypEv.misplaced}↔ instead of ${row.eval.exact}✓ ${row.eval.misplaced}↔.`;
 }
 
 export function renderRound(container, round, callbacks) {
@@ -462,7 +461,7 @@ export function renderRound(container, round, callbacks) {
       callbacks.playRetry();
       coachRowIdx = dupIdx;
       coachTone = 'dup';
-      coachNote = `You already tested this exact code on Guess #${dupIdx + 1} — swap at least one icon!`;
+      coachNote = `Already tried on #${dupIdx + 1} — swap an icon!`;
       draw();
       return;
     }
@@ -503,7 +502,7 @@ export function renderRound(container, round, callbacks) {
       const quality = Number(Math.max(0.35, Math.min(1, rawQ)).toFixed(2));
       callbacks.onCorrect(
         !hadFailLimit && tries <= par + 1,
-        `Vault cracked in ${tries} ${tries === 1 ? 'try' : 'tries'}! Brilliant deduction!`,
+        `Vault open in ${tries} ${tries === 1 ? 'try' : 'tries'}!`,
         {
           quality,
           parMoves: par,
@@ -521,10 +520,10 @@ export function renderRound(container, round, callbacks) {
       hadFailLimit = true;
       limitBanner.hidden = false;
       limitBanner.innerHTML = `
-        <p>Out of ${tryLimit} tries — want 2 bonus tries to keep cracking, or peek at the secret code?</p>
+        <p>Out of tries — add 2 bonus tries or reveal the code?</p>
         <div class="cc-limit-actions">
           <button type="button" class="btn btn-primary" id="cc-bonus-btn">+2 Bonus Tries</button>
-          <button type="button" class="btn btn-secondary" id="cc-reveal-btn">Reveal &amp; Continue</button>
+          <button type="button" class="btn btn-secondary" id="cc-reveal-btn">Reveal Code</button>
         </div>
       `;
       limitBanner.querySelector('#cc-bonus-btn').addEventListener('click', () => {
@@ -538,17 +537,18 @@ export function renderRound(container, round, callbacks) {
         limitBanner.hidden = true;
         draw();
         const names = round.secret.map((id) => TOKEN_MAP[id].short).join(' · ');
-        callbacks.onCorrect(false, `The secret code was ${names}! Great experimenting — ready for the next vault!`, {
+        callbacks.onCorrect(false, `Secret code: ${names}`, {
           quality: 0.25,
           subtype: round.subkind,
           teachBack: round.teachBack,
+          reveal: true,
         });
       });
       draw();
       return;
     }
 
-    // Calm, non-blocking post-submit insight (rewards effective probes; explains zero-info slips concretely)
+    // Surface coach banner ONLY on zero-info slips (header badge already tracks narrowing count)
     if (newRemaining >= prevRemaining) {
       coachTone = 'warn';
       if (contradictedIdx !== -1) {
@@ -563,15 +563,8 @@ export function renderRound(container, round, callbacks) {
         );
       } else {
         coachRowIdx = -1;
-        coachNote = `💡 Still ${newRemaining.toLocaleString()} left — try a fresh mix of icons to rule out more codes!`;
+        coachNote = 'Try a fresh mix of icons to rule out more codes.';
       }
-    } else if (contradictedIdx !== -1) {
-      coachTone = 'probe';
-      coachRowIdx = -1;
-      coachNote =
-        newRemaining === 1
-          ? `🧪 Smart probe! Narrowed ${prevRemaining.toLocaleString()} → 1 possible code — you have enough clues to crack it!`
-          : `🧪 Smart probe! Narrowed ${prevRemaining.toLocaleString()} → ${newRemaining.toLocaleString()} possible codes.`;
     } else {
       clearCoach();
     }

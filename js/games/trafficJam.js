@@ -212,8 +212,7 @@ function materializeDeepBoard(entry, tier, mirror = false) {
     signature: `tj${tier}:${entry.id}:${mirror ? 'm' : 'n'}`,
     prompt: 'Drive the Red Car to the EXIT!',
     speakPrompt: 'Slide the cars and trucks forward or backward until the red car has a clear path out the exit!',
-    strategyTip:
-      'Work backward from the EXIT! Ask: "Which truck blocks the Red Car? What blocks that truck? Clear that first!"',
+    strategyTip: 'Work backward: spot what blocks the Red Car, then clear what blocks that!',
   };
 }
 
@@ -392,8 +391,7 @@ function makeTrafficRound(tier, excludeSigs = new Set(), skill = null) {
           signature: sig,
           prompt: 'Drive the Red Car to the EXIT!',
           speakPrompt: 'Slide the cars and trucks forward or backward until the red car has a clear path out the exit!',
-          strategyTip:
-            'Look at which car is blocking the Red Car first — then check what is blocking THAT car!',
+          strategyTip: 'Clear the car blocking the Red Car, then what blocks that!',
         };
       }
     }
@@ -719,17 +717,12 @@ export function renderRound(container, round, callbacks) {
   hintBtn.type = 'button';
   hintBtn.className = 'btn btn-secondary';
   hintBtn.id = 'tj-hint-btn';
-  hintBtn.textContent = '💡 Hint';
+  hintBtn.textContent = 'Show Move';
 
   controls.appendChild(undoBtn);
   controls.appendChild(resetBtn);
   controls.appendChild(hintBtn);
   wrap.appendChild(controls);
-
-  const hintNote = document.createElement('div');
-  hintNote.className = 'tj-hint-note';
-  hintNote.hidden = true;
-  wrap.appendChild(hintNote);
 
   function renderLaneGuides() {
     guidesLayer.innerHTML = '';
@@ -956,14 +949,12 @@ export function renderRound(container, round, callbacks) {
     pos[idx] = newP;
     selectedIdx = idx;
     hintMove = null;
-    hintNote.hidden = true;
     callbacks.playClick();
 
     if (pos[0] === n - 2) {
       solved = true;
       draw();
       const moveCount = history.length;
-      const bonus = moveCount <= round.minMoves ? ' Perfect minimum moves!' : ` (Best possible: ${round.minMoves})`;
       const eff = round.minMoves / Math.max(moveCount, round.minMoves);
       const quality = usedHint
         ? Number(Math.min(0.65, eff).toFixed(2))
@@ -971,11 +962,11 @@ export function renderRound(container, round, callbacks) {
           ? 1.0
           : Number(Math.max(0.5, eff).toFixed(2));
       const reflection = {
-        question: 'How did you plan the Red Car’s escape?',
+        question: 'How did you plan the escape?',
         options: [
-          { label: 'Worked backward from the car blocking the EXIT', good: true, reply: 'Working backward from the goal is how grandmaster planners untangle tough jams!' },
-          { label: 'Made room for a long truck or bus first', good: true, reply: 'Clearing space for 3-unit trucks unlocks the whole board!' },
-          { label: 'Slid cars around until a gap opened', good: false, reply: 'Honest check! Next puzzle, point at the blocker right in front of the Red Car first.' },
+          { label: 'Worked backward from EXIT', good: true, reply: 'Working backward unlocks tough jams!' },
+          { label: 'Cleared a long truck first', good: true, reply: 'Making room for trucks opens the board!' },
+          { label: 'Slid cars until a gap opened', good: false, reply: 'Next puzzle, spot the Red Car’s blocker first!' },
         ],
       };
       // Let the Red Car finish its smooth exit glide before mounting the victory banner (zero jolt!)
@@ -983,14 +974,14 @@ export function renderRound(container, round, callbacks) {
         victoryTimer = null;
         callbacks.onCorrect(
           !usedHint && moveCount <= round.minMoves + 2,
-          `Clear road! Red Car escaped in ${moveCount} moves.${bonus}`,
+          'Clear road!',
           {
             quality,
             parMoves: round.minMoves,
             actualMoves: moveCount,
             subtype: round.subkind || `rush-t${round.tier}`,
             reflection,
-            teachBack: `Explain the "work backward" trick you used to free the Red Car in ${moveCount} moves (Par ${round.minMoves})!`,
+            teachBack: `Show someone how working backward freed the Red Car in ${moveCount} moves!`,
           }
         );
       }, 270);
@@ -1004,7 +995,6 @@ export function renderRound(container, round, callbacks) {
     callbacks.playClick();
     pos = history.pop();
     hintMove = null;
-    hintNote.hidden = true;
     draw();
   });
 
@@ -1014,7 +1004,6 @@ export function renderRound(container, round, callbacks) {
     pos = round.initialPos.slice();
     history.length = 0;
     hintMove = null;
-    hintNote.hidden = true;
     draw();
   });
 
@@ -1026,12 +1015,6 @@ export function renderRound(container, round, callbacks) {
       usedHint = true;
       hintMove = res.firstMove;
       selectedIdx = res.firstMove.idx;
-      const v = round.vehicles[res.firstMove.idx];
-      const delta = res.firstMove.to - res.firstMove.from;
-      const dirWord = v.dir === 'H' ? (delta > 0 ? 'RIGHT' : 'LEFT') : delta > 0 ? 'DOWN' : 'UP';
-      const steps = Math.abs(delta);
-      hintNote.textContent = `💡 Hint: Slide the ${getVehicleLabel(v, res.firstMove.idx === 0)} ${dirWord} ${steps} ${steps === 1 ? 'space' : 'spaces'}!`;
-      hintNote.hidden = false;
       draw();
     }
   });

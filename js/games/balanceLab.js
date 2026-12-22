@@ -1099,16 +1099,17 @@ function renderFunctionMachineRound(container, round, callbacks) {
       wrap.querySelectorAll('.fm-probe-btn').forEach((b) => {
         b.disabled = true;
       });
-      callbacks.onCorrect(!hadMistake, `Cracked the Function Machine! Rule: ${round.ruleLabel}.`, {
+      callbacks.onCorrect(!hadMistake, `Rule: ${round.ruleLabel}`, {
         subtype: 'function-machine',
         teachBack: round.teachBack,
+        reveal: true,
       });
       return true;
     }
     hadMistake = true;
-    const dirNote = val > round.answer ? 'that looks too high' : 'that looks too low';
+    const dirNote = val > round.answer ? 'too high' : 'too low';
     callbacks.onRetry(
-      `Not ${val} (${dirNote}) — check that your rule works on EVERY IN → OUT row${!probeUsed ? ', or tap a 🔬 Test 1 button above!' : '!'}`
+      `Not ${val} (${dirNote}) — check EVERY row${!probeUsed ? ', or tap 🔬 Test above!' : '!'}`
     );
     return false;
   }
@@ -1237,7 +1238,7 @@ export function renderRound(container, round, callbacks) {
         if (opt.key === round.answerKey) {
           solved = true;
           btn.classList.add('is-correct');
-          callbacks.onCorrect(!hadMistake, `Correct! Putting both scales together proves it is the ${opt.label}.`, {
+          callbacks.onCorrect(!hadMistake, `${opt.label}!`, {
             subtype: round.subkind,
             teachBack: round.teachBack,
           });
@@ -1246,8 +1247,8 @@ export function renderRound(container, round, callbacks) {
           btn.classList.add('is-wrong');
           btn.disabled = true;
           const diag = askingHeaviest
-            ? `Look closely at both scales — the ${opt.label} gets lifted UP (lighter) on one scale, so it can't be the heaviest!`
-            : `Look closely at both scales — the ${opt.label} pushes DOWN (heavier) on one scale, so it can't be the lightest!`;
+            ? `${opt.label} tilts UP (lighter) on one scale!`
+            : `${opt.label} tilts DOWN (heavier) on one scale!`;
           callbacks.onRetry(diag);
         }
       });
@@ -1264,17 +1265,19 @@ export function renderRound(container, round, callbacks) {
         if (round.solvedScale && scaleCards[0]) {
           scaleCards[0].innerHTML = renderScaleSvg(round.solvedScale);
         }
-        callbacks.onCorrect(!hadMistake, `Balanced! ${round.solvedNote || ''}`, {
+        const hasProof = Boolean(round.solvedNote && round.tier >= 3);
+        callbacks.onCorrect(!hadMistake, round.solvedNote ? `Balanced! ${round.solvedNote}` : 'Balanced!', {
           subtype: round.subkind,
           teachBack: round.teachBack,
           reflection: round.reflection,
+          reveal: hasProof,
         });
         return true;
       }
       hadMistake = true;
       let diag = diagnoseBalanceMiss(round, val);
       if (round.cancelSteps && round.cancelSteps.length > 0 && !usedCancelTool) {
-        diag += ' Try the ✂ Remove tool to simplify both pans first!';
+        diag += ' Try ✂ Remove above!';
       }
       callbacks.onRetry(diag);
       return false;

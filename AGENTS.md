@@ -28,7 +28,7 @@ Daily Thinking Studio is a **zero-build, zero-dependency, offline-first static E
 | `js/sync.js` & `js/qr.js` | CRDT-lite multi-device merge, compact gzip+base64url `#sync=` codec, pure-JS QR SVG generator |
 | `js/avatars.js` | Animal avatars, `UI_ICONS`, `PILLAR_ICONS`, `GAME_ICONS`, Studio Shelf keepsakes, badges |
 | `js/audio.js` | Web Audio marimba chimes + Web Speech read-aloud helper |
-| `js/ui/` | `home.js`, `session.js` (round loop, 2-step scaffolding, reflection, celebration), `parent.js`, `syncModal.js` |
+| `js/ui/` | `home.js`, `session.js` (round loop, honest scaffolding, concept-reveal pauses vs auto-advance, mix handoff & celebration), `parent.js`, `syncModal.js` |
 | `js/games/index.js` | Central registry (`PILLARS`, `GAMES`, `getGameById`) — 4 pillars × 4 games = 16 games |
 | `js/games/utils.js` | `randInt`, `pickOne`, `shuffle`, `pickMany`, `makeNumericChoices`, `escapeHtml`, `isModalOpen`, `shouldIgnoreKeyEvent` |
 | `js/games/*.js` | 16 self-contained mini-game modules (see contract below) |
@@ -42,7 +42,7 @@ Every module in `js/games/*.js` (except `index.js` and `utils.js`) implements [`
 - `generateSession(tier, profile, skill)`: Returns an array of round objects. Every round MUST have non-empty `prompt` and `strategyTip` strings (never containing `"undefined"` or `"NaN"`).
 - `renderRound(container, round, callbacks)`: Mounts interactive UI into `container`. Available `callbacks`:
   `profile`, `skill`, `playClick`, `playCorrect`, `playRetry`, `playSwitch`, `speakRule`, `registerCleanup`, `setPrompt`, `onCorrect(wasCleanFirstTry, message, meta)`, `onRetry(message)`, `clearFeedback`, `onCustomComplete(result)`.
-- `renderWorkedExample(container, round)` *(optional)*: Custom visual step-by-step walkthrough inside the "Show Me How →" drawer (falls back to `round.workedSteps` or `round.strategyTip`).
+- `renderWorkedExample(container, round)` *(optional)*: Custom step-by-step walkthrough inside the "Show Me How →" drawer. `session.js` ONLY shows "Show Me How →" when a game implements `renderWorkedExample` or supplies `round.workedSteps` — never fall back to repeating `strategyTip`.
 - **Custom-flow exception**: `fact-studio` returns a single round with `kind: 'fact-studio-flow'` and finishes via `callbacks.onCustomComplete({ correct, attempts, masteryNote, teachBack, qualityAvg })`.
 
 ## Cross-File Invariants (Do Not Break)
@@ -60,6 +60,11 @@ Every module in `js/games/*.js` (except `index.js` and `utils.js`) implements [`
 ## Pedagogical, UX & Cross-Browser Rules
 
 - **Zero Spoiler Tips**: `strategyTip` must guide strategy without leaking exact numeric answers (`= <answer>`) or Function Machine rules (`ruleLabel`). Verified in CI.
+- **Low-Noise Mobile-First Copy & Signal-Only Interstitials**:
+  - **Auto-advance visual wins; pause ONLY for concept reveals**: Visual/kinesthetic wins (board already shows success) auto-advance via a compact tap-to-skip chip (`~1.15s`). Pass `meta.reveal = true` to `onCorrect` ONLY when the child needs a reading/watching beat for a real concept reveal (Function Machine rule, algebra proof, morpheme/root meaning, inference evidence, 3D cube-net fold, or revealed vault code).
+  - **Mid-Mix Handoff vs. Final Celebration**: Games 1–3 of a Daily/Bonus Mix render a compact Mix Handoff card (no confetti, no stat grid, no `"Teach Someone"` card). Reserve full Celebration + `"Teach Someone"` for actual Mix completion or standalone Free Play.
+  - **No Fake Scaffolding or Generic Reflections**: Never show `"Show Me How →"` unless the game defines a real puzzle-specific walkthrough (`renderWorkedExample` or `workedSteps`), and never inject generic pillar-level reflections—only tailored game-specific `reflection` beats. Do not add a second lightbulb hint button inside a game when the header `Tip` button already exists; board-level helpers must be visual-only (e.g. `Show Move`).
+  - **Kid-First Copy Budgets**: Target ≤8 words for prompts, ≤6 words for visual-win chips, ≤12–15 words of concrete kid language for `onRetry` diagnostics and `strategyTip`. Let on-board highlights speak instead of quoting highlighted clues or repeating header counters in prose, and use visual pulse + cooldown bar (never scolding prose) on rapid retry taps.
 - **IES Rec. 6 Fluency Gate**: Keep all spatial, logic, word, and Tier 1 games untimed. In `factStudio.js`, never unlock the 60s sprint until `>= 10` untimed verified facts exist (and keep untimed when `profile.calmMode` is ON).
 - **Non-Punitive Motivation**: No resetting streak counters, harsh error buzzers, or red error-grade dashboards.
 - **iPad Safari / WebKit Grid Gotcha**: Avoid `aspect-ratio: 1 / 1` directly on CSS Grid `<button>` cells containing `<svg>` (WebKit stretches row tracks and creates huge vertical gaps). Instead, use a square wrapper (`::before { content: ''; display: block; padding-top: 100%; }`), an absolutely positioned grid board (`inset: 0; width: 100%; height: 100%`), and cells with `min-width: 0; min-height: 0; font-size: 0; line-height: 0;` + absolutely positioned `<svg>` (see `.tbl-stage` / `.tbl-board` / `.tbl-cell` in `css/games/visualize.css`).

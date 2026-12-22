@@ -811,17 +811,16 @@ function renderTransferRound(container, round, callbacks) {
             rootFamily: round.rootFamily,
           });
         }
-        callbacks.onCorrect(!hadMistake, `Awesome transfer! "${round.novelWord}" = ${round.answer}. ${round.tip}`, {
+        callbacks.onCorrect(!hadMistake, `"${round.novelWord}" = ${round.answer}. ${round.tip}`, {
           subtype: 'novel-transfer',
           teachBack: round.teachBack,
+          reveal: true,
         });
       } else {
         hadMistake = true;
         btn.classList.add('is-wrong');
         btn.disabled = true;
-        callbacks.onRetry(
-          `Not "${opt}" — break down "${round.novelWord}" using its word part "${round.rootTag}" and re-read how it fits the sentence!`
-        );
+        callbacks.onRetry(`Break "${round.novelWord}" using "${round.rootTag}"!`);
       }
     });
     grid.appendChild(btn);
@@ -875,7 +874,7 @@ function renderRhymeRound(container, round, callbacks) {
         if (callbacks.profile) {
           recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake, undefined, { constructed: false });
         }
-        callbacks.onCorrect(!hadMistake, `Yes! "${round.baseWord}" and "${round.answer}" rhyme!`, {
+        callbacks.onCorrect(!hadMistake, `${round.baseWord} & ${round.answer} rhyme!`, {
           subtype: 'rhyme',
           teachBack: round.teachBack,
         });
@@ -883,7 +882,7 @@ function renderRhymeRound(container, round, callbacks) {
         hadMistake = true;
         btn.classList.add('is-wrong');
         btn.disabled = true;
-        callbacks.onRetry(`Say "${round.baseWord}" and "${opt}" out loud — do their endings sound the same?`);
+        callbacks.onRetry(`Listen to the endings of "${round.baseWord}" and "${opt}".`);
       }
     });
 
@@ -1128,10 +1127,16 @@ function renderTileAssemblyRound(container, round, callbacks) {
             });
           }
           render();
-          callbacks.onCorrect(!hadMistake, `Awesome! You built "${round.fullWord}"! ${round.tip}`, {
-            subtype: round.subkind,
-            teachBack: round.teachBack,
-          });
+          const isMorphReveal = round.tier >= 2 && Boolean(round.tip);
+          callbacks.onCorrect(
+            !hadMistake,
+            isMorphReveal ? `"${round.fullWord}" — ${round.tip}` : `Built "${round.fullWord}"!`,
+            {
+              subtype: round.subkind,
+              teachBack: round.teachBack,
+              reveal: isMorphReveal,
+            }
+          );
         } else {
           hadMistake = true;
           const bad = stagedTile;

@@ -1168,7 +1168,7 @@ export function renderRound(container, round, callbacks) {
                   : Math.max(0.4, Number((0.78 - wrongGuesses * 0.12).toFixed(2)));
             callbacks.onCorrect(
               isClean,
-              `All ${round.groups.length} word groups unlocked! Sharp eye for hidden links!`,
+              `All ${round.groups.length} groups found!`,
               {
                 quality,
                 subtype: round.subkind,
@@ -1209,10 +1209,7 @@ export function renderRound(container, round, callbacks) {
     }
 
     if (triedCombos.has(comboKey)) {
-      callbacks.onRetry(
-        'You already tested those exact words — swap at least one tile before checking again!',
-        { skipCooldown: true }
-      );
+      callbacks.onRetry('Already tried those — swap at least 1 word!', { skipCooldown: true });
       return;
     }
     triedCombos.add(comboKey);
@@ -1232,10 +1229,10 @@ export function renderRound(container, round, callbacks) {
     });
 
     const retryMsg = isOneAway
-      ? `So close — ONE AWAY! ${round.groupSize - 1} of those words belong together; swap just 1!`
+      ? 'One away! Swap just 1 word.'
       : round.groupSize === 4 && maxOverlap === 2
-        ? 'Mixed pair — 2 of those share a connection while the other 2 belong in different groups. Spot the real link!'
-        : 'Those words come from different groups — try shuffling the board or finding the clearest category first!';
+        ? '2 match, 2 don’t — spot the stronger link!'
+        : 'Different groups — try shuffling!';
     callbacks.onRetry(retryMsg);
   });
 

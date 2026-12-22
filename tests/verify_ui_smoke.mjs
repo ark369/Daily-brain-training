@@ -403,7 +403,11 @@ await check('Session retry cooldown blocks rapid clicks during reflection pause 
   // Immediate spam click while cooling MUST be intercepted by capture guard on #round-mount
   mainEl.querySelector('#btn-wrong').click();
   assert.equal(wrongClicksProcessed, 1, 'Spam click during cooldown must be blocked before reaching choice button');
-  assert.ok(mainEl.querySelector('.retry-pace-nudge'), 'Blocked spam click should display calm pace nudge');
+  const retryBanner = mainEl.querySelector('.feedback-banner.retry');
+  assert.ok(
+    retryBanner && retryBanner.classList.contains('is-pace-pulsed') && retryBanner.getAttribute('data-pace-guarded') === 'true',
+    'Blocked spam click should trigger visual pace pulse without extra scolding text'
+  );
 
   // Keyboard 1 shortcut must also be blocked while cooling
   window.dispatchEvent({ type: 'keydown', key: '1', target: document.body });
@@ -574,6 +578,96 @@ await check('Fact Studio Untimed Mastery Miss #1 does not spoil exact answer and
 
   cleanups.forEach((fn) => fn());
   assertZeroGlobalListeners('fact-studio miss #1 non-spoiler');
+});
+
+// 10. Regression: Low-noise mobile-first session invariants (honest scaffolding, auto-advance vs reveal, mid-mix handoff)
+await check('Session hides fake worked examples, auto-advances visual wins, pauses on reveals, skips generic reflections, and uses compact mid-mix handoff', () => {
+  const state = loadState();
+  const profile = state.profiles[1]; // Explorer (Tier 2, rating >= 2.0)
+  profile.tier = 2;
+  setGameSkillOverride(profile, 'cube-architect', 2.4, 'visualize');
+
+  let emitWin = null;
+  const miniGameA = {
+    meta: {
+      id: 'cube-architect',
+      title: 'Visual Probe',
+      pillar: 'visualize',
+      pillarLabel: 'Visualize',
+      shortDesc: 'Test',
+      scienceNote: 'Test',
+      timed: false,
+    },
+    // No workedSteps and no renderWorkedExample -> Show Me How MUST stay hidden!
+    generateSession: () => [
+      { kind: 'visual', signature: 'v1', prompt: 'Round 1', strategyTip: 'Short tip.' },
+      { kind: 'reveal', signature: 'v2', prompt: 'Round 2', strategyTip: 'Short tip.' },
+    ],
+    renderRound: (container, round, callbacks) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'btn-solve';
+      btn.textContent = 'Solve';
+      btn.addEventListener('click', () => {
+        callbacks.onCorrect(true, round.kind === 'reveal' ? 'Rule: × 2' : 'Exact match!', {
+          reveal: round.kind === 'reveal',
+        });
+      });
+      emitWin = () => btn.click();
+      container.appendChild(btn);
+    },
+  };
+  const miniGameB = {
+    meta: {
+      id: 'number-line',
+      title: 'Next Mix Game',
+      pillar: 'compute',
+      pillarLabel: 'Compute',
+      shortDesc: 'Test',
+      scienceNote: 'Test',
+      timed: false,
+    },
+    generateSession: () => [{ prompt: 'Next', strategyTip: 'Tip' }],
+    renderRound: (c) => { c.appendChild(document.createElement('div')); },
+  };
+
+  const cleanup = runGameSession(
+    mainEl,
+    state,
+    profile,
+    miniGameA,
+    { isDailyMix: true, dailyGames: [miniGameA, miniGameB] },
+    { onExitHome: () => {}, onStartGame: () => {}, onToggleSound: () => true }
+  );
+
+  // 1) No fake Show Me How button when game has no workedSteps / renderWorkedExample
+  const workedBtn = mainEl.querySelector('#btn-worked-example');
+  assert.ok(workedBtn && workedBtn.hidden, 'Show Me How must stay hidden when game has no walkthrough');
+
+  // 2) Visual win (no reveal flag): renders auto-advance chip & NO generic pillar reflection card
+  emitWin();
+  const autoChip = mainEl.querySelector('#btn-next-round');
+  assert.ok(autoChip && autoChip.classList.contains('is-auto-advance'), 'Visual win should render compact auto-advance chip');
+  assert.equal(mainEl.querySelector('#reflection-beat'), null, 'Must never inject generic pillar reflection card');
+
+  // Tap chip to advance immediately to Round 2
+  autoChip.click();
+
+  // 3) Concept reveal (reveal: true): pauses with explicit Next button (NOT auto-advance)
+  emitWin();
+  const revealNext = mainEl.querySelector('#btn-next-round');
+  assert.ok(revealNext && !revealNext.classList.contains('is-auto-advance'), 'Concept reveal must pause manually without auto-advance');
+  assert.equal(mainEl.querySelector('#reflection-beat'), null, 'Still no generic pillar reflection card');
+
+  // Finish Game 1 of a 2-game Daily Mix -> MUST render compact Mix Handoff (no Teach-Back, no confetti, no stat grid)
+  revealNext.click();
+  assert.ok(mainEl.querySelector('.celebration-card.is-mix-handoff'), 'Mid-mix finish should render compact .is-mix-handoff');
+  assert.equal(mainEl.querySelector('.teach-back-card'), null, 'Mid-mix handoff must NOT render Teach Someone card');
+  assert.equal(mainEl.querySelector('.confetti-burst'), null, 'Mid-mix handoff must NOT burst confetti');
+  assert.ok(mainEl.querySelector('#btn-next-daily'), 'Mid-mix handoff must offer Next game CTA');
+
+  cleanup();
+  assertZeroGlobalListeners('low-noise session invariants');
 });
 
 console.log(`ALL ${passed} UI SMOKE & LIFECYCLE VERIFICATION CHECKS PASSED!`);
