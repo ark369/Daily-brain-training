@@ -721,6 +721,7 @@
   display: grid;
   place-items: center;
   border-radius: 10px;
+  touch-action: none;
   transition: background 120ms ease;
 }
 
@@ -812,6 +813,7 @@
   padding: 1px;
   cursor: grab;
   z-index: 4;
+  touch-action: none;
   transition: left 165ms cubic-bezier(0.22, 1, 0.36, 1), top 165ms cubic-bezier(0.22, 1, 0.36, 1), transform 130ms var(--ease-spring), filter 130ms ease;
   will-change: left, top;
 }
@@ -857,6 +859,9 @@
   gap: 8px;
   flex-wrap: wrap;
   justify-content: center;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .tj-hint-note {
