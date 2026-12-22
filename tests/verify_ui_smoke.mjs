@@ -20,7 +20,9 @@ const { renderHome } = await import('../js/ui/home.js');
 const { runGameSession } = await import('../js/ui/session.js');
 const { openParentModal } = await import('../js/ui/parent.js');
 const { openSyncModal, openIncomingSyncModal } = await import('../js/ui/syncModal.js');
+const { openFeedbackModal } = await import('../js/ui/feedbackModal.js');
 const { encodeSyncPayload, decodeSyncPayload } = await import('../js/sync.js');
+const { buildFeedbackSnapshot, encodeFeedbackSnapshot } = await import('../js/telemetry.js');
 const { setGameSkillOverride, seedRatingForTier } = await import('../js/adaptive.js');
 
 let passed = 0;
@@ -133,6 +135,41 @@ await check('Sync modals render cleanly, guard against async-close race, and lea
   window.dispatchEvent({ type: 'keydown', key: 'Escape' });
   assert.equal(modalRoot.innerHTML, '');
   assertZeroGlobalListeners('openIncomingSyncModal');
+});
+
+// 3b. Usage Feedback modal lifecycle, async-close guard, Analyze tab & XSS escaping
+await check('Usage Feedback modal renders Share & Analyze tabs, escapes notes, guards async close, and leaks zero listeners', async () => {
+  const state = loadState();
+  openFeedbackModal(modalRoot, state, { onToast: () => {}, onClose: () => {} });
+  assert.ok(modalRoot.querySelector('#fb-backdrop'), 'Feedback modal backdrop missing');
+  modalRoot.querySelector('#btn-close-fb').click();
+  assert.equal(modalRoot.innerHTML, '', 'Closing feedback modal should clear modalRoot');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(modalRoot.innerHTML, '', 'Async snapshot encode must not resurrect closed modal');
+  assertZeroGlobalListeners('openFeedbackModal early close');
+
+  // Reopen, wait for snapshot generation, switch to Analyze tab, analyze a token containing HTML tags in note
+  const packed = buildFeedbackSnapshot(state, { note: 'Hello <img src=x> friend!' });
+  const tok = await encodeFeedbackSnapshot(packed);
+
+  openFeedbackModal(modalRoot, state, { onToast: () => {}, onClose: () => {} });
+  await new Promise((r) => setTimeout(r, 30));
+  const preview = modalRoot.querySelector('#fb-message-preview');
+  assert.ok(preview && preview.value.includes('DTS-FB1:'), 'Share preview should contain DTS-FB1 token');
+
+  modalRoot.querySelector('[data-fbtab="analyze"]').click();
+  const pasteInput = modalRoot.querySelector('#fb-paste-input');
+  assert.ok(pasteInput, 'Paste input missing on Analyze tab');
+  pasteInput.value = `WhatsApp msg: ${tok}`;
+  pasteInput.dispatchEvent({ type: 'input' });
+  modalRoot.querySelector('#btn-fb-analyze').click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(modalRoot.querySelector('.fb-report'), 'Aggregated report should render after analyzing token');
+  assert.equal(modalRoot.querySelector('img'), null, 'Note HTML must be escaped in rendered report');
+
+  window.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.equal(modalRoot.innerHTML, '');
+  assertZeroGlobalListeners('openFeedbackModal analyze close');
 });
 
 // 4. All 16 games × all 4 tiers mount inside runGameSession, show Tip & Worked Example, and clean up with zero leaks

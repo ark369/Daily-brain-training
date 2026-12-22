@@ -18,6 +18,7 @@ import {
   MAX_QR_URL_CHARS,
 } from '../sync.js';
 import { renderQrSvg } from '../qr.js';
+import { recordFeatureEvent } from '../telemetry.js';
 
 function formatDeltaChips(delta) {
   if (delta.isNewProfile) {
@@ -79,6 +80,7 @@ export function openIncomingSyncModal(modalRoot, state, incomingPayload, handler
     const { state: merged, summary } = mergeStates(state, incomingPayload);
     Object.assign(state, merged);
     saveState(state);
+    if (summary.hasChanges) recordFeatureEvent('syncMerge');
     close();
     handlers.onStateUpdated?.();
     if (!summary.hasChanges) {
@@ -98,6 +100,7 @@ export function openIncomingSyncModal(modalRoot, state, incomingPayload, handler
     }
     Object.assign(state, clean);
     saveState(state);
+    recordFeatureEvent('syncMerge');
     close();
     handlers.onStateUpdated?.();
     handlers.onToast?.('Replaced device progress from backup.');

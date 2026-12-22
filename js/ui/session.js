@@ -40,6 +40,13 @@ import {
 } from '../adaptive.js';
 import { getBonusMix } from '../daily.js';
 import { escapeHtml, shouldIgnoreKeyEvent } from '../games/utils.js';
+import {
+  recordSessionStart,
+  recordSessionComplete,
+  recordSessionAbandon,
+  recordGameScaffold,
+  recordFeatureEvent,
+} from '../telemetry.js';
 
 const DEFAULT_REFLECTIONS = {
   visualize: {
@@ -145,8 +152,12 @@ export function runGameSession(container, state, profile, gameMod, options, hand
   let reflectionShown = false;
   let sessionTeachBack = '';
   let sessionCrossedUp = false;
+  let sessionCompleted = false;
+  let sessionAbandonLogged = false;
   let activeCleanups = [];
   let sessionKeyHandler = null;
+
+  recordSessionStart(gameMod.meta.id, { isDailyMix, isBonusMix });
 
   function runCleanup() {
     stopSpeaking();
@@ -167,12 +178,21 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     }
   }
 
-  function exitToHome() {
+  function teardownSession() {
+    if (!sessionCompleted && !sessionAbandonLogged) {
+      sessionAbandonLogged = true;
+      recordSessionAbandon(gameMod.meta.id, roundIdx);
+    }
     runCleanup();
+  }
+
+  function exitToHome() {
+    teardownSession();
     handlers.onExitHome();
   }
 
   function showCelebration({ correct, attempts, masteryNote, teachBack, qualityAvg }) {
+    sessionCompleted = true;
     runCleanup();
     playCelebrate();
 
@@ -228,6 +248,11 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       ? bonusGames.find((g) => !bonusDone.includes(g.meta.id))
       : null;
     const nextStepGame = nextUnfinishedDaily || nextUnfinishedBonus;
+
+    recordSessionComplete(gameMod.meta.id, {
+      completedDailyNow,
+      completedBonusNow: Boolean(isBonusMix && !nextUnfinishedBonus),
+    });
 
     const isLabView = Boolean(profile.labMode);
     const finalTeachBack =
@@ -580,6 +605,7 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     }
 
     speakBtn.addEventListener('click', () => {
+      recordFeatureEvent('speakPrompt');
       speakText(currentSpeakText, true);
     });
 
@@ -600,6 +626,7 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       if (usedWorkedExample) return;
       usedWorkedExample = true;
       usedTip = true;
+      recordGameScaffold(gameMod.meta.id, 'worked');
       tipDrawer.hidden = false;
       tipBtn.setAttribute('aria-expanded', 'true');
       tipBtn.classList.add('is-open');
@@ -650,6 +677,9 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     tipBtn.addEventListener('click', () => {
       playClick();
       const willShow = tipDrawer.hidden;
+      if (willShow && !usedTip) {
+        recordGameScaffold(gameMod.meta.id, 'tip');
+      }
       if (willShow) usedTip = true;
       tipDrawer.hidden = !willShow;
       tipBtn.setAttribute('aria-expanded', String(willShow));
@@ -744,7 +774,11 @@ export function runGameSession(container, state, profile, gameMod, options, hand
           quality = Math.min(quality, 0.52);
         }
         const rapidMash = roundRapidMashes >= 2;
+        if (rapidMash) {
+          recordGameScaffold(gameMod.meta.id, 'rapidMash');
+        }
 
+        const wasRescue = Boolean(liveSkill.isRescue);
         const skillUpd = updateGameSkill(
           profile,
           gameMod.meta.id,
@@ -760,6 +794,9 @@ export function runGameSession(container, state, profile, gameMod, options, hand
         );
         if (skillUpd.crossedUp) sessionCrossedUp = true;
         liveSkill = getEffectiveSkill(profile, gameMod.meta.id, gameMod.meta.pillar, todayKey);
+        if (!wasRescue && liveSkill.isRescue) {
+          recordGameScaffold(gameMod.meta.id, 'rescue');
+        }
 
         recordRoundTelemetry(state, profile.id, {
           gameId: gameMod.meta.id,
@@ -828,6 +865,9 @@ export function runGameSession(container, state, profile, gameMod, options, hand
             chip.addEventListener('click', () => {
               playClick();
               const chosen = reflectionData.options[Number(chip.dataset.refIdx)];
+              if (chosen) {
+                recordGameScaffold(gameMod.meta.id, chosen.good ? 'reflectGood' : 'reflectGuess');
+              }
               feedbackSlot.querySelectorAll('[data-ref-idx]').forEach((b) => {
                 b.classList.toggle('is-picked', b === chip);
                 b.disabled = true;
@@ -858,6 +898,7 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       },
       onRetry: (message) => {
         playRetry();
+        recordGameScaffold(gameMod.meta.id, 'retry');
         const now = Date.now();
         roundMissCount += 1;
         if (lastRetryTs > 0 && now - lastRetryTs < 900) {
@@ -900,5 +941,5 @@ export function runGameSession(container, state, profile, gameMod, options, hand
   }
 
   renderCurrentRound();
-  return runCleanup;
+  return teardownSession;
 }

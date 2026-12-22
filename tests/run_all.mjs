@@ -40,6 +40,7 @@ const suites = [
   'tests/verify_app_integrity.mjs',
   'tests/verify_generators.mjs',
   'tests/verify_sync_merge.mjs',
+  'tests/verify_telemetry.mjs',
   'tests/verify_ui_smoke.mjs',
 ];
 

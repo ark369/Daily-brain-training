@@ -11,6 +11,7 @@ import { runGameSession } from './ui/session.js';
 import { openParentModal } from './ui/parent.js';
 import { openSyncModal, openIncomingSyncModal } from './ui/syncModal.js';
 import { extractSyncTokenFromHash, decodeSyncPayload } from './sync.js';
+import { recordAppBoot, recordFeatureEvent, recordRuntimeError } from './telemetry.js';
 
 const state = loadState();
 let activeFilter = 'all';
@@ -64,6 +65,7 @@ function cleanupSession() {
 }
 
 function openDeviceSync() {
+  recordFeatureEvent('syncOpen');
   const profile = getActiveProfile(state);
   openSyncModal(modalRoot, state, profile, {
     onToast: showToast,
@@ -84,6 +86,7 @@ function goHome({ preserveScroll = false } = {}) {
   renderHome(mainEl, state, profile, activeFilter, {
     onSelectProfile: (profileId) => {
       playClick();
+      if (state.activeProfileId !== profileId) recordFeatureEvent('profileSwitch');
       state.activeProfileId = profileId;
       saveState(state);
       goHome({ preserveScroll: true });
@@ -111,6 +114,7 @@ function toggleSoundEffects() {
   state.soundEnabled = !state.soundEnabled;
   saveState(state);
   syncAudioControls();
+  recordFeatureEvent('soundToggle');
   if (state.soundEnabled) playClick();
   showToast(state.soundEnabled ? 'Sound chimes ON' : 'Sound chimes muted');
   return state.soundEnabled;
@@ -142,6 +146,7 @@ speechBtn.addEventListener('click', () => {
   touchProfileSettings(profile);
   saveState(state);
   syncAudioControls();
+  recordFeatureEvent('readAloudToggle');
   playClick();
   showToast(
     profile.readAloud
@@ -174,6 +179,7 @@ parentBtn.addEventListener('click', () => {
     return;
   }
   disarmParentGate();
+  recordFeatureEvent('parentOpen');
   openParentModal(modalRoot, state, {
     onToast: showToast,
     onStateUpdated: () => {
@@ -217,7 +223,16 @@ window.addEventListener('hashchange', () => {
   checkIncomingSyncHash();
 });
 
+// Local-only runtime error capture (no network calls, deduplicated ring buffer)
+window.addEventListener('error', (event) => {
+  recordRuntimeError(event?.error || event?.message || 'Script error', event?.filename, event?.lineno);
+});
+window.addEventListener('unhandledrejection', (event) => {
+  recordRuntimeError(event?.reason || 'Unhandled promise rejection');
+});
+
 // Boot
+recordAppBoot();
 goHome();
 checkIncomingSyncHash();
 

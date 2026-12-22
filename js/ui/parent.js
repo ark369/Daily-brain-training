@@ -20,6 +20,7 @@ import {
 } from '../storage.js';
 import { decodeSyncPayload } from '../sync.js';
 import { openSyncModal, openIncomingSyncModal } from './syncModal.js';
+import { openFeedbackModal } from './feedbackModal.js';
 import {
   getParentCoachingInsights,
   setGameSkillOverride,
@@ -268,6 +269,18 @@ export function openParentModal(modalRoot, state, handlers) {
               </label>
             </div>
           </div>
+
+          <div class="parent-row">
+            <strong>Usage Feedback &amp; Insights (Offline)</strong>
+            <p style="font-size:0.84rem;color:var(--ink-secondary);">
+              Copy an anonymous usage snapshot (no names, avatars, or dates) to paste into a text or WhatsApp message, or analyze snapshots friends sent you.
+            </p>
+            <div class="parent-sync-actions">
+              <button type="button" class="btn btn-secondary" id="btn-parent-feedback" style="min-height:40px;font-size:0.88rem;">
+                Share / Analyze Usage Snapshot
+              </button>
+            </div>
+          </div>
         </div>
       `;
     } else {
@@ -457,6 +470,17 @@ export function openParentModal(modalRoot, state, handlers) {
         window.removeEventListener('keydown', onEscKey);
         openSyncModal(modalRoot, state, selectedProfile, handlers);
       });
+
+      const fbBtn = modalRoot.querySelector('#btn-parent-feedback');
+      if (fbBtn) {
+        fbBtn.addEventListener('click', () => {
+          window.removeEventListener('keydown', onEscKey);
+          openFeedbackModal(modalRoot, state, {
+            onToast: handlers.onToast,
+            onClose: () => handlers.onStateUpdated(),
+          });
+        });
+      }
 
       modalRoot.querySelector('#btn-export-json').addEventListener('click', () => {
         const blob = new Blob([exportStateJson(state)], { type: 'application/json' });
