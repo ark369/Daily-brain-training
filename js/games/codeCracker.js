@@ -246,8 +246,9 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
   const sessionSigs = new Set();
   const rounds = [];
+  const roundCount = Number(tier) === 1 ? 2 : 1;
 
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < roundCount; i++) {
     let chosen = null;
     let fallback = null;
     for (let a = 0; a < 20; a++) {

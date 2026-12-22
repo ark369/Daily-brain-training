@@ -982,12 +982,18 @@ check('All 5 new games avoid back-to-back repeats and sustain high multi-week un
       const overlap = s2.filter((r) => sig1.has(r.signature)).length;
       assert.equal(overlap, 0, `${id} T${tier} repeated a puzzle immediately on back-to-back play`);
 
+      if (id === 'code-cracker') {
+        const expectedLen = tier === 1 ? 2 : 1;
+        assert.equal(s1.length, expectedLen, `code-cracker T${tier} should generate ${expectedLen} round(s)`);
+      }
+
       // Simulate 6 more sessions (~1 month of Daily Mix appearances) and verify rich diversity
       const seen = new Set([...s1.map((r) => r.signature), ...s2.map((r) => r.signature)]);
       for (let k = 0; k < 6; k++) {
         for (const r of mod.generateSession(tier, profile)) seen.add(r.signature);
       }
-      const minExpectedUnique = id === 'word-groups' ? 16 : 14;
+      const minExpectedUnique =
+        id === 'word-groups' ? 16 : id === 'code-cracker' && tier >= 2 ? 8 : 14;
       assert.ok(
         seen.size >= minExpectedUnique,
         `${id} T${tier} longevity too narrow: only ${seen.size} unique puzzles over 8 plays`
