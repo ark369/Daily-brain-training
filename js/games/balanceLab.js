@@ -1106,8 +1106,9 @@ function renderFunctionMachineRound(container, round, callbacks) {
       return true;
     }
     hadMistake = true;
+    const dirNote = val > round.answer ? 'that looks too high' : 'that looks too low';
     callbacks.onRetry(
-      `Not ${val} — check that your rule works on EVERY IN → OUT row${!probeUsed ? ' (or use your Test button above!)' : '!'}`
+      `Not ${val} (${dirNote}) — check that your rule works on EVERY IN → OUT row${!probeUsed ? ', or tap a 🔬 Test 1 button above!' : '!'}`
     );
     return false;
   }
@@ -1147,6 +1148,7 @@ export function renderRound(container, round, callbacks) {
   }
   let solved = false;
   let hadMistake = false;
+  let usedCancelTool = false;
   let simpBtnRef = null;
   let resetBtnRef = null;
 
@@ -1185,6 +1187,7 @@ export function renderRound(container, round, callbacks) {
     simpBtn.addEventListener('click', () => {
       if (solved || stepIdx >= round.cancelSteps.length) return;
       callbacks.playClick();
+      usedCancelTool = true;
       const step = round.cancelSteps[stepIdx];
       const targetCard = scaleCards[step.scaleIndex || 0];
       if (targetCard) targetCard.innerHTML = renderScaleSvg(step.nextScale);
@@ -1216,6 +1219,7 @@ export function renderRound(container, round, callbacks) {
   }
 
   if (round.kind === 'compare') {
+    const askingHeaviest = round.prompt.includes('HEAVIEST');
     const gridEl = document.createElement('div');
     gridEl.className = 'choice-grid cols-3';
     round.options.forEach((opt) => {
@@ -1241,7 +1245,10 @@ export function renderRound(container, round, callbacks) {
           hadMistake = true;
           btn.classList.add('is-wrong');
           btn.disabled = true;
-          callbacks.onRetry('Check which side dips DOWN (heavier) and which rises UP (lighter) on both scales!');
+          const diag = askingHeaviest
+            ? `Look closely at both scales — the ${opt.label} gets lifted UP (lighter) on one scale, so it can't be the heaviest!`
+            : `Look closely at both scales — the ${opt.label} pushes DOWN (heavier) on one scale, so it can't be the lightest!`;
+          callbacks.onRetry(diag);
         }
       });
       gridEl.appendChild(btn);
@@ -1265,7 +1272,11 @@ export function renderRound(container, round, callbacks) {
         return true;
       }
       hadMistake = true;
-      callbacks.onRetry(diagnoseBalanceMiss(round, val));
+      let diag = diagnoseBalanceMiss(round, val);
+      if (round.cancelSteps && round.cancelSteps.length > 0 && !usedCancelTool) {
+        diag += ' Try the ✂ Remove tool to simplify both pans first!';
+      }
+      callbacks.onRetry(diag);
       return false;
     }
 

@@ -624,6 +624,154 @@ export function renderRound(container, round, callbacks) {
   renderTileAssemblyRound(container, round, callbacks);
 }
 
+const MORPHEME_GLOSS = {
+  'un-': 'not / undo',
+  're-': 'again / back',
+  'pre-': 'before',
+  'post-': 'after',
+  'dis-': 'not / apart',
+  'mis-': 'wrongly',
+  'non-': 'not',
+  'over-': 'too much / above',
+  'sub-': 'under',
+  'sub': 'under',
+  'super': 'above / beyond',
+  'anti': 'against',
+  'auto': 'self',
+  'bi': 'two',
+  'tri': 'three',
+  'uni': 'one',
+  'quad': 'four',
+  'penta': 'five',
+  'hexa': 'six',
+  'octa': 'eight',
+  'oct': 'eight',
+  'dec': 'ten',
+  'deca': 'ten',
+  'cent': 'hundred',
+  'milli': 'thousandth',
+  'semi': 'half',
+  'multi': 'many',
+  'mono': 'one',
+  'inter': 'between',
+  'intra': 'within',
+  '-ful': 'full of',
+  '-less': 'without',
+  '-ly': 'in that way',
+  '-er': 'a person who / more',
+  '-est': 'the most',
+  '-able': 'able to be',
+  '-ing': 'action happening now',
+  'tele': 'far away',
+  'bio': 'life',
+  'geo': 'earth',
+  'terr': 'land / earth',
+  'terra': 'land / earth',
+  'aqua': 'water',
+  'aqu': 'water',
+  'aque': 'water',
+  'aero': 'air',
+  'aer': 'air',
+  'luna': 'moon',
+  'lun': 'moon',
+  'sol': 'sun',
+  'photo': 'light',
+  'astro': 'star',
+  'chrono': 'time',
+  'thermo': 'heat',
+  'therm': 'heat',
+  'thermal': 'heat',
+  'micro': 'tiny',
+  'macro': 'large',
+  'scope': 'look / see',
+  'graph': 'write / draw',
+  'graphy': 'writing / mapping',
+  'phone': 'sound',
+  'meter': 'measure',
+  'metric': 'measure',
+  'logy': 'study of',
+  'port': 'carry',
+  'rupt': 'break / burst',
+  'dict': 'speak / say',
+  'scrib': 'write',
+  'spect': 'look / watch',
+  'tract': 'pull / drag',
+  'struct': 'build',
+  'aud': 'hear',
+  'vis': 'see',
+  'ped': 'foot',
+  'pod': 'foot',
+  'man': 'hand',
+  'cycle': 'wheel / circle',
+  'naut': 'sailor',
+  'contra': 'against',
+  'retro': 'backward',
+  'intro': 'inward',
+  'circum': 'around',
+  'omni': 'all',
+  'carni': 'meat',
+  'herbi': 'plants',
+  'insecti': 'insects',
+  'demo': 'people',
+  'aristo': 'noble / best',
+  'theo': 'god / religion',
+  'bureau': 'office / desk',
+  'pseudo': 'false',
+  'syno': 'same / together',
+  'anto': 'opposite',
+  'homo': 'same',
+  'helio': 'sun',
+  'ego': 'self',
+  'baro': 'weight / pressure',
+  'peri': 'around',
+  'etymo': 'word origin',
+  'morpho': 'shape / form',
+  'archaeo': 'ancient',
+  'eco': 'home / environment',
+  'sym': 'together',
+  'em': 'inside',
+  'a': 'without',
+  'ob': 'against / in the way',
+  'de': 'down / away',
+  'ex': 'out',
+  'e': 'out',
+  'im': 'in / not',
+  'in': 'in / into',
+  'con': 'together',
+  'com': 'together',
+  'pro': 'forward',
+  're': 'back / again',
+  'pre': 'before',
+  'post': 'after',
+  'se': 'apart / aside',
+  'ab': 'away / off',
+  'di': 'apart / aside',
+  'dis': 'apart / opposite',
+  'trans': 'across',
+  'tran': 'across',
+  'manu': 'by hand',
+  'ver': 'truth',
+  'cor': 'together / completely',
+  'sus': 'under / up',
+};
+
+function diagnoseWordBuilderTileMiss(round, badTile, badWord) {
+  if (round.kind === 'cvc') {
+    return `"${badWord}" starts with the /${badTile}/ sound — say the clue word slowly and listen to its very first sound!`;
+  }
+  if (round.kind === 'vowel') {
+    return `"${badWord}" has the short "${badTile}" middle sound — stretch the middle vowel of the clue word slowly!`;
+  }
+  if (round.kind === 'digraph') {
+    return `"${badWord}" uses the "${badTile}" sound team — say the clue word slowly to hear which sound team matches!`;
+  }
+  const gloss = MORPHEME_GLOSS[String(badTile || '').toLowerCase()];
+  if (gloss) {
+    return `"${badTile}" means "${gloss}", so "${badWord}" doesn't match the clue — test which remaining word part fits the meaning!`;
+  }
+  return `"${badWord}" isn’t the match — re-read the meaning clue and compare how each remaining tile changes the word!`;
+}
+
 function renderTransferRound(container, round, callbacks) {
   let solved = false;
   let hadMistake = false;
@@ -671,7 +819,9 @@ function renderTransferRound(container, round, callbacks) {
         hadMistake = true;
         btn.classList.add('is-wrong');
         btn.disabled = true;
-        callbacks.onRetry(`Re-read the sentence and remember what "${round.rootTag}" means!`);
+        callbacks.onRetry(
+          `Not "${opt}" — break down "${round.novelWord}" using its word part "${round.rootTag}" and re-read how it fits the sentence!`
+        );
       }
     });
     grid.appendChild(btn);
@@ -985,10 +1135,11 @@ function renderTileAssemblyRound(container, round, callbacks) {
         } else {
           hadMistake = true;
           const bad = stagedTile;
+          const badWord = buildPreviewWord(bad);
           wrongTiles.add(bad);
           stagedTile = null;
           render();
-          callbacks.onRetry(`"${buildPreviewWord(bad)}" isn’t the match — check the meaning clue and snap another tile!`);
+          callbacks.onRetry(diagnoseWordBuilderTileMiss(round, bad, badWord));
         }
       });
     }

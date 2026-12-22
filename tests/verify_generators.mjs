@@ -1102,10 +1102,15 @@ check('Learner-aware Daily Mix prioritizes overdue reviews, caps Heavy games, an
   }
 });
 
-// 18. Zero Spoiler Tips in Balance Lab & Fact Studio
-check('Balance Lab and Fact Studio strategy tips never spoil exact final answers', () => {
+// 18. Zero Spoiler Tips across Math, Spatial & WordCraft Games
+check('Strategy tips across Balance Lab, Fact Studio, Number Line, Cube Architect, Shape Composer & Word Groups never spoil exact answers', () => {
   const balMod = GAMES.find((g) => g.meta.id === 'balance-lab');
   const factMod = GAMES.find((g) => g.meta.id === 'fact-studio');
+  const nlMod = GAMES.find((g) => g.meta.id === 'number-line');
+  const cubeMod = GAMES.find((g) => g.meta.id === 'cube-architect');
+  const compMod = GAMES.find((g) => g.meta.id === 'shape-composer');
+
+  const cubeNetTips = new Set();
 
   for (let tier = 1; tier <= 4; tier++) {
     for (let run = 0; run < 20; run++) {
@@ -1132,6 +1137,73 @@ check('Balance Lab and Fact Studio strategy tips never spoil exact final answers
           spoilerPattern.test(w.strategyTip || ''),
           false,
           `Fact Studio T${tier} warmup (${w.factKey}) tip leaked answer ${w.answer}: "${w.strategyTip}"`
+        );
+      }
+      for (const r of nlMod.generateSession(tier, null)) {
+        if (r.displayMode === 'percent') {
+          const pctStr = String(r.target).replace('.', '\\.');
+          const pctSpoiler = new RegExp(`(=|→)\\s*${pctStr}%`);
+          assert.equal(
+            pctSpoiler.test(r.strategyTip),
+            false,
+            `Number Line T${tier} (${r.targetLabel}) strategyTip leaked percent ${r.target}%: "${r.strategyTip}"`
+          );
+        }
+        if (tier === 1 && typeof r.target === 'number') {
+          const hopEndSpoiler = new RegExp(`,\\s*${r.target}!`);
+          assert.equal(
+            hopEndSpoiler.test(r.strategyTip),
+            false,
+            `Number Line T1 (${r.targetLabel}) strategyTip listed exact landing number ${r.target}: "${r.strategyTip}"`
+          );
+        }
+      }
+      for (const r of cubeMod.generateSession(tier, null)) {
+        if (r.kind === 'count') {
+          assert.equal(
+            r.strategyTip.includes('Layer 1:'),
+            false,
+            `Cube Architect T${tier} count tip leaked layer breakdown: "${r.strategyTip}"`
+          );
+        }
+      }
+      for (const r of compMod.generateSession(tier, null)) {
+        if (r.kind === 'cube-net-valid') {
+          cubeNetTips.add(r.strategyTip);
+        }
+      }
+    }
+  }
+
+  assert.equal(
+    cubeNetTips.size,
+    1,
+    `Shape Composer cube-net-valid tips must be identical/neutral for valid and invalid nets, got ${JSON.stringify([...cubeNetTips])}`
+  );
+
+  // Audit all 128 Word Groups boards: no strategyTip may list >= 2 words from any single group
+  for (const [tierKey, boards] of Object.entries(ALL_WORD_GROUP_BANKS)) {
+    for (const b of boards) {
+      const tipL = b.tip.toLowerCase().replace(/-/g, '');
+      for (const g of b.groups) {
+        const matched = g.words.filter((w) => {
+          const clean = w.replace(/^[^\w]+/, '').trim().toLowerCase();
+          if (!clean) return false;
+          const stems = [clean];
+          if (clean.length >= 4 && clean.endsWith('y')) stems.push(`${clean.slice(0, -1)}ies`);
+          if (clean.length >= 4 && clean.endsWith('us')) stems.push(`${clean.slice(0, -2)}i`);
+          if (clean.length >= 4 && clean.endsWith('o')) stems.push(`${clean}es`);
+          if (clean.includes(' ')) {
+            clean.split(/\s+/).filter((p) => p.length >= 4).forEach((p) => stems.push(p));
+          }
+          return stems.some((st) => {
+            const esc = st.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            return new RegExp(`\\b${esc}(s|es)?\\b`, 'i').test(tipL);
+          });
+        });
+        assert.ok(
+          matched.length < 2,
+          `Word Groups T${tierKey} ${b.id} strategyTip leaked ${matched.length} group words (${matched.join(', ')}): "${b.tip}"`
         );
       }
     }

@@ -934,18 +934,33 @@ export function renderRound(container, round, callbacks) {
       callbacks.onCorrect(!hadMistake, `Spotless ${n}×${n} Cage Math!`);
       return;
     }
-    hadMistake = true;
     if (!state.isFull) {
-      callbacks.onRetry('Fill every square with a wooden tile from 1 to ' + n + ' first!');
+      callbacks.onRetry('Fill every square with a wooden tile from 1 to ' + n + ' first!', { skipCooldown: true });
     } else if (state.hasDup) {
+      hadMistake = true;
       callbacks.onRetry('Watch the orange tiles — two matching numbers are in the same row or column!');
     } else {
+      hadMistake = true;
       const badCage = round.cages.find((_, i) => !state.cageStates[i].valid);
-      callbacks.onRetry(
-        badCage
-          ? `Check the ${badCage.label} cage — its numbers don't equal ${badCage.label} yet!`
-          : 'Double-check each bold cage target!'
-      );
+      let msg = 'Double-check each bold cage target!';
+      if (badCage) {
+        const vals = badCage.cells.map(([r, c]) => values[r][c]);
+        if (badCage.op === '+') {
+          const sum = vals.reduce((a, b) => a + b, 0);
+          msg = `Check the ${badCage.label} cage — your tiles currently add up to ${sum} instead of ${badCage.target}!`;
+        } else if (badCage.op === '×') {
+          const prod = vals.reduce((a, b) => a * b, 1);
+          msg = `Check the ${badCage.label} cage — your tiles currently multiply to ${prod} instead of ${badCage.target}!`;
+        } else if (badCage.op === '−') {
+          const diff = Math.abs(vals[0] - vals[1]);
+          msg = `Check the ${badCage.label} cage — the difference between your tiles is ${diff} instead of ${badCage.target}!`;
+        } else if (badCage.op === '÷') {
+          msg = `Check the ${badCage.label} cage — divide the bigger tile by the smaller tile to equal ${badCage.target}!`;
+        } else {
+          msg = `Check the single-square ${badCage.label} freebie box!`;
+        }
+      }
+      callbacks.onRetry(msg);
     }
     draw();
   });

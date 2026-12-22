@@ -352,6 +352,7 @@ function renderDiagonalMirrorRound(container, round, callbacks) {
   const userGrid = Array.from({ length: size }, () => Array(size).fill(0));
   let solved = false;
   let hadMistake = false;
+  let missCount = 0;
 
   const isAxis = (r, c) => (isAnti ? r + c === size - 1 : r === c);
   const isGiven = (r, c) => (isAnti ? r + c < size - 1 : r < c);
@@ -412,35 +413,57 @@ function renderDiagonalMirrorRound(container, round, callbacks) {
       }
     }
     if (painted === 0) {
-      callbacks.onRetry('Tap squares across the diagonal line to paint the reflection first!');
+      callbacks.onRetry('Tap squares across the diagonal line to paint the reflection first!', { skipCooldown: true });
       return;
     }
     let mismatches = 0;
-    let hintedMissed = 0;
+    let extraCount = 0;
+    let missingCount = 0;
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
         if (!isInteractive(r, c)) continue;
-        const ok = userGrid[r][c] === round.expectedRight[r][c];
-        if (!ok) {
+        if (userGrid[r][c] !== round.expectedRight[r][c]) {
           mismatches += 1;
-          const isExtra = userGrid[r][c] === 1;
-          const shouldPulse = isExtra || hintedMissed < 2;
-          if (!isExtra && shouldPulse) hintedMissed += 1;
-          buttons[r][c].classList.toggle('hint-pulse', shouldPulse);
-        } else {
-          buttons[r][c].classList.remove('hint-pulse');
+          if (userGrid[r][c] === 1) extraCount += 1;
+          else missingCount += 1;
         }
       }
     }
     if (mismatches === 0) {
       solved = true;
       checkBtn.disabled = true;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (buttons[r][c]) buttons[r][c].classList.remove('hint-pulse');
+        }
+      }
       callbacks.onCorrect(!hadMistake, 'Diagonal symmetry mastered! Every tile reflected cleanly across the line.');
     } else {
       hadMistake = true;
-      callbacks.onRetry(
-        `Almost! ${mismatches} square${mismatches === 1 ? '' : 's'} still need${mismatches === 1 ? 's' : ''} a flip — check the coral hint${mismatches === 1 ? '' : 's'}!`
-      );
+      missCount += 1;
+      // Only highlight extra squares on Miss #1; reveal at most 1 missing square cue on Miss #2+ so kids actually reflect!
+      let hintedMissed = 0;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (!isInteractive(r, c)) continue;
+          const ok = userGrid[r][c] === round.expectedRight[r][c];
+          if (!ok) {
+            const isExtra = userGrid[r][c] === 1;
+            const shouldPulse = isExtra || (missCount >= 2 && hintedMissed < 1);
+            if (!isExtra && shouldPulse) hintedMissed += 1;
+            buttons[r][c].classList.toggle('hint-pulse', shouldPulse);
+          } else {
+            buttons[r][c].classList.remove('hint-pulse');
+          }
+        }
+      }
+      const parts = [];
+      if (extraCount > 0) parts.push(`${extraCount} extra square${extraCount === 1 ? '' : 's'} (pulsing coral)`);
+      if (missingCount > 0) parts.push(`${missingCount} missing square${missingCount === 1 ? '' : 's'}`);
+      const tipTail = isAnti
+        ? 'count perpendicular steps across the diagonal line from each teal square!'
+        : 'remember rows and columns trade places across the diagonal!';
+      callbacks.onRetry(`Almost! You have ${parts.join(' and ')} — ${tipTail}`);
     }
   });
 
@@ -453,6 +476,7 @@ function renderMirrorRound(container, round, callbacks) {
   const userGrid = Array.from({ length: round.rows }, () => Array(round.cols).fill(0));
   let solved = false;
   let hadMistake = false;
+  let missCount = 0;
 
   const wrap = document.createElement('div');
   wrap.style.display = 'flex';
@@ -516,33 +540,61 @@ function renderMirrorRound(container, round, callbacks) {
     let painted = 0;
     for (let r = 0; r < round.rows; r++) for (let c = 0; c < round.cols; c++) painted += userGrid[r][c];
     if (painted === 0) {
-      callbacks.onRetry('Tap squares on your side to paint the reflection first!');
+      callbacks.onRetry('Tap squares on your side to paint the reflection first!', { skipCooldown: true });
       return;
     }
     let mismatches = 0;
-    let hintedMissed = 0;
+    let extraCount = 0;
+    let missingCount = 0;
+    let firstBadRow = -1;
+    let firstBadCol = -1;
     for (let r = 0; r < round.rows; r++) {
       for (let c = 0; c < round.cols; c++) {
-        const right = userGrid[r][c] === round.expectedRight[r][c];
-        if (!right) {
+        if (userGrid[r][c] !== round.expectedRight[r][c]) {
           mismatches += 1;
-          const isExtra = userGrid[r][c] === 1;
-          const shouldPulse = isExtra || hintedMissed < 2;
-          if (!isExtra && shouldPulse) hintedMissed += 1;
-          rightButtons[r][c].classList.toggle('hint-pulse', shouldPulse);
-        } else {
-          rightButtons[r][c].classList.remove('hint-pulse');
+          if (firstBadRow === -1) {
+            firstBadRow = r;
+            firstBadCol = c;
+          }
+          if (userGrid[r][c] === 1) extraCount += 1;
+          else missingCount += 1;
         }
       }
     }
     if (mismatches === 0) {
       solved = true;
       checkBtn.disabled = true;
+      for (let r = 0; r < round.rows; r++) {
+        for (let c = 0; c < round.cols; c++) rightButtons[r][c].classList.remove('hint-pulse');
+      }
       callbacks.onCorrect(!hadMistake, 'Awesome symmetry! Every square reflects cleanly across the mirror line.');
     } else {
       hadMistake = true;
+      missCount += 1;
+      // On Miss #1 highlight only wrongly painted extras + name the row/col; reveal at most 1 missing cue on Miss #2+
+      let hintedMissed = 0;
+      for (let r = 0; r < round.rows; r++) {
+        for (let c = 0; c < round.cols; c++) {
+          const right = userGrid[r][c] === round.expectedRight[r][c];
+          if (!right) {
+            const isExtra = userGrid[r][c] === 1;
+            const shouldPulse = isExtra || (missCount >= 2 && hintedMissed < 1);
+            if (!isExtra && shouldPulse) hintedMissed += 1;
+            rightButtons[r][c].classList.toggle('hint-pulse', shouldPulse);
+          } else {
+            rightButtons[r][c].classList.remove('hint-pulse');
+          }
+        }
+      }
+      const parts = [];
+      if (extraCount > 0) parts.push(`${extraCount} extra`);
+      if (missingCount > 0) parts.push(`${missingCount} missing`);
+      const region =
+        round.axis === 'horizontal'
+          ? `Column ${firstBadCol + 1}`
+          : `Row ${firstBadRow + 1}`;
       callbacks.onRetry(
-        `Almost! ${mismatches} square${mismatches === 1 ? '' : 's'} still need${mismatches === 1 ? 's' : ''} a flip — check the coral hint${mismatches === 1 ? '' : 's'}!`
+        `Check ${region} (${parts.join(', ')}) — count how far each teal square sits from the dotted mirror line!`
       );
     }
   });
@@ -647,9 +699,13 @@ function renderPredictRotateRound(container, round, callbacks) {
           resetTimer = null;
           if (!solved) rotator.style.transform = 'rotate(0deg)';
         }, 700);
-        const hint = round.isFlippedImpostor
-          ? 'Watch how it rotated — the corners still point the mirror-opposite way! Could it be flipped?'
-          : 'Watch where the gold dot landed! Imagine spinning it again from its starting spot.';
+        // Strictly neutral with respect to isFlippedImpostor so we never spoil the answer!
+        const hint =
+          opt.key === 'flip'
+            ? 'Mirror-flipping reversed the silhouette — track the gold dot and imagine spinning it clockwise or counterclockwise instead!'
+            : round.canBeFlipped
+              ? 'Watch where the gold dot and arm landed on that turn — compare carefully with the Target to see if another spin fits or if the arm points the opposite way!'
+              : 'Watch where the gold dot landed on that turn — imagine spinning it again from its starting spot!';
         callbacks.onRetry(hint);
       }
     });

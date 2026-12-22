@@ -619,11 +619,26 @@ export function renderRound(container, round, callbacks) {
         hadMistake = true;
         btn.classList.add('is-wrong');
         btn.disabled = true;
-        callbacks.onRetry(
-          round.subkind === 'analogy'
-            ? `Not "${opt}" — make a short bridge sentence linking "${round.pairA[0]}" to "${round.pairA[1]}" first!`
-            : `Not "${opt}" — check how the clue words connect!`
-        );
+        let retryMsg;
+        if (round.subkind === 'analogy') {
+          retryMsg = `Not "${opt}" — make a short bridge sentence linking "${round.pairA[0]}" to "${round.pairA[1]}" first, then try "${round.pairBLeft}" in the same bridge!`;
+        } else if (round.subkind === 'opposite') {
+          retryMsg = `Not "${opt}" — we want the exact OPPOSITE of ${round.targetWord}, not a related word!`;
+        } else if (round.subkind === 'synonym') {
+          retryMsg = `Not "${opt}" — swap "${opt}" into a sentence where "${round.targetWord}" belongs: does it keep the same meaning?`;
+        } else if (round.subkind === 'odd') {
+          retryMsg = `Not "${opt}" — "${opt}" actually shares a category with two other choices! Look for the one from a different group.`;
+        } else if (round.subkind === 'sentence') {
+          retryMsg = `Read it back: "${round.sentenceBefore}${opt}${round.sentenceAfter}" — check whether both the meaning and spelling fit!`;
+        } else if (round.subkind === 'definition') {
+          retryMsg =
+            round.badge === 'Idiom Detective'
+              ? `Not "${opt}" — watch out for taking the saying literally! Think about what the speaker really means.`
+              : `Not "${opt}" — re-read every clue word in the definition and compare the remaining choices!`;
+        } else {
+          retryMsg = `Not "${opt}" — check how the clue words connect!`;
+        }
+        callbacks.onRetry(retryMsg);
       }
     });
 
@@ -750,9 +765,18 @@ function renderLadderRound(container, round, callbacks) {
         );
       } else {
         hadMistake = true;
-        picked = [];
-        render();
-        callbacks.onRetry(`Almost! Resetting the ladder — place the mildest (${round.labels[0]}) and strongest (${round.labels[2]}) words first!`);
+        // Keep placed words so learner can inspect and tap to swap rather than losing their work!
+        let ladderHint;
+        if (picked[0] === round.ordered[2] && picked[2] === round.ordered[0]) {
+          ladderHint = `Reversed! You ordered them from strongest to mildest — tap slots to flip them into ${round.directionLabel}!`;
+        } else if (picked[0] === round.ordered[0]) {
+          ladderHint = `Your starting word ("${picked[0]}") is in the right spot — compare "${picked[1]}" and "${picked[2]}" to see which is stronger!`;
+        } else if (picked[2] === round.ordered[2]) {
+          ladderHint = `Your strongest word ("${picked[2]}") is right — compare "${picked[0]}" and "${picked[1]}" to see which is milder!`;
+        } else {
+          ladderHint = `Not quite in order yet — tap a slot to adjust, and anchor the ${round.labels[0]} and ${round.labels[2]} words first!`;
+        }
+        callbacks.onRetry(ladderHint);
       }
     });
   }

@@ -144,9 +144,8 @@ function makeCubeNetValidRound(tier = 3) {
     isValid,
     prompt: 'Does this fold into a cube?',
     speakPrompt: 'Imagine folding these six squares along the dotted lines. Does this flat net fold into a closed 3D cube?',
-    strategyTip: isValid
-      ? 'Pick a middle square as the bottom floor, then fold each flap up 90° to see if all 4 walls and the lid land in unique spots!'
-      : 'Look for a 2×2 square cluster, 5 in a row, or two flaps on the same side — those cause two faces to collide!',
+    strategyTip:
+      'Pick one square as the bottom floor and fold each attached flap up 90° — watch whether all 4 walls and the top lid land in unique spots, or if two flaps collide (like a 2×2 block or 5 in a row)!',
   };
 }
 
@@ -414,7 +413,7 @@ function renderCubeNetSvg(cells, faceLabels = null, highlightLabel = null, revea
       const isWin = highlightLabel && faceLabels && faceLabels[idx] === highlightLabel;
       const role = foldInfo && foldInfo.faceRoles[idx];
       const isFloor = revealFold && role === 'Floor';
-      const isWall = revealFold && ['North', 'South', 'East', 'West'].includes(role);
+      const isWall = revealFold && role === 'Wall';
       const isLid = revealFold && role === 'Lid';
       const isCollide = revealFold && foldStep >= 3 && collideSet.has(idx);
 
@@ -629,12 +628,19 @@ export function renderRound(container, round, callbacks) {
           hadMistake = true;
           btn.classList.add('is-wrong');
           btn.disabled = true;
-          callbacks.onRetry(round.strategyTip);
+          // Pin Step 1 (Gold BASE) only so learner visualizes folding walls up 90°; force fresh follow-up net!
+          const slot = card.querySelector('#net-svg-slot');
+          if (slot) slot.innerHTML = renderCubeNetSvg(round.cells, null, null, true, 1);
+          callbacks.onRetry(
+            'Hold the Gold BASE flat on the table and mentally fold each attached square up 90° — watch whether all 4 walls and the lid land in separate spots or if two flaps collide!',
+            { forceFollowUp: true }
+          );
         }
       });
       grid.appendChild(btn);
     });
   } else {
+    const [starR, starC] = round.cells[0];
     round.options.forEach((letter) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -658,7 +664,14 @@ export function renderRound(container, round, callbacks) {
           hadMistake = true;
           btn.classList.add('is-wrong');
           btn.disabled = true;
-          callbacks.onRetry(round.strategyTip);
+          const pickedIdx = round.faceLabels ? round.faceLabels.indexOf(letter) : -1;
+          const pickedCoord = pickedIdx >= 0 ? round.cells[pickedIdx] : null;
+          const touchesStar =
+            pickedCoord && Math.abs(pickedCoord[0] - starR) + Math.abs(pickedCoord[1] - starC) === 1;
+          const hint = touchesStar
+            ? `Face ${letter} shares a fold edge with ★ — when ★ stays flat on the floor, Face ${letter} folds straight up into a side WALL, not the top lid!`
+            : `Face ${letter} folds around to become one of the 4 side WALLS! Keep ★ flat on the table and trace which square folds flat across the very top.`;
+          callbacks.onRetry(hint);
         }
       });
       grid.appendChild(btn);

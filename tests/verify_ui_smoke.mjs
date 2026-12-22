@@ -324,4 +324,256 @@ await check('Word Builder cleans up pointer drag listeners and drag ghost if exi
   assertZeroGlobalListeners('word-builder mid-drag exit');
 });
 
+// 7. Regression: Session retry cooldown blocks rapid click-spamming & queues 1 isomorphic follow-up after 2 misses
+await check('Session retry cooldown blocks rapid clicks during reflection pause and queues 1 isomorphic follow-up on elimination', () => {
+  const state = loadState();
+  const profile = state.profiles[0];
+  let wrongClicksProcessed = 0;
+
+  const probeGame = {
+    meta: {
+      id: 'cube-architect',
+      title: 'Cooldown Probe',
+      pillar: 'visualize',
+      pillarLabel: 'Visualize',
+      shortDesc: 'Test',
+      scienceNote: 'Test',
+      timed: false,
+    },
+    generateSession: () => [
+      { kind: 'probe', subkind: 'probe-a', signature: 'sig-1', prompt: 'Pick the answer', strategyTip: 'Think carefully!' },
+      { kind: 'probe', subkind: 'probe-a', signature: 'sig-2', prompt: 'Fresh isomorphic round', strategyTip: 'Think carefully!' },
+    ],
+    renderRound: (container, round, callbacks) => {
+      const btnWrong = document.createElement('button');
+      btnWrong.type = 'button';
+      btnWrong.id = 'btn-wrong';
+      btnWrong.className = 'choice-btn';
+      btnWrong.textContent = 'Wrong';
+      btnWrong.addEventListener('click', () => {
+        wrongClicksProcessed += 1;
+        callbacks.onRetry('Pause and double-check your reasoning!');
+      });
+
+      const btnSkip = document.createElement('button');
+      btnSkip.type = 'button';
+      btnSkip.id = 'btn-skip-cooldown';
+      btnSkip.textContent = 'Remind';
+      btnSkip.addEventListener('click', () => {
+        callbacks.onRetry('Fill every square first!', { skipCooldown: true });
+      });
+
+      const btnForce = document.createElement('button');
+      btnForce.type = 'button';
+      btnForce.id = 'btn-force-followup';
+      btnForce.textContent = 'Binary Miss';
+      btnForce.addEventListener('click', () => {
+        callbacks.onRetry('Fold it mentally first!', { forceFollowUp: true });
+      });
+
+      container.appendChild(btnWrong);
+      container.appendChild(btnSkip);
+      container.appendChild(btnForce);
+    },
+  };
+
+  const cleanup = runGameSession(
+    mainEl,
+    state,
+    profile,
+    probeGame,
+    {},
+    { onExitHome: () => {}, onStartGame: () => {}, onToggleSound: () => true }
+  );
+
+  const mountEl = mainEl.querySelector('#round-mount');
+  const dotsBefore = mainEl.querySelectorAll('#session-progress-dots .progress-dot').length;
+  assert.equal(dotsBefore, 2, 'Should start with 2 progress dots');
+
+  // Non-miss validation reminder (skipCooldown: true) must NOT lock mount
+  mainEl.querySelector('#btn-skip-cooldown').click();
+  assert.equal(mountEl.classList.contains('is-retry-cooling'), false, 'skipCooldown reminder must not activate retry cooldown');
+
+  // First real wrong click activates cooldown
+  mainEl.querySelector('#btn-wrong').click();
+  assert.equal(wrongClicksProcessed, 1);
+  assert.equal(mountEl.classList.contains('is-retry-cooling'), true, 'Real wrong click must activate .is-retry-cooling');
+  assert.ok(mainEl.querySelector('.retry-cooldown-bar'), 'Cooldown progress bar should render inside retry banner');
+
+  // Immediate spam click while cooling MUST be intercepted by capture guard on #round-mount
+  mainEl.querySelector('#btn-wrong').click();
+  assert.equal(wrongClicksProcessed, 1, 'Spam click during cooldown must be blocked before reaching choice button');
+  assert.ok(mainEl.querySelector('.retry-pace-nudge'), 'Blocked spam click should display calm pace nudge');
+
+  // Keyboard 1 shortcut must also be blocked while cooling
+  window.dispatchEvent({ type: 'keydown', key: '1', target: document.body });
+  assert.equal(wrongClicksProcessed, 1, 'Keyboard shortcut during cooldown must also be blocked');
+
+  // Exit mid-cooldown: must clean up timers and global listeners cleanly
+  cleanup();
+  assertZeroGlobalListeners('session retry cooldown mid-exit');
+
+  // Verify forceFollowUp queues 1 isomorphic follow-up round and updates progress dots
+  const cleanup2 = runGameSession(
+    mainEl,
+    state,
+    profile,
+    probeGame,
+    {},
+    { onExitHome: () => {}, onStartGame: () => {}, onToggleSound: () => true }
+  );
+  mainEl.querySelector('#btn-force-followup').click();
+  const dotsAfter = mainEl.querySelectorAll('#session-progress-dots .progress-dot').length;
+  assert.equal(dotsAfter, 3, 'forceFollowUp must append 1 fresh isomorphic follow-up round to session dots');
+  cleanup2();
+  assertZeroGlobalListeners('session forceFollowUp');
+});
+
+// 8. Regression: Shape Shifter Predict Rotate retry feedback is strictly neutral (never leaks flipped vs rotated)
+await check('Shape Shifter Predict Rotate wrong-answer message never leaks whether the card is a flipped impostor', () => {
+  const ssMod = GAMES.find((g) => g.meta.id === 'shape-shifter');
+  const state = loadState();
+  const profile = state.profiles[0];
+
+  let flippedRound = null;
+  let rotatedRound = null;
+  for (let i = 0; i < 60 && (!flippedRound || !rotatedRound); i++) {
+    for (const r of ssMod.generateSession(3, profile)) {
+      if (r.kind === 'rotate' && r.predictFirst && r.canBeFlipped) {
+        if (r.isFlippedImpostor && !flippedRound) flippedRound = r;
+        if (!r.isFlippedImpostor && !rotatedRound) rotatedRound = r;
+      }
+    }
+  }
+  assert.ok(flippedRound && rotatedRound, 'Should generate both flipped and rotated predict-rotate rounds on Tier 3');
+
+  const runWrongSpin = (round) => {
+    const msgs = [];
+    const mount = document.createElement('div');
+    mainEl.innerHTML = '';
+    mainEl.appendChild(mount);
+    const cleanups = [];
+    ssMod.renderRound(mount, round, {
+      profile,
+      skill: { tier: 3, subStage: 2, rating: 3.3, isRescue: false, dueSubtypes: [] },
+      playClick: () => {},
+      playCorrect: () => {},
+      playRetry: () => {},
+      playSwitch: () => {},
+      speakRule: () => {},
+      registerCleanup: (fn) => cleanups.push(fn),
+      setPrompt: () => {},
+      onCorrect: () => {},
+      onRetry: (msg) => msgs.push(msg),
+      clearFeedback: () => {},
+    });
+    // Click a guaranteed-wrong spin option (not 'flip' and not the expected rotation)
+    const btns = mount.querySelectorAll('.choice-btn');
+    assert.ok(btns.length === 4, 'Predict Rotate with flip option should render 4 choice buttons');
+    // Option order is [90° CW (idx 0), 180° (idx 1), 90° CCW (idx 2), Flipped (idx 3)]
+    const wrongSpinIdx = round.isFlippedImpostor
+      ? 0
+      : round.turnsNeededCW === 1
+        ? 1
+        : 0;
+    btns[wrongSpinIdx].click();
+    cleanups.forEach((fn) => fn());
+    return msgs[0] || '';
+  };
+
+  const msgFlipped = runWrongSpin(flippedRound);
+  const msgRotated = runWrongSpin(rotatedRound);
+  assert.ok(msgFlipped.length > 0 && msgRotated.length > 0, 'Both wrong spin answers should produce coaching feedback');
+  assert.equal(
+    msgFlipped,
+    msgRotated,
+    `Predict Rotate wrong-spin message must be identical whether flipped or rotated: flipped="${msgFlipped}" vs rotated="${msgRotated}"`
+  );
+  assertZeroGlobalListeners('shape-shifter predict-rotate neutrality');
+});
+
+// 9. Regression: Fact Studio Untimed Mastery Miss #1 coaches strategy without revealing exact answer or falsely verifying the fact
+await check('Fact Studio Untimed Mastery Miss #1 does not spoil exact answer and keeps missed fact unverified', () => {
+  const fsMod = GAMES.find((g) => g.meta.id === 'fact-studio');
+  const kid = {
+    id: 'fs-probe-kid',
+    tier: 2,
+    calmMode: true,
+    factHistory: {},
+    wordHistory: {},
+    gameStats: {},
+    recentPuzzles: {},
+  };
+  const round = fsMod.generateSession(2, kid)[0];
+  assert.equal(round.useTimedSprint, false, 'Must run untimed mastery mode');
+
+  const mount = document.createElement('div');
+  mainEl.innerHTML = '';
+  mainEl.appendChild(mount);
+  const cleanups = [];
+
+  fsMod.renderRound(mount, round, {
+    profile: kid,
+    skill: { tier: 2, subStage: 2, rating: 2.3, isRescue: false, dueSubtypes: [] },
+    playClick: () => {},
+    playCorrect: () => {},
+    playRetry: () => {},
+    playSwitch: () => {},
+    speakRule: () => {},
+    registerCleanup: (fn) => cleanups.push(fn),
+    setPrompt: () => {},
+    onCorrect: () => {},
+    onRetry: () => {},
+    clearFeedback: () => {},
+    onCustomComplete: () => {},
+  });
+
+  const tapNumber = (keypadSel, num) => {
+    for (const ch of String(num)) {
+      const kBtn = mount.querySelector(`${keypadSel} [data-key="${ch}"]`);
+      assert.ok(kBtn, `Expected digit key ${ch} in ${keypadSel}`);
+      kBtn.click();
+    }
+    const goBtn = mount.querySelector(`${keypadSel} [data-key="Go"]`);
+    assert.ok(goBtn, `Expected Go key in ${keypadSel}`);
+    goBtn.click();
+  };
+
+  // Complete the 3 warmups cleanly
+  for (let w = 0; w < 3; w++) {
+    tapNumber('#warmup-keypad', round.warmups[w].answer);
+    const nextWarmup = mount.querySelector('#btn-warmup-next');
+    assert.ok(nextWarmup, `Warmup ${w} should render #btn-warmup-next after correct answer`);
+    nextWarmup.click();
+  }
+
+  // Click Start Practice button
+  const startBtn = mount.querySelector('#btn-start-fluency');
+  assert.ok(startBtn, 'Fact Studio transition should render #btn-start-fluency');
+  startBtn.click();
+
+  const firstFact = round.fluencyQueue[0];
+  const wrongGuess = firstFact.answer + 3;
+
+  // Submit Miss #1 via untimed keypad
+  tapNumber('#fact-keypad', wrongGuess);
+
+  const fbEl = mount.querySelector('#fluency-feedback');
+  const fbText = fbEl ? fbEl.textContent : '';
+  assert.ok(fbText.length > 0, 'Miss #1 should render coaching feedback in #fluency-feedback');
+  assert.equal(
+    new RegExp(`=\\s*${firstFact.answer}\\b`).test(fbText),
+    false,
+    `Fact Studio Miss #1 must NOT reveal exact answer (${firstFact.answer}): "${fbText}"`
+  );
+  assert.equal(
+    Boolean(kid.factHistory[firstFact.factKey]?.verifiedUntimed),
+    false,
+    'Missed fact must NOT be marked verifiedUntimed'
+  );
+
+  cleanups.forEach((fn) => fn());
+  assertZeroGlobalListeners('fact-studio miss #1 non-spoiler');
+});
+
 console.log(`ALL ${passed} UI SMOKE & LIFECYCLE VERIFICATION CHECKS PASSED!`);

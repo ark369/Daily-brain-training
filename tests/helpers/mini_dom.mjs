@@ -621,6 +621,47 @@ class MiniElement extends MiniEventTarget {
     return this.querySelectorAll(sel)[0] || null;
   }
 
+  dispatchEvent(event) {
+    const ev = event && typeof event === 'object' ? event : { type: String(event) };
+    if (!ev.target) ev.target = this;
+    if (typeof ev.preventDefault !== 'function') {
+      ev.defaultPrevented = false;
+      ev.preventDefault = () => { ev.defaultPrevented = true; };
+    }
+    if (typeof ev.stopPropagation !== 'function') {
+      ev._stopped = false;
+      ev.stopPropagation = () => { ev._stopped = true; };
+    }
+    if (typeof ev.stopImmediatePropagation !== 'function') {
+      ev._immediateStopped = false;
+      ev.stopImmediatePropagation = () => {
+        ev._stopped = true;
+        ev._immediateStopped = true;
+      };
+    }
+
+    // Capture phase: run capture listeners top-down on ancestors before target
+    const ancestors = [];
+    let p = this.parentNode;
+    while (p && p.nodeType === 1) {
+      ancestors.push(p);
+      p = p.parentNode;
+    }
+    ancestors.reverse();
+    for (const anc of ancestors) {
+      if (ev._stopped) break;
+      const capList = (anc._listeners.get(ev.type) || []).filter((item) => item.capture);
+      for (const item of capList) {
+        if (ev._immediateStopped) break;
+        ev.currentTarget = anc;
+        if (item.once) anc.removeEventListener(ev.type, item.fn, item.capture);
+        item.fn.call(anc, ev);
+      }
+    }
+    if (ev._stopped) return !ev.defaultPrevented;
+    return super.dispatchEvent(ev);
+  }
+
   click() {
     if (this.disabled) return;
     this.dispatchEvent({ type: 'click', bubbles: true, target: this });

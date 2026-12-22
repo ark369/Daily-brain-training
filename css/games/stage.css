@@ -275,9 +275,55 @@
 }
 
 .feedback-banner.retry {
+  position: relative;
+  overflow: hidden;
+  flex-wrap: wrap;
   background: var(--gentle-retry-soft);
   color: var(--compute-dark);
   border: 1.5px solid hsla(14, 76%, 54%, 0.35);
+}
+
+.retry-banner-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  flex: 1 1 220px;
+}
+
+.retry-pace-nudge {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--warm-hint-ink);
+}
+
+.retry-cooldown-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: hsla(14, 76%, 54%, 0.45);
+  transform-origin: left center;
+  animation: retryCoolShrink var(--retry-cool-ms, 900ms) linear forwards;
+}
+
+@keyframes retryCoolShrink {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+.round-mount.is-retry-cooling .choice-btn:not(.is-wrong):not(.is-correct),
+.round-mount.is-retry-cooling .btn-primary {
+  opacity: 0.74;
+  cursor: wait;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .retry-cooldown-bar {
+    animation: none;
+    opacity: 0.35;
+  }
 }
 
 /* Reusable Choice Buttons */

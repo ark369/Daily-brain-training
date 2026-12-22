@@ -376,12 +376,24 @@ export function generateSession(tier = 1, profile = null, skill = null) {
         grid: struct.grid,
         total: struct.total,
         maxH: struct.maxH,
+        baseCount: struct.baseCount,
         layers,
         choices,
         answer: struct.total,
         prompt: 'How many cubes in all?',
         speakPrompt: 'How many cubes are in this stack altogether? Remember to count any cubes hiding underneath!',
-        strategyTip: `Slice by layers from bottom to top! Try tapping "Split Layers" to see how the bottom layer holds the upper cubes up. (${layerBreakdown})`,
+        strategyTip:
+          'Slice by layers from bottom to top! Tap "Split Layers" so you can see and count every hidden support cube on the bottom layers first.',
+        workedSteps: [
+          {
+            label: 'Step 1 · Count layer by layer',
+            text: `Tap "Split Layers" and count each flat layer from bottom to top: ${layerBreakdown}.`,
+          },
+          {
+            label: 'Step 2 · Add the layers together',
+            text: `Combine all layers: ${layers.join(' + ')} = ${struct.total} cubes total!`,
+          },
+        ],
       });
     }
   }
@@ -556,6 +568,7 @@ function renderBuildRound(container, round, callbacks) {
   const userGrid = Array.from({ length: n }, () => Array(n).fill(0));
   let solved = false;
   let hadMistake = false;
+  let buildMissCount = 0;
   let mismatchKeys = new Set();
 
   const wrap = document.createElement('div');
@@ -632,10 +645,20 @@ function renderBuildRound(container, round, callbacks) {
 
     wrap.querySelector('#btn-build-check').addEventListener('click', () => {
       if (solved) return;
+      if (userTotal() === 0) {
+        callbacks.onRetry('Tap squares on the blueprint pad to stack your blocks first!', { skipCooldown: true });
+        return;
+      }
       const wrong = [];
+      let tooLow = 0;
+      let tooHigh = 0;
       for (let r = 0; r < n; r++) {
         for (let c = 0; c < n; c++) {
-          if (userGrid[r][c] !== round.grid[r][c]) wrong.push(`${r},${c}`);
+          if (userGrid[r][c] !== round.grid[r][c]) {
+            wrong.push(`${r},${c}`);
+            if (userGrid[r][c] < round.grid[r][c]) tooLow += 1;
+            else tooHigh += 1;
+          }
         }
       }
       if (wrong.length === 0) {
@@ -645,11 +668,18 @@ function renderBuildRound(container, round, callbacks) {
         callbacks.onCorrect(!hadMistake, `Master builder! All ${round.total} cubes match the 3D tower exactly.`);
       } else {
         hadMistake = true;
-        mismatchKeys = new Set(wrong);
+        buildMissCount += 1;
+        // On Miss #1 give directional height feedback without lighting up every answer cell; pulse up to 2 on Miss #2+
+        mismatchKeys = buildMissCount >= 2 ? new Set(wrong.slice(0, 2)) : new Set();
         render();
-        callbacks.onRetry(
-          `Close! ${wrong.length} highlighted ${wrong.length === 1 ? 'square has' : 'squares have'} a different stack height than the target.`
-        );
+        const parts = [];
+        if (tooLow > 0) parts.push(`${tooLow} stack${tooLow === 1 ? ' is' : 's are'} too short`);
+        if (tooHigh > 0) parts.push(`${tooHigh} ${tooHigh === 1 ? 'is' : 'are'} too tall`);
+        const suffix =
+          buildMissCount >= 2
+            ? ' — check the pulsing coral square(s)!'
+            : ' — compare row by row from the coral FRONT EDGE!';
+        callbacks.onRetry(`Not quite matched yet: ${parts.join(' and ')}${suffix}`);
       }
     });
   }
@@ -702,6 +732,7 @@ export function renderRound(container, round, callbacks) {
   gridEl.className = round.kind === 'count' ? 'choice-grid cols-4' : 'choice-grid';
 
   if (round.kind === 'count') {
+    const floorCount = round.baseCount || round.grid.flat().filter((h) => h > 0).length;
     round.choices.forEach((val) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -726,19 +757,27 @@ export function renderRound(container, round, callbacks) {
           hadMistake = true;
           btn.classList.add('is-wrong');
           btn.disabled = true;
-          if (!exploded && round.maxH > 1) {
+          const justSplit = !exploded && round.maxH > 1;
+          if (justSplit) {
             exploded = true;
             svgBox.innerHTML = renderIsometricSvg(round.grid, true, isTopView);
             splitBtn.textContent = '↕ Stack Together';
           }
-          callbacks.onRetry(
-            'Good try! I split the layers apart so you can count each layer clearly.'
-          );
+          let msg;
+          if (val < round.answer && val <= floorCount) {
+            msg = `${val} is too low — don't forget the hidden support cubes underneath the tall columns! Count each split layer from bottom to top.`;
+          } else if (val < round.answer) {
+            msg = `${val} is a bit too low — count every cube in each split layer carefully from bottom to top!`;
+          } else {
+            msg = `${val} is too high — count each split layer one at a time so you don't double-count any column!`;
+          }
+          callbacks.onRetry(msg);
         }
       });
       gridEl.appendChild(btn);
     });
   } else {
+    const trueFootprintCount = round.grid.flat().filter((h) => h > 0).length;
     round.options.forEach((opt, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -755,7 +794,12 @@ export function renderRound(container, round, callbacks) {
           hadMistake = true;
           btn.classList.add('is-wrong');
           btn.disabled = true;
-          callbacks.onRetry('Look at the bottom teal layer — count how many squares touch the floor in each row!');
+          const optCount = opt.footprint.flat().filter((v) => v > 0).length;
+          const msg =
+            optCount !== trueFootprintCount
+              ? `That view has ${optCount} filled squares, which doesn't match the bottom teal layer — count every square touching the floor!`
+              : 'Right number of floor squares, wrong layout! Match the coral FRONT EDGE and check which corners are filled vs. empty.';
+          callbacks.onRetry(msg);
         }
       });
       gridEl.appendChild(btn);

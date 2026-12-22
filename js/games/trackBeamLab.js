@@ -1335,11 +1335,16 @@ function renderBeamRound(container, round, callbacks) {
       draw();
       const hitAllCrystals = after.totalTargets > 0 && after.hitTargets.size === after.totalTargets;
       const missedStar = hitAllCrystals && after.totalStars > 0 && after.hitStars.size < after.totalStars;
+      const hitWall = (after.impacts || []).some((imp) => imp.kind === 'wall');
       const msg = missedStar
         ? 'Close! Your beam reached the Crystal, but missed the ★ Star — tweak a mirror to bounce through the Star too!'
         : after.totalTargets > 1 && after.hitTargets.size === 1
           ? 'Halfway there! One Crystal lit up — check your Violet Splitter angle to reach the second Crystal!'
-          : 'Watch where the golden beam stopped! Flip a mirror to redirect that bounce, then tap Fire Laser again!';
+          : hitWall
+            ? 'Your beam hit a brick wall! Trace back to the last mirror it bounced off and check which 45° slant clears the wall.'
+            : after.hitMirrors.size === 0
+              ? 'Your beam sailed off the edge without hitting a mirror — check the Cannon arrow direction first!'
+              : 'Watch where the golden beam exited the lab! Check the last mirror it touched and flip its 45° slant to aim toward the Crystal.';
       callbacks.onRetry(msg);
     }
   });

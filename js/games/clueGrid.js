@@ -411,7 +411,9 @@ function renderDirectMatcher(container, round, callbacks) {
         const firstBad = Array.from(violatedIndices)[0];
         const hint =
           firstBad !== undefined
-            ? `Check the highlighted clue (#${firstBad + 1}): "${round.clueTexts[firstBad]}"`
+            ? violatedIndices.size > 1
+              ? `${violatedIndices.size} clues conflict with your matches — start with Clue #${firstBad + 1}: "${round.clueTexts[firstBad]}"`
+              : `Check the highlighted clue (#${firstBad + 1}): "${round.clueTexts[firstBad]}"`
             : 'Make sure every friend gets a different item and matches all clues!';
         callbacks.onRetry(hint);
       }
@@ -562,7 +564,9 @@ function renderLogicGrid(container, round, callbacks) {
         const firstBad = Array.from(violatedIndices)[0];
         const hint =
           firstBad !== undefined
-            ? `Your ✓ marks conflict with the highlighted clue: "${round.clueTexts[firstBad]}"`
+            ? violatedIndices.size > 1
+              ? `${violatedIndices.size} clues conflict with your ✓ marks — start with the highlighted clue: "${round.clueTexts[firstBad]}"`
+              : `Your ✓ marks conflict with the highlighted clue: "${round.clueTexts[firstBad]}"`
             : 'Check each clue carefully against your ✓ marks!';
         callbacks.onRetry(hint);
       }

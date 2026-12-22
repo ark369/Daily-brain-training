@@ -95,7 +95,7 @@
  * @property {(cleanupFn: () => void) => void} registerCleanup
  * @property {(newPrompt: string, newTip?: string, newSpeak?: string) => void} setPrompt
  * @property {(wasCleanFirstTry: boolean, message: string, meta?: RoundCompleteMeta) => void} onCorrect
- * @property {(message: string) => void} onRetry
+ * @property {(message: string, opts?: { skipCooldown?: boolean, forceFollowUp?: boolean }) => void} onRetry
  * @property {() => void} clearFeedback
  * @property {(result: CustomCompleteResult) => void} onCustomComplete
  */

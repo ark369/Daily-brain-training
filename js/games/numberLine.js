@@ -86,30 +86,30 @@ function buildTier3FractionPool() {
 
 const TIER3_FRACTION_POOL = buildTier3FractionPool();
 
-// Tier 4 Fraction/Decimal -> Percent conversion challenges on 0%..100%
+// Tier 4 Fraction/Decimal -> Percent conversion challenges on 0%..100% (strictly zero answer spoilers!)
 const TIER4_PERCENT_CONV_POOL = [
-  { sig: 'p:1/8', label: '1/8', val: 12.5, splits: 8, tip: '1/8 is half of 1/4 (25%) → 12.5%!' },
-  { sig: 'p:3/8', label: '3/8', val: 37.5, splits: 8, tip: 'Each eighth is 12.5%, so 3/8 = 37.5% — try cutting into 8 parts!' },
-  { sig: 'p:5/8', label: '5/8', val: 62.5, splits: 8, tip: '4/8 is 50%, plus one more eighth (12.5%) = 62.5%!' },
-  { sig: 'p:7/8', label: '7/8', val: 87.5, splits: 8, tip: 'One eighth (12.5%) short of 100% → 87.5%!' },
-  { sig: 'p:1/3', label: '1/3', val: 33.33, splits: 3, tip: 'One third of 100% is about 33%!' },
-  { sig: 'p:2/3', label: '2/3', val: 66.67, splits: 3, tip: 'Two thirds of 100% is about 67%!' },
-  { sig: 'p:1/6', label: '1/6', val: 16.67, splits: 6, tip: '1/6 is half of 1/3 (33%) → about 17%!' },
-  { sig: 'p:5/6', label: '5/6', val: 83.33, splits: 6, tip: '5/6 is one sixth (~17%) below 100% → about 83%!' },
-  { sig: 'p:3/5', label: '3/5', val: 60, splits: 5, tip: 'Each fifth is 20%, so 3/5 = 60%!' },
-  { sig: 'p:4/5', label: '4/5', val: 80, splits: 5, tip: 'Each fifth is 20%, so 4/5 = 80%!' },
-  { sig: 'p:7/20', label: '7/20', val: 35, splits: 10, tip: 'Multiply top & bottom by 5: 7/20 = 35/100 = 35%!' },
-  { sig: 'p:9/20', label: '9/20', val: 45, splits: 10, tip: '9/20 = 45/100 = 45% — just under halfway!' },
-  { sig: 'p:13/20', label: '13/20', val: 65, splits: 10, tip: '13/20 = 65/100 = 65%!' },
-  { sig: 'p:17/20', label: '17/20', val: 85, splits: 10, tip: '17/20 = 85/100 = 85%!' },
-  { sig: 'p:19/20', label: '19/20', val: 95, splits: 10, tip: '19/20 = 95/100 = 95%!' },
-  { sig: 'p:3/25', label: '3/25', val: 12, splits: 10, tip: 'Multiply top & bottom by 4: 3/25 = 12/100 = 12%!' },
-  { sig: 'p:7/25', label: '7/25', val: 28, splits: 10, tip: '7/25 = 28/100 = 28% — just past 25%!' },
-  { sig: 'p:11/25', label: '11/25', val: 44, splits: 10, tip: '11/25 = 44/100 = 44%!' },
-  { sig: 'p:18/25', label: '18/25', val: 72, splits: 10, tip: '18/25 = 72/100 = 72% — just under 75%!' },
-  { sig: 'p:0.375', label: '0.375', val: 37.5, splits: 8, tip: 'Slide the decimal two places right: 0.375 = 37.5% (3/8)!' },
-  { sig: 'p:0.625', label: '0.625', val: 62.5, splits: 8, tip: '0.625 = 62.5% (5/8)!' },
-  { sig: 'p:0.85', label: '0.85', val: 85, splits: 10, tip: '0.85 = 85%!' },
+  { sig: 'p:1/8', label: '1/8', val: 12.5, splits: 8, tip: '1/8 is half of 1/4 (25%) — try splitting the bar into 8 equal parts and counting 1 jump from 0%!' },
+  { sig: 'p:3/8', label: '3/8', val: 37.5, splits: 8, tip: 'Each eighth is half of 25% — split the bar into 8 equal parts and hop 3 jumps from 0%!' },
+  { sig: 'p:5/8', label: '5/8', val: 62.5, splits: 8, tip: 'Remember 4/8 is halfway (50%) — split into 8 equal parts and go 1 eighth past 50%!' },
+  { sig: 'p:7/8', label: '7/8', val: 87.5, splits: 8, tip: 'Split the bar into 8 equal parts — 7/8 sits just 1 eighth below 100%!' },
+  { sig: 'p:1/3', label: '1/3', val: 33.33, splits: 3, tip: 'Split the 0–100% bar into 3 equal thirds and count 1 third from 0%!' },
+  { sig: 'p:2/3', label: '2/3', val: 66.67, splits: 3, tip: 'Split the 0–100% bar into 3 equal thirds and count 2 thirds from 0%!' },
+  { sig: 'p:1/6', label: '1/6', val: 16.67, splits: 6, tip: 'Split the bar into 6 equal parts — 1/6 is half of 1/3!' },
+  { sig: 'p:5/6', label: '5/6', val: 83.33, splits: 6, tip: 'Split the bar into 6 equal parts — 5/6 sits just 1 sixth below 100%!' },
+  { sig: 'p:3/5', label: '3/5', val: 60, splits: 5, tip: 'Each fifth of 100% is 20% — split the bar into 5 equal parts and hop 3 jumps from 0%!' },
+  { sig: 'p:4/5', label: '4/5', val: 80, splits: 5, tip: 'Each fifth of 100% is 20% — 4/5 sits just 1 fifth below 100%!' },
+  { sig: 'p:7/20', label: '7/20', val: 35, splits: 10, tip: 'Scale up to hundredths! Multiply top and bottom by 5 to turn twentieths into a percent.' },
+  { sig: 'p:9/20', label: '9/20', val: 45, splits: 10, tip: 'Scale up to hundredths! Multiply top and bottom by 5 — notice how close 9/20 is to 10/20 (50%)!' },
+  { sig: 'p:13/20', label: '13/20', val: 65, splits: 10, tip: 'Scale up to hundredths! Multiply top and bottom by 5 to find the percent just past 50%.' },
+  { sig: 'p:17/20', label: '17/20', val: 85, splits: 10, tip: 'Scale up to hundredths! Multiply top and bottom by 5 — or count 3 twentieths back from 100%!' },
+  { sig: 'p:19/20', label: '19/20', val: 95, splits: 10, tip: 'Each twentieth is 5% — 19/20 sits just 1 twentieth below 100%!' },
+  { sig: 'p:3/25', label: '3/25', val: 12, splits: 10, tip: 'Scale up to hundredths! Multiply top and bottom by 4 to turn twenty-fifths into a percent.' },
+  { sig: 'p:7/25', label: '7/25', val: 28, splits: 10, tip: 'Multiply top and bottom by 4 to make hundredths — check how close it sits to 25%!' },
+  { sig: 'p:11/25', label: '11/25', val: 44, splits: 10, tip: 'Multiply top and bottom by 4 to make hundredths — check how close it sits to halfway (50%)!' },
+  { sig: 'p:18/25', label: '18/25', val: 72, splits: 10, tip: 'Multiply top and bottom by 4 to make hundredths — check how close it sits to 75%!' },
+  { sig: 'p:0.375', label: '0.375', val: 37.5, splits: 8, tip: 'Slide the decimal point two places right (× 100) to convert a decimal into a percent — or try splitting into 8 parts!' },
+  { sig: 'p:0.625', label: '0.625', val: 62.5, splits: 8, tip: 'Slide the decimal point two places right (× 100) to convert into a percent — notice it sits past halfway (50%)!' },
+  { sig: 'p:0.85', label: '0.85', val: 85, splits: 10, tip: 'Slide the decimal point two places right (× 100) to convert hundredths into a percent, then split into 10 tenths!' },
 ];
 
 // Tier 4 Negative Rational Numbers on -2..+2
@@ -156,7 +156,7 @@ function makeRoundForTier(tier, idx, stage = 1) {
           targetLabel: `${start} − ${hop}`,
           prompt: `Start at ${start}, hop −${hop}!`,
           speakPrompt: `Start at ${start} and hop backward ${hop}. Tap Hop Back or place the frog where it lands!`,
-          strategyTip: `Count backward aloud as you hop left from ${start}: ${Array.from({ length: hop }, (_, i) => start - i - 1).join(', ')}!`,
+          strategyTip: `Start on the gold ${start} pin and tap ← −1 exactly ${hop} times, counting backward aloud one hop at a time!`,
         };
       }
       const start = randInt(2, max - 5);
@@ -178,7 +178,7 @@ function makeRoundForTier(tier, idx, stage = 1) {
         targetLabel: `${start} + ${hop}`,
         prompt: `Start at ${start}, hop +${hop}!`,
         speakPrompt: `Start at ${start} and hop forward ${hop}. Tap where the frog lands!`,
-        strategyTip: `Count on aloud as you hop from ${start}: ${Array.from({ length: hop }, (_, i) => start + i + 1).join(', ')}!`,
+        strategyTip: `Start on the gold ${start} pin and tap +1 → exactly ${hop} times, counting forward aloud one hop at a time!`,
       };
     }
     const target = randInt(1, max - 1);
@@ -448,6 +448,7 @@ export function renderRound(container, round, callbacks) {
   let activePartitions = 0; // User-chosen equal cuts per whole unit (active self-partitioning!)
   let solved = false;
   let hadMistake = false;
+  let missCount = 0;
 
   const wrap = document.createElement('div');
   wrap.className = 'nl-stage';
@@ -793,14 +794,45 @@ export function renderRound(container, round, callbacks) {
       );
     } else {
       hadMistake = true;
+      missCount += 1;
       const dirHint = currentVal < round.target ? 'further to the RIGHT →' : 'further to the LEFT ←';
-      if (!round.showAllTicks && activePartitions === 0) showGuides = true;
+      // On self-partition rounds, nudge learners to choose a Split cut themselves on Miss #1; reveal guide ticks on Miss #2+
+      if (!round.showAllTicks && activePartitions === 0 && (!round.allowSelfPartition || missCount >= 2)) {
+        showGuides = true;
+      }
       updateDisplay(false);
 
-      // Misconception-diagnostic feedback for fractions (detects whole-number bias & ½ benchmark confusion!)
+      // Misconception-diagnostic feedback across hops, negatives, percents, and fractions
       let diag = `Close! Try sliding the frog ${dirHint}`;
       const fracMatch = String(round.targetLabel || '').match(/^(\d+)\/(\d+)$/);
-      if (fracMatch && round.max <= 2) {
+
+      if (round.hopDelta !== 0) {
+        const wrongWay =
+          (round.hopDelta > 0 && currentVal < round.startPos) ||
+          (round.hopDelta < 0 && currentVal > round.startPos);
+        if (wrongWay) {
+          diag = `Watch the sign! ${round.hopDelta > 0 ? 'Adding (+) hops RIGHT →' : 'Subtracting (−) hops LEFT ←'} from the gold START pin (${round.startPos})!`;
+        } else if (
+          round.startPos !== 0 &&
+          Math.abs(currentVal - Math.abs(round.hopDelta)) <= Math.max(round.tolerance, 0.5) &&
+          Math.abs(round.target - Math.abs(round.hopDelta)) > round.tolerance
+        ) {
+          diag = `Remember to start hopping from the gold START pin (${round.startPos}), not from 0 — slide ${dirHint}`;
+        } else if (
+          round.min < 0 &&
+          ((round.startPos < 0 && round.target > 0 && currentVal < 0) ||
+            (round.startPos > 0 && round.target < 0 && currentVal > 0))
+        ) {
+          diag = `This jump crosses right past 0! Bridge from ${round.startPos} to 0 first, then keep going ${dirHint}`;
+        }
+      } else if (round.displayMode === 'percent') {
+        const rawSrc = String(round.targetLabel || '').split('→')[0].trim();
+        if ((round.target > 50 && currentVal < 50) || (round.target < 50 && currentVal > 50)) {
+          diag = `Use 50% as your halfway landmark! Is ${rawSrc} more or less than half? Slide ${dirHint}`;
+        } else if (round.allowSelfPartition && activePartitions === 0 && missCount === 1) {
+          diag = `Try tapping a number on the Split bar to cut the 0%–100% bar into equal parts first — slide ${dirHint}`;
+        }
+      } else if (fracMatch && round.max <= 2) {
         const num = Number(fracMatch[1]);
         const den = Number(fracMatch[2]);
         const concatDecimal = Number(`0.${num}${den}`);
@@ -809,9 +841,13 @@ export function renderRound(container, round, callbacks) {
         } else if ((round.target > 0.5 && currentVal < 0.5) || (round.target < 0.5 && currentVal > 0.5)) {
           const side = round.target > 0.5 ? 'MORE than halfway (½)' : 'LESS than halfway (½)';
           diag = `Use ½ as your landmark! Since ${num} is ${round.target > 0.5 ? 'more' : 'less'} than half of ${den}, ${num}/${den} sits ${side} — slide ${dirHint}`;
+        } else if (round.allowSelfPartition && activePartitions === 0 && missCount === 1) {
+          diag = `Try tapping ${den} on the Split bar to cut 0–1 into ${den} equal parts, then hop ${num} jumps — slide ${dirHint}`;
         } else {
           diag = `Cut the 0–1 bar into ${den} equal parts, then hop ${num} parts — slide ${dirHint}`;
         }
+      } else if (round.allowSelfPartition && activePartitions === 0 && missCount === 1) {
+        diag = `Try tapping a number on the Split bar to cut each whole into equal parts — slide ${dirHint}`;
       }
       callbacks.onRetry(diag);
     }

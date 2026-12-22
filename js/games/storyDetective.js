@@ -919,9 +919,15 @@ export function renderRound(container, round, callbacks) {
         if (round.kind === 'inference') {
           const evSpan = card.querySelector(`[data-sidx="${round.evidenceIdx}"]`);
           if (evSpan) evSpan.classList.add('is-clue-nudge');
-          callbacks.onRetry(`Re-read the glowing evidence clue in the case file: ${round.tip}`);
+          callbacks.onRetry(`Not "${opt}" — re-read the glowing clue in the case file: ${round.tip}`);
+        } else if (round.isRootTransfer) {
+          callbacks.onRetry(
+            `Try reading "${opt}" inside the story — does it fit, and which choice uses your Word Builder word part "${round.rootLabel}"?`
+          );
         } else {
-          callbacks.onRetry('Re-read the clue right before and after the blank — which choice fits the story meaning?');
+          callbacks.onRetry(
+            `Try reading "${opt}" inside the blank — does it match what happened right before and after it in the story?`
+          );
         }
       }
     });

@@ -196,8 +196,9 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     runCleanup();
     playCelebrate();
 
-    // Anti-mashing effort guard: forgiving of honest struggle; only blocks blatant blind rapid-clicking
-    const effortVerified = !(totalRapidMashes >= 5 && correct === 0 && attempts >= 3);
+    // Anti-mashing effort guard: forgiving of honest struggle; blocks blatant blind rapid-clicking
+    const cleanRatio = attempts > 0 ? correct / attempts : 1;
+    const effortVerified = !(totalRapidMashes >= 4 && attempts >= 3 && cleanRatio < 0.25);
 
     const dailyIds = dailyGames.map((g) => g.meta.id);
     const {
@@ -614,6 +615,8 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     let roundMissCount = 0;
     let roundRapidMashes = 0;
     let lastRetryTs = 0;
+    let inRetryCooldown = false;
+    let retryCooldownTimer = null;
     const roundStartMs = Date.now();
     const roundSubtype =
       round.subkind ||
@@ -621,6 +624,62 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       round.displayMode ||
       round.kind ||
       (round.signature ? String(round.signature).split(':')[0] : 'default');
+
+    function syncProgressDots() {
+      const dotsHost = container.querySelector('#session-progress-dots');
+      if (dotsHost) {
+        dotsHost.setAttribute('aria-label', `Puzzle ${roundIdx + 1} of ${rounds.length}`);
+        dotsHost.innerHTML = rounds
+          .map(
+            (_, i) =>
+              `<span class="progress-dot ${i < roundIdx ? 'done' : i === roundIdx ? 'current' : ''}"></span>`
+          )
+          .join('');
+      }
+    }
+
+    function clearRetryCooldown() {
+      if (retryCooldownTimer) {
+        clearTimeout(retryCooldownTimer);
+        retryCooldownTimer = null;
+      }
+      inRetryCooldown = false;
+      mountEl.classList.remove('is-retry-cooling');
+    }
+
+    function startRetryCooldown(ms) {
+      clearRetryCooldown();
+      inRetryCooldown = true;
+      mountEl.classList.add('is-retry-cooling');
+      retryCooldownTimer = setTimeout(() => {
+        retryCooldownTimer = null;
+        inRetryCooldown = false;
+        mountEl.classList.remove('is-retry-cooling');
+      }, ms);
+    }
+
+    // Intercept rapid clicks inside #round-mount during the brief reading beat so learners absorb the clue
+    const onMountGuardClick = (e) => {
+      if (!inRetryCooldown) return;
+      // Always allow audio "hear word" helper buttons during the reading beat
+      if (e.target && typeof e.target.closest === 'function' && e.target.closest('.choice-hear-btn, .wb-tile-audio')) {
+        return;
+      }
+      e.stopPropagation();
+      e.preventDefault();
+      roundRapidMashes += 1;
+      totalRapidMashes += 1;
+      const nudgeEl = feedbackSlot.querySelector('.retry-pace-nudge');
+      if (nudgeEl) {
+        nudgeEl.textContent = 'Take a breath and read the clue before tapping again!';
+        nudgeEl.hidden = false;
+      }
+    };
+    mountEl.addEventListener('click', onMountGuardClick, true);
+    activeCleanups.push(() => {
+      clearRetryCooldown();
+      mountEl.removeEventListener('click', onMountGuardClick, true);
+    });
 
     function openWorkedExample() {
       if (usedWorkedExample) return;
@@ -654,16 +713,7 @@ export function runGameSession(container, state, profile, gameMod, options, hand
 
       if (!isCustomFlow && !round.isIsomorphicFollowUp) {
         appendIsomorphicFollowUp();
-        const dotsHost = container.querySelector('#session-progress-dots');
-        if (dotsHost) {
-          dotsHost.setAttribute('aria-label', `Puzzle ${roundIdx + 1} of ${rounds.length}`);
-          dotsHost.innerHTML = rounds
-            .map(
-              (_, i) =>
-                `<span class="progress-dot ${i < roundIdx ? 'done' : i === roundIdx ? 'current' : ''}"></span>`
-            )
-            .join('');
-        }
+        syncProgressDots();
       }
     }
 
@@ -710,6 +760,12 @@ export function runGameSession(container, state, profile, gameMod, options, hand
           return;
         }
         if (/^[1-4]$/.test(e.key) && !nextBtn) {
+          if (inRetryCooldown) {
+            e.preventDefault();
+            roundRapidMashes += 1;
+            totalRapidMashes += 1;
+            return;
+          }
           const btns = Array.from(mountEl.querySelectorAll('.choice-btn'));
           const targetBtn = btns[Number(e.key) - 1];
           if (targetBtn && !targetBtn.disabled) {
@@ -754,6 +810,11 @@ export function runGameSession(container, state, profile, gameMod, options, hand
         }
       },
       onCorrect: (wasCleanFirstTry, message, meta = {}) => {
+        clearRetryCooldown();
+        // Lock sibling choice buttons cleanly once solved
+        mountEl.querySelectorAll('.choice-btn:not(.is-correct)').forEach((btn) => {
+          btn.disabled = true;
+        });
         playCorrect();
         totalAttempts += 1;
         const honestClean = Boolean(wasCleanFirstTry) && !usedWorkedExample;
@@ -896,32 +957,62 @@ export function runGameSession(container, state, profile, gameMod, options, hand
           }
         });
       },
-      onRetry: (message) => {
+      onRetry: (message, opts = {}) => {
         playRetry();
-        recordGameScaffold(gameMod.meta.id, 'retry');
-        const now = Date.now();
-        roundMissCount += 1;
-        if (lastRetryTs > 0 && now - lastRetryTs < 900) {
-          roundRapidMashes += 1;
-          totalRapidMashes += 1;
+        const isValidationNudge = Boolean(opts.skipCooldown);
+        let isRapidRetry = false;
+        let cooldownMs = 0;
+
+        if (!isValidationNudge) {
+          recordGameScaffold(gameMod.meta.id, 'retry');
+          const now = Date.now();
+          roundMissCount += 1;
+          if (lastRetryTs > 0 && now - lastRetryTs < 2000) {
+            isRapidRetry = true;
+            roundRapidMashes += 1;
+            totalRapidMashes += 1;
+          }
+          lastRetryTs = now;
+          cooldownMs = isRapidRetry ? 1800 : roundMissCount >= 2 ? 1400 : 900;
+          startRetryCooldown(cooldownMs);
+
+          // Queue 1 fresh isomorphic follow-up puzzle when solved by elimination (2+ misses or binary miss)
+          if ((roundMissCount >= 2 || opts.forceFollowUp) && !isCustomFlow && !round.isIsomorphicFollowUp) {
+            appendIsomorphicFollowUp();
+            syncProgressDots();
+          }
         }
-        lastRetryTs = now;
 
         const offerWalkthrough = roundMissCount >= 2 && !usedWorkedExample && !isCustomFlow;
         if (offerWalkthrough && tipBtn && !tipBtn.hidden) {
           tipBtn.classList.add('is-nudged');
         }
 
+        const paceNote = isRapidRetry
+          ? 'Slow down and read the clue before tapping again!'
+          : '';
+
         feedbackSlot.innerHTML = `
-          <div class="feedback-banner retry animate-shake">
-            <span>↺ ${escapeHtml(message)}</span>
+          <div class="feedback-banner retry animate-shake" role="status" aria-live="polite">
+            <div class="retry-banner-body">
+              <span>↺ ${escapeHtml(message)}</span>
+              <span class="retry-pace-nudge" ${paceNote ? '' : 'hidden'}>${escapeHtml(paceNote)}</span>
+            </div>
             ${
               offerWalkthrough
                 ? `<button type="button" class="btn btn-secondary inline-walk-btn" id="btn-inline-walk">Show Me How →</button>`
                 : ''
             }
+            ${
+              cooldownMs > 0
+                ? `<span class="retry-cooldown-bar" style="--retry-cool-ms:${cooldownMs}ms;" aria-hidden="true"></span>`
+                : ''
+            }
           </div>
         `;
+        if (profile.readAloud && message && !isValidationNudge) {
+          speakText(message, false);
+        }
         const inlineWalk = feedbackSlot.querySelector('#btn-inline-walk');
         if (inlineWalk) {
           inlineWalk.addEventListener('click', () => {
@@ -932,6 +1023,7 @@ export function runGameSession(container, state, profile, gameMod, options, hand
         }
       },
       clearFeedback: () => {
+        clearRetryCooldown();
         feedbackSlot.innerHTML = '';
       },
       onCustomComplete: (result) => {

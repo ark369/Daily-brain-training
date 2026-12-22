@@ -731,8 +731,19 @@ export function renderRound(container, round, callbacks) {
         });
       } else {
         hadMistake = true;
-        const diffHint = val < round.target ? `too small (${val} < ${round.target})` : `too big (${val} > ${round.target})`;
-        callbacks.onRetry(`That makes ${val}, which is ${diffHint}. Try swapping a card or operator!`);
+        const gap = Math.abs(val - round.target);
+        let msg;
+        if (gap <= 3) {
+          msg = `So close! That makes ${val} — just ${gap} ${val < round.target ? 'below' : 'above'} ${round.target}. Try adjusting one card or operator!`;
+        } else if (round.ops.includes('×') && val < round.target / 2) {
+          msg = `That makes ${val}, much smaller than ${round.target} — try using × to grow closer to the target!`;
+        } else if (round.ops.includes('÷') && val > round.target * 2) {
+          msg = `That makes ${val}, way bigger than ${round.target} — try − or ÷ to bring it down closer!`;
+        } else {
+          const diffHint = val < round.target ? `too small (${val} < ${round.target})` : `too big (${val} > ${round.target})`;
+          msg = `That makes ${val}, which is ${diffHint}. Try swapping a card or operator!`;
+        }
+        callbacks.onRetry(msg);
       }
     });
   }

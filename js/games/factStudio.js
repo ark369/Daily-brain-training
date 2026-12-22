@@ -762,16 +762,17 @@ export function renderRound(container, round, callbacks) {
         } else {
           hadMistake = true;
           callbacks.playRetry();
+          const dirNote = guess < item.answer ? 'try a bit higher' : 'try a bit lower';
           if (!visualActivated && trickBtn) {
             visualActivated = true;
             wTyped = '';
             drawWarmup();
             const mb = root.querySelector('#warmup-msg');
-            if (mb) mb.innerHTML = `<div class="feedback-banner retry">Not ${guess} — try the visual trick! ${item.strategyTip}</div>`;
+            if (mb) mb.innerHTML = `<div class="feedback-banner retry">Not ${guess} (${dirNote}) — try the visual trick! ${item.strategyTip}</div>`;
           } else {
             wTyped = '';
             if (inputEl) inputEl.textContent = '\u00A0';
-            msgBox.innerHTML = `<div class="feedback-banner retry">Not ${guess} — ${item.strategyTip}</div>`;
+            msgBox.innerHTML = `<div class="feedback-banner retry">Not ${guess} (${dirNote}) — ${item.strategyTip}</div>`;
           }
         }
       }
@@ -865,12 +866,42 @@ export function renderRound(container, round, callbacks) {
     });
   }
 
+  function buildFactStrategyNudge(f, guess) {
+    const dir = guess < f.answer ? 'Try a bit higher' : 'Try a bit lower';
+    if (f.op === '+') {
+      if (f.a === f.b) return `${dir} — use doubles: two equal groups of ${f.a}!`;
+      const big = Math.max(f.a, f.b);
+      const small = Math.min(f.a, f.b);
+      if (big < 10 && big + small > 10) {
+        return `${dir} — bridge through 10: take ${10 - big} from ${small} to make 10, then add the leftover!`;
+      }
+      return `${dir} — start from ${big} and add ${small} in friendly chunks (tens, then ones)!`;
+    }
+    if (f.op === '-') {
+      return `${dir} — think addition: ${f.b} plus WHAT equals ${f.a}?`;
+    }
+    if (f.op === 'x') {
+      const hi = Math.max(f.a, f.b);
+      const lo = Math.min(f.a, f.b);
+      if (hi === 9) return `${dir} — think (10 × ${lo}) minus one group of ${lo}!`;
+      if (hi === 4) return `${dir} — double-double: find 2 × ${lo}, then double it!`;
+      if (hi >= 6 && hi <= 8) return `${dir} — split ${hi} into 5 + ${hi - 5}: find (5 × ${lo}) + (${hi - 5} × ${lo})!`;
+      if (hi >= 11) return `${dir} — split ${hi} into 10 + ${hi - 10}: find (10 × ${lo}) + (${hi - 10} × ${lo})!`;
+      return `${dir} — skip-count by ${hi}s, ${lo} times!`;
+    }
+    if (f.op === '/') {
+      return `${dir} — think backwards: ${f.b} times WHAT equals ${f.a}?`;
+    }
+    return `${dir} — break the numbers into friendlier chunks and double-check!`;
+  }
+
   function startFluency() {
     if (finished) return;
     stagePhase = 'fluency';
     fluencyIdx = 0;
     fluencyCorrect = 0;
     fluencyAttempts = 0;
+    let factMissCount = 0;
     secondsLeft = 60;
     typedVal = '';
     pauseLock = false;
@@ -927,6 +958,7 @@ export function renderRound(container, round, callbacks) {
       if (round.scopeKey && f && f.factKey) {
         getRecentSet(recentFluencyMap, round.scopeKey).add(f.factKey);
       }
+      factMissCount = 0;
       typedVal = '';
       itemStartTs = performance.now();
       eqEl.textContent = f.equation;
@@ -941,30 +973,25 @@ export function renderRound(container, round, callbacks) {
       const f = currentFact();
       const guess = Number(typedVal);
       const elapsed = performance.now() - itemStartTs;
-      fluencyAttempts += 1;
-
       const isRight = guess === f.answer;
-      if (callbacks.profile) {
-        recordFactAttempt(callbacks.profile, f.factKey, isRight, elapsed, getTodayKey(), {
-          isUntimed: !dynamicUseTimedSprint,
-        });
-      }
 
-      if (isRight) {
-        fluencyCorrect += 1;
-        callbacks.playCorrect();
-        fbEl.innerHTML = `<div class="feedback-banner correct" style="padding:6px 14px;">Nice! ${f.equation.replace('?', f.answer)}</div>`;
-        if (scoreLbl) scoreLbl.textContent = `Accurate: ${fluencyCorrect}`;
-        fluencyIdx += 1;
-        if (!dynamicUseTimedSprint && fluencyIdx >= untimedTarget) {
-          stepTimeoutId = setTimeout(finishWholeGame, 450);
-          return;
+      if (dynamicUseTimedSprint) {
+        fluencyAttempts += 1;
+        if (callbacks.profile) {
+          recordFactAttempt(callbacks.profile, f.factKey, isRight, elapsed, getTodayKey(), {
+            isUntimed: false,
+          });
         }
-        showCurrentFact();
-      } else {
-        callbacks.playRetry();
-        fbEl.innerHTML = `<div class="feedback-banner retry" style="padding:6px 14px;">Remember: <strong>${f.equation.replace('?', f.answer)}</strong> (we'll review this one tomorrow!)</div>`;
-        if (dynamicUseTimedSprint) {
+        if (isRight) {
+          fluencyCorrect += 1;
+          callbacks.playCorrect();
+          fbEl.innerHTML = `<div class="feedback-banner correct" style="padding:6px 14px;">Nice! ${f.equation.replace('?', f.answer)}</div>`;
+          if (scoreLbl) scoreLbl.textContent = `Accurate: ${fluencyCorrect}`;
+          fluencyIdx += 1;
+          showCurrentFact();
+        } else {
+          callbacks.playRetry();
+          fbEl.innerHTML = `<div class="feedback-banner retry" style="padding:6px 14px;">Remember: <strong>${f.equation.replace('?', f.answer)}</strong> (we'll review this one tomorrow!)</div>`;
           // 1.4s corrective encoding pause so the brain actually encodes the correct pair!
           pauseLock = true;
           eqEl.textContent = f.equation.replace('?', String(f.answer));
@@ -974,11 +1001,56 @@ export function renderRound(container, round, callbacks) {
             fluencyIdx += 1;
             showCurrentFact();
           }, 1400);
-        } else {
-          // Untimed: let the child type the right answer once to reinforce encoding
-          typedVal = '';
-          inputEl.textContent = '\u00A0';
         }
+        return;
+      }
+
+      // UNTIMED MASTERY PRACTICE (IES Rec. 6):
+      // - 1st miss: non-spoiler strategy coaching + brief pause (NO immediate answer reveal!)
+      // - 2nd+ miss: reveal worked fact so learner encodes it once without getting stuck
+      // - Only first-try clean answers count as verified accurate (prevents copy-typing from verifying a missed fact!)
+      if (isRight) {
+        const wasClean = factMissCount === 0;
+        if (wasClean) {
+          fluencyAttempts += 1;
+          fluencyCorrect += 1;
+          if (callbacks.profile) {
+            recordFactAttempt(callbacks.profile, f.factKey, true, elapsed, getTodayKey(), {
+              isUntimed: true,
+            });
+          }
+        }
+        callbacks.playCorrect();
+        fbEl.innerHTML = wasClean
+          ? `<div class="feedback-banner correct" style="padding:6px 14px;">Nice! ${f.equation.replace('?', f.answer)}</div>`
+          : `<div class="feedback-banner correct" style="padding:6px 14px;">Got it! ${f.equation.replace('?', f.answer)} — we'll check this one again tomorrow!</div>`;
+        fluencyIdx += 1;
+        if (fluencyIdx >= untimedTarget) {
+          stepTimeoutId = setTimeout(finishWholeGame, 450);
+          return;
+        }
+        showCurrentFact();
+      } else {
+        factMissCount += 1;
+        callbacks.playRetry();
+        if (factMissCount === 1) {
+          fluencyAttempts += 1;
+          if (callbacks.profile) {
+            recordFactAttempt(callbacks.profile, f.factKey, false, elapsed, getTodayKey(), {
+              isUntimed: true,
+            });
+          }
+          fbEl.innerHTML = `<div class="feedback-banner retry" style="padding:6px 14px;">Not ${guess} — ${buildFactStrategyNudge(f, guess)}</div>`;
+        } else {
+          fbEl.innerHTML = `<div class="feedback-banner retry" style="padding:6px 14px;">Here's the fact: <strong>${f.equation.replace('?', f.answer)}</strong> — type ${f.answer} once to lock it in!</div>`;
+        }
+        typedVal = '';
+        inputEl.textContent = '\u00A0';
+        pauseLock = true;
+        stepTimeoutId = setTimeout(() => {
+          if (finished) return;
+          pauseLock = false;
+        }, 750);
       }
     }
 

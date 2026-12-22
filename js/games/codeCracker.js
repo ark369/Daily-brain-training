@@ -402,7 +402,7 @@ export function renderRound(container, round, callbacks) {
     if (targetIdx === -1) return;
 
     if (!round.allowDuplicates && draft.includes(tokId)) {
-      callbacks.onRetry('Each icon can only appear ONCE in this tier — pick a different icon!');
+      callbacks.onRetry('Each icon can only appear ONCE in this tier — pick a different icon!', { skipCooldown: true });
       return;
     }
 
