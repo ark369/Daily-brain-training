@@ -14,7 +14,7 @@ import { GAMES } from './games/index.js';
 
 export const TELEMETRY_STORAGE_KEY = 'daily_thinking_studio_telemetry_v1';
 export const FEEDBACK_TOKEN_PREFIX = 'DTS-FB1:';
-export const APP_TELEMETRY_VERSION = 'v24';
+export const APP_TELEMETRY_VERSION = 'v25';
 
 const MAX_DECOMPRESSED_BYTES = 128 * 1024;
 const MAX_ERRORS = 12;
@@ -443,9 +443,10 @@ function medianOf(nums) {
  * Build a strictly anonymized snapshot object from local AppState + telemetry.
  * Strips all child names, avatars, profile IDs, and calendar dates.
  */
-export function buildFeedbackSnapshot(state, { note = '', telemetry = null } = {}) {
+export function buildFeedbackSnapshot(state, { note = '', telemetry = null, gamesList = GAMES } = {}) {
   const tel = sanitizeTelemetry(telemetry || loadTelemetry());
   const profiles = Array.isArray(state?.profiles) ? state.profiles : [];
+  const validGameIds = new Set(gamesList.map((g) => g.meta.id));
 
   const learners = [];
   const calMap = new Map(); // `${gameId}|${tier}` -> { g, t, total, ok, tip, times[], ratings[] }
@@ -475,10 +476,11 @@ export function buildFeedbackSnapshot(state, { note = '', telemetry = null } = {
       ]);
     }
 
-    // Aggregate per-(game, tier) and per-subtype calibration from roundHistory
+    // Aggregate per-(game, tier) and per-subtype calibration from roundHistory (active games only)
     for (const row of rounds) {
       if (!row || typeof row.g !== 'string') continue;
       const g = row.g.slice(0, 32);
+      if (!validGameIds.has(g)) continue;
       const t = Math.max(1, Math.min(4, Math.round(Number(row.t) || 1)));
       const s = String(row.s || 'default').slice(0, 24);
       const cKey = `${g}|${t}`;
@@ -503,7 +505,7 @@ export function buildFeedbackSnapshot(state, { note = '', telemetry = null } = {
 
     // Attach current adaptive ratings into matching (game, tier) buckets
     for (const [gid, sk] of safeEntries(p.gameSkills)) {
-      if (!sk || typeof sk !== 'object' || !(sk.roundsLogged > 0)) continue;
+      if (!validGameIds.has(gid) || !sk || typeof sk !== 'object' || !(sk.roundsLogged > 0)) continue;
       const rating = Math.max(1, Math.min(4.95, Number(sk.rating) || 1));
       const t = Math.max(1, Math.min(4, Math.floor(rating)));
       const cKey = `${gid}|${t}`;
@@ -514,9 +516,10 @@ export function buildFeedbackSnapshot(state, { note = '', telemetry = null } = {
     }
   }
 
-  // Pack sparse game telemetry
+  // Pack sparse game telemetry (active games only)
   const gamesPacked = {};
   for (const [gid, b] of safeEntries(tel.games)) {
+    if (!validGameIds.has(gid)) continue;
     const sum = b.st + b.co + b.ab + b.ti + b.wk + b.rs + b.rm + b.rt + b.rg + b.rx;
     if (sum <= 0) continue;
     const tuple = [b.st, b.co, b.ab, b.dm, b.bm, b.fp, b.ti, b.wk, b.rs, b.rm, b.rt, b.rg, b.rx];
@@ -924,6 +927,7 @@ export function aggregateFeedbackSnapshots(decodedList, gamesList = GAMES) {
     }
 
     for (const [gid, b] of Object.entries(snap.games || {})) {
+      if (!gameMetaMap.has(gid)) continue;
       const g = getOrInitGame(gid);
       g.started += b.st || 0;
       g.completed += b.co || 0;
@@ -944,6 +948,7 @@ export function aggregateFeedbackSnapshots(decodedList, gamesList = GAMES) {
     }
 
     for (const c of snap.cal || []) {
+      if (!gameMetaMap.has(c.gameId)) continue;
       const g = getOrInitGame(c.gameId);
       g.rounds += c.total || 0;
       g.firstTryOk += c.ok || 0;
@@ -959,6 +964,7 @@ export function aggregateFeedbackSnapshots(decodedList, gamesList = GAMES) {
     }
 
     for (const s of snap.sub || []) {
+      if (!gameMetaMap.has(s.gameId)) continue;
       const key = `${s.gameId}|${s.tier}|${s.subtype}`;
       if (!subAgg.has(key)) {
         const meta = gameMetaMap.get(s.gameId);
@@ -1001,11 +1007,12 @@ export function aggregateFeedbackSnapshots(decodedList, gamesList = GAMES) {
 
   const gameRows = [];
   for (const g of gameAgg.values()) {
+    const effectiveTips = Math.max(g.tips, g.calTips);
     totalSessionsStarted += g.started;
     totalSessionsCompleted += g.completed;
     totalSessionsAbandoned += g.abandoned;
     totalRounds += g.rounds;
-    totalTips += g.tips;
+    totalTips += effectiveTips;
     totalWorked += g.worked;
     totalReflectGood += g.reflectGood;
     totalReflectGuess += g.reflectGuess;
@@ -1047,6 +1054,7 @@ export function aggregateFeedbackSnapshots(decodedList, gamesList = GAMES) {
 
     gameRows.push({
       ...g,
+      tips: effectiveTips,
       completionPct,
       abandonPct,
       firstTryPct,

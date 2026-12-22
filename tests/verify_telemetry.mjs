@@ -260,4 +260,51 @@ await check('Security guards reject decompression bombs and strip prototype-poll
   assert.equal(clean.feat.opens, 3);
 });
 
+await check('Filters retired game IDs (e.g. rule-switcher) and surfaces historical roundHistory tip counts', async () => {
+  window.localStorage.clear();
+  clearTelemetry();
+  const st = loadState();
+  const kid = st.profiles[1];
+  // Historical pre-v24 rounds (zero live telemetry session starts) + a retired game entry
+  for (let i = 0; i < 3; i++) {
+    recordRoundTelemetry(st, kid.id, {
+      gameId: 'rule-switcher',
+      tier: 2,
+      subtype: 'function-machine',
+      firstTry: false,
+      timeMs: 12000,
+      usedTip: true,
+      todayKey: '2026-12-10',
+    });
+    recordRoundTelemetry(st, kid.id, {
+      gameId: 'word-groups',
+      tier: 2,
+      subtype: 'word-groups',
+      firstTry: i === 0,
+      timeMs: 19000,
+      usedTip: i > 0,
+      todayKey: '2026-12-20',
+    });
+  }
+
+  const packed = buildFeedbackSnapshot(st);
+  const tok = await encodeFeedbackSnapshot(packed);
+  const decoded = await decodeFeedbackToken(tok);
+  assert.equal(decoded.cal.some((c) => c.gameId === 'rule-switcher'), false, 'Retired game must be excluded on build');
+  assert.equal(decoded.sub.some((s) => s.gameId === 'rule-switcher'), false, 'Retired game subtypes must be excluded on build');
+
+  // Even if an older pre-v25 snapshot already contained rule-switcher, aggregation must filter it out
+  decoded.cal.push({ gameId: 'rule-switcher', tier: 2, total: 5, ok: 3, tip: 0, medianSec: 14.5, avgRating: null });
+  decoded.sub.push({ gameId: 'rule-switcher', tier: 2, subtype: 'function-machine', total: 2, ok: 1, medianSec: 19.3 });
+
+  const agg = aggregateFeedbackSnapshots([decoded], GAMES);
+  assert.equal(agg.gameRows.some((r) => r.gameId === 'rule-switcher'), false, 'Retired game must be excluded in aggregation');
+  assert.equal(agg.trickySubtypes.some((s) => s.gameId === 'rule-switcher'), false, 'Retired subtypes must be excluded in aggregation');
+
+  const wgRow = agg.gameRows.find((r) => r.gameId === 'word-groups');
+  assert.ok(wgRow);
+  assert.equal(wgRow.tips, 2, 'Historical roundHistory tip counts should surface in aggregated game row');
+  assert.equal(agg.totalTips, 2, 'Historical roundHistory tip counts should surface in totalTips');
+});
+
 console.log(`ALL ${passed} TELEMETRY & FEEDBACK SNAPSHOT CHECKS PASSED!`);
