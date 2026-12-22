@@ -10,22 +10,22 @@
 const SUBTYPE_INTERVALS = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30 };
 
 export const GAME_PROFILES = {
-  'cube-architect':   { pillar: 'visualize', weight: 'light',  mins: 2.0 },
-  'shape-shifter':    { pillar: 'visualize', weight: 'medium', mins: 2.5 },
-  'shape-composer':   { pillar: 'visualize', weight: 'medium', mins: 2.5 },
-  'track-beam-lab':   { pillar: 'visualize', weight: 'heavy',  mins: 3.2 },
-  'number-line':      { pillar: 'compute',   weight: 'medium', mins: 2.5 },
+  'cube-architect':   { pillar: 'visualize', weight: 'light',  mins: 1.2 },
+  'shape-shifter':    { pillar: 'visualize', weight: 'light',  mins: 1.2 },
+  'shape-composer':   { pillar: 'visualize', weight: 'medium', mins: 2.0 },
+  'track-beam-lab':   { pillar: 'visualize', weight: 'light',  mins: 1.2 },
+  'number-line':      { pillar: 'compute',   weight: 'medium', mins: 1.5 },
   'fact-studio':      { pillar: 'compute',   weight: 'light',  mins: 2.0 },
-  'target-forge':     { pillar: 'compute',   weight: 'medium', mins: 2.5 },
-  'cage-math':        { pillar: 'compute',   weight: 'heavy',  mins: 3.5 },
-  'balance-lab':      { pillar: 'analyze',   weight: 'light',  mins: 2.0 },
-  'clue-grid':        { pillar: 'analyze',   weight: 'medium', mins: 2.8 },
-  'traffic-jam':      { pillar: 'analyze',   weight: 'heavy',  mins: 3.2 },
-  'code-cracker':     { pillar: 'analyze',   weight: 'heavy',  mins: 3.2 },
-  'word-builder':     { pillar: 'wordcraft', weight: 'light',  mins: 2.0 },
-  'word-connections': { pillar: 'wordcraft', weight: 'light',  mins: 2.0 },
-  'story-detective':  { pillar: 'wordcraft', weight: 'light',  mins: 2.2 },
-  'word-groups':      { pillar: 'wordcraft', weight: 'heavy',  mins: 3.2 },
+  'target-forge':     { pillar: 'compute',   weight: 'medium', mins: 2.4 },
+  'cage-math':        { pillar: 'compute',   weight: 'heavy',  mins: 2.8 },
+  'balance-lab':      { pillar: 'analyze',   weight: 'light',  mins: 1.5 },
+  'clue-grid':        { pillar: 'analyze',   weight: 'medium', mins: 2.2 },
+  'traffic-jam':      { pillar: 'analyze',   weight: 'medium', mins: 1.6 },
+  'code-cracker':     { pillar: 'analyze',   weight: 'heavy',  mins: 2.8 },
+  'word-builder':     { pillar: 'wordcraft', weight: 'light',  mins: 1.0 },
+  'word-connections': { pillar: 'wordcraft', weight: 'light',  mins: 1.0 },
+  'story-detective':  { pillar: 'wordcraft', weight: 'medium', mins: 1.8 },
+  'word-groups':      { pillar: 'wordcraft', weight: 'heavy',  mins: 2.6 },
 };
 
 const COACHING_PROMPTS = {

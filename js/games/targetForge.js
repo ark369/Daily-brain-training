@@ -330,20 +330,18 @@ export function generateSession(tier = 1, profile = null, skill = null) {
 
   const blueprints = {
     1: [makeBondRound, makeBondRound, makeBondRound, makeBondRound, makeBondRound],
-    2: [makeAddSubRound, makeAddSubRound, makeAddSubRound, makeAddSubRound, makeAddSubRound],
+    2: [makeAddSubRound, makeAddSubRound, makeAddSubRound, makeAddSubRound],
     3: [
       makeFactorRound,
       () => makeThreeCardRound(3),
       makeFactorRound,
-      () => makeThreeCardRound(3),
       () => (subStage >= 3 && !isRescue ? makeThreeCardRound(4, 'mulAddSub') : makeThreeCardRound(3)),
     ],
     4: [
       () => makeThreeCardRound(4, 'mulAddSub'),
       () => makeThreeCardRound(4, 'divThenMul'),
-      () => makeThreeCardRound(4, 'addThenMul'),
+      () => makeThreeCardRound(4, Math.random() < 0.5 ? 'addThenMul' : 'subThenMul'),
       () => makeThreeCardRound(4, Math.random() < 0.55 ? 'divThenAdd' : 'mulThenDiv'),
-      () => makeThreeCardRound(4, 'subThenMul'),
     ],
   };
 

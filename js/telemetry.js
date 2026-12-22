@@ -14,7 +14,7 @@ import { GAMES } from './games/index.js';
 
 export const TELEMETRY_STORAGE_KEY = 'daily_thinking_studio_telemetry_v1';
 export const FEEDBACK_TOKEN_PREFIX = 'DTS-FB1:';
-export const APP_TELEMETRY_VERSION = 'v26';
+export const APP_TELEMETRY_VERSION = 'v27';
 
 const MAX_DECOMPRESSED_BYTES = 128 * 1024;
 const MAX_ERRORS = 12;

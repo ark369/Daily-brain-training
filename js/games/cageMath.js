@@ -394,10 +394,10 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   const isRescue = Boolean(skill?.isRescue);
 
   const sizesByTier = {
-    1: subStage >= 3 && !isRescue ? [3, 3, 4] : [3, 3, 3],
-    2: isRescue ? [3, 3, 3] : subStage >= 3 ? [3, 4, 4] : [3, 3, 4],
-    3: isRescue ? [3, 4, 4] : subStage >= 3 ? [4, 4, 5] : [4, 4, 4],
-    4: isRescue ? [4, 4, 5] : [4, 5],
+    1: subStage >= 3 && !isRescue ? [3, 4] : [3, 3],
+    2: isRescue ? [3, 3] : subStage >= 3 ? [4, 4] : [3, 4],
+    3: isRescue ? [3, 4] : [4, 4],
+    4: isRescue ? [4] : [5],
   };
 
   const sizes = sizesByTier[tier] || sizesByTier[4];

@@ -986,6 +986,10 @@ check('All 5 new games avoid back-to-back repeats and sustain high multi-week un
         const expectedLen = tier === 1 ? 2 : 1;
         assert.equal(s1.length, expectedLen, `code-cracker T${tier} should generate ${expectedLen} round(s)`);
       }
+      if (id === 'cage-math') {
+        const expectedLen = tier === 4 ? 1 : 2;
+        assert.equal(s1.length, expectedLen, `cage-math T${tier} should generate ${expectedLen} round(s)`);
+      }
 
       // Simulate 6 more sessions (~1 month of Daily Mix appearances) and verify rich diversity
       const seen = new Set([...s1.map((r) => r.signature), ...s2.map((r) => r.signature)]);
@@ -993,7 +997,11 @@ check('All 5 new games avoid back-to-back repeats and sustain high multi-week un
         for (const r of mod.generateSession(tier, profile)) seen.add(r.signature);
       }
       const minExpectedUnique =
-        id === 'word-groups' ? 16 : id === 'code-cracker' && tier >= 2 ? 8 : 14;
+        id === 'word-groups'
+          ? 16
+          : (id === 'code-cracker' && tier >= 2) || (id === 'cage-math' && tier === 4)
+            ? 8
+            : 14;
       assert.ok(
         seen.size >= minExpectedUnique,
         `${id} T${tier} longevity too narrow: only ${seen.size} unique puzzles over 8 plays`
@@ -1216,7 +1224,7 @@ check('Target Forge Tier 4 enforces exact integer division and serves division-c
   let sawDivSolution = false;
   for (let run = 0; run < 10; run++) {
     const rounds = tfMod.generateSession(4, null);
-    assert.equal(rounds.length, 5);
+    assert.equal(rounds.length, 4);
     for (const r of rounds) {
       assert.deepEqual(r.ops, ['+', '−', '×', '÷']);
       if (r.sampleSolution && r.sampleSolution.includes('÷')) sawDivSolution = true;

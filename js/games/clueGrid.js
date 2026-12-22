@@ -273,8 +273,9 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   const rounds = [];
   const subStage = skill?.subStage || 1;
   const isRescue = Boolean(skill?.isRescue);
+  const roundCount = Number(tier) >= 3 ? 2 : 3;
 
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < roundCount; i++) {
     let chosen = null;
     let fallback = null;
     for (let a = 0; a < 18; a++) {
