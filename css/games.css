@@ -849,7 +849,7 @@
   flex-wrap: wrap;
 }
 
-/* ---------- Game 6: Rule Switcher ---------- */
+/* ---------- Balance Lab: Function Machine ---------- */
 .fm-card {
   width: 100%;
   max-width: 440px;
@@ -971,81 +971,6 @@
   font-family: var(--font-display);
   font-weight: 700;
   color: var(--ink-muted);
-}
-
-.rule-banner {
-  padding: 10px 22px;
-  border-radius: 22px;
-  background: var(--analyze-soft);
-  border: 2px solid var(--analyze);
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--warm-hint-ink);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  max-width: 100%;
-  gap: 8px;
-}
-
-.rule-banner.switched {
-  animation: popIn 320ms var(--ease-spring);
-  background: var(--compute-soft);
-  border-color: var(--compute);
-  color: var(--compute-dark);
-}
-
-.token-card {
-  width: 148px;
-  height: 148px;
-  border-radius: var(--radius-lg);
-  background: var(--surface-card);
-  border: 2.5px solid var(--ink-primary);
-  box-shadow: 0 6px 0 var(--border-soft);
-  display: grid;
-  place-items: center;
-  padding: 12px;
-}
-
-.pattern-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.pattern-tile {
-  width: 72px;
-  height: 72px;
-  border-radius: 14px;
-  background: var(--surface-card);
-  border: 2px solid var(--border-soft);
-  display: grid;
-  place-items: center;
-}
-
-.pattern-tile.mystery {
-  border-style: dashed;
-  border-color: var(--analyze-dark);
-  background: var(--analyze-soft);
-  font-family: var(--font-display);
-  font-size: 1.8rem;
-  font-weight: 700;
-  color: var(--analyze-dark);
-}
-
-.pattern-matrix {
-  display: grid;
-  grid-template-columns: repeat(3, 72px);
-  gap: 8px;
-  padding: 12px;
-  background: var(--surface-subtle);
-  border-radius: var(--radius-md);
-  border: 1.5px solid var(--border-soft);
 }
 
 /* ---------- Game 7 & 8: WordCraft ---------- */
@@ -2255,15 +2180,6 @@
   .mirror-cell {
     width: 38px;
     height: 38px;
-  }
-
-  .pattern-tile {
-    width: 58px;
-    height: 58px;
-  }
-
-  .pattern-matrix {
-    grid-template-columns: repeat(3, 58px);
   }
 
   .analogy-row {

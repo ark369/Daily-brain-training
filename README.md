@@ -33,8 +33,10 @@ Because this is a zero-build static ES-module web app, serve the folder with any
 python3 -m http.server 8000
 ```
 
-Run the automated generator & spaced-retrieval test suite:
+Run the full zero-dependency verification suite (syntax, PWA/registry integrity, generators, sync/QR, and headless UI smoke/leak checks):
 
 ```bash
-node tests/verify_generators.mjs
+npm test
+# or directly:
+node tests/run_all.mjs
 ```

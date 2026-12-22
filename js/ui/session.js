@@ -136,7 +136,7 @@ export function runGameSession(container, state, profile, gameMod, options, hand
   let reflectionShown = false;
   let sessionTeachBack = '';
   let sessionCrossedUp = false;
-  let activeCleanup = null;
+  let activeCleanups = [];
   let sessionKeyHandler = null;
 
   function runCleanup() {
@@ -145,9 +145,16 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       window.removeEventListener('keydown', sessionKeyHandler);
       sessionKeyHandler = null;
     }
-    if (activeCleanup) {
-      activeCleanup();
-      activeCleanup = null;
+    if (activeCleanups.length > 0) {
+      const fns = activeCleanups;
+      activeCleanups = [];
+      for (const fn of fns) {
+        try {
+          fn();
+        } catch {
+          // ensure one failing cleanup never blocks subsequent teardowns
+        }
+      }
     }
   }
 
@@ -690,7 +697,7 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       playSwitch,
       speakRule: (txt) => speakText(txt, false),
       registerCleanup: (fn) => {
-        activeCleanup = fn;
+        if (typeof fn === 'function') activeCleanups.push(fn);
       },
       setPrompt: (newPrompt, newTip, newSpeak) => {
         promptEl.textContent = newPrompt;

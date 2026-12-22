@@ -212,9 +212,12 @@ export function openSyncModal(modalRoot, state, activeProfile, handlers) {
   let importOpen = false;
   let pasteError = '';
 
+  let closed = false;
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   function close() {
+    closed = true;
+    renderSeq += 1;
     window.removeEventListener('keydown', onKey);
     modalRoot.innerHTML = '';
   }
@@ -232,7 +235,7 @@ export function openSyncModal(modalRoot, state, activeProfile, handlers) {
         profileId: activeProfile.id,
         includeTelemetry: false,
       });
-      if (seq !== renderSeq) return;
+      if (closed || seq !== renderSeq) return;
       const url = buildSyncUrl(token);
       currentToken = token;
       currentUrl = url;
@@ -252,10 +255,11 @@ export function openSyncModal(modalRoot, state, activeProfile, handlers) {
         qrTooLarge = true;
       }
     } catch {
-      if (seq !== renderSeq) return;
+      if (closed || seq !== renderSeq) return;
       qrSvgHtml = '';
       qrTooLarge = true;
     }
+    if (closed || seq !== renderSeq) return;
     render();
   }
 

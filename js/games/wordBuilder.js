@@ -766,8 +766,15 @@ function renderTileAssemblyRound(container, round, callbacks) {
   let solved = false;
   let hadMistake = false;
   let stagedTile = null;
+  let activeDragCleanup = null;
   const wrongTiles = new Set();
   const showAudio = Boolean(round.tier === 1 || callbacks.profile?.readAloud);
+
+  if (callbacks.registerCleanup) {
+    callbacks.registerCleanup(() => {
+      if (activeDragCleanup) activeDragCleanup();
+    });
+  }
 
   const wrap = document.createElement('div');
   wrap.className = 'wb-wrap';
@@ -899,8 +906,12 @@ function renderTileAssemblyRound(container, round, callbacks) {
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
           window.removeEventListener('pointercancel', onUp);
-          if (ghost) ghost.remove();
+          if (ghost) {
+            ghost.remove();
+            ghost = null;
+          }
           dropSlot?.classList.remove('is-drop-hover');
+          if (activeDragCleanup === cleanupDrag) activeDragCleanup = null;
         };
 
         const onUp = (ev) => {
@@ -927,6 +938,8 @@ function renderTileAssemblyRound(container, round, callbacks) {
           }
         };
 
+        if (activeDragCleanup) activeDragCleanup();
+        activeDragCleanup = cleanupDrag;
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
         window.addEventListener('pointercancel', onUp);

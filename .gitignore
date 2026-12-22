@@ -1,0 +1,14 @@
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Accidental local tooling / logs (repo is zero-dependency)
+node_modules/
+npm-debug.log*
+*.log
+.env
+.env.*

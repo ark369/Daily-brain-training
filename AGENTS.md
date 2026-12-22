@@ -1,0 +1,78 @@
+# Daily Thinking Studio — AI Agent Guide
+
+Daily Thinking Studio is a **zero-build, zero-dependency, offline-first static ES-module PWA** for kids ages 5–11+ across 4 cognitive pillars and 16 mini-games.
+
+## Architecture & Constraints
+
+- **No bundler, no transpiler, no `node_modules`**: Browser loads native ES modules starting at `index.html` → `js/main.js`. Keep `package.json` dependency-free (`dependencies` and `devDependencies` must remain empty).
+- **100% local & privacy-first**: All persistence lives in browser `localStorage` (`js/storage.js`) and local `#sync=` URL fragments / QR codes (`js/sync.js`, `js/qr.js`). Never introduce external analytics, trackers, or backend calls.
+- **Node 22+ native ESM**: `package.json` sets `"type": "module"` so all tests run directly with Node 22 without build steps.
+
+## Repository Map
+
+| Path | Responsibility |
+| :--- | :--- |
+| `index.html` | App shell, topbar controls, `#app-main`, `#modal-root`, `#toast-root` |
+| `sw.js` | Offline-first network-first Service Worker & explicit `APP_SHELL` precache list |
+| `manifest.webmanifest` | PWA metadata and icon manifest |
+| `css/tokens.css` | Design tokens (`--bg-canvas`, pillar HSL palettes, radii, spacing, motion) |
+| `css/base.css` | App shell, Home screen, calendar/shelf, Parent Corner, Sync modal, Lab View |
+| `css/games.css` | Session stage, strategy drawer, celebration card, and all 16 games' styles |
+| `js/main.js` | Top-level router (`home` \| `session`), topbar audio/parent-gate, `#sync=` hash listener |
+| `js/storage.js` | `localStorage` schema (v2), profile CRUD, migrations, spaced-retrieval history, backup JSON |
+| `js/adaptive.js` | Closed-loop skill engine (`1.00–4.95`), `GAME_PROFILES`, `COACHING_PROMPTS`, rescue hysteresis |
+| `js/daily.js` | Learner-aware Daily Mix (1/pillar, duration-capped ≤2 Heavy) & Bonus Mix scheduler |
+| `js/sync.js` & `js/qr.js` | CRDT-lite multi-device merge, compact gzip+base64url `#sync=` codec, pure-JS QR SVG generator |
+| `js/avatars.js` | Animal avatars, `UI_ICONS`, `PILLAR_ICONS`, `GAME_ICONS`, Studio Shelf keepsakes, badges |
+| `js/audio.js` | Web Audio marimba chimes + Web Speech read-aloud helper |
+| `js/ui/` | `home.js`, `session.js` (round loop, 2-step scaffolding, reflection, celebration), `parent.js`, `syncModal.js` |
+| `js/games/index.js` | Central registry (`PILLARS`, `GAMES`, `getGameById`) — 4 pillars × 4 games = 16 games |
+| `js/games/utils.js` | `randInt`, `pickOne`, `shuffle`, `pickMany`, `makeNumericChoices`, `escapeHtml` |
+| `js/games/*.js` | 16 self-contained mini-game modules (see contract below) |
+| `tests/` | `run_all.mjs` (unified runner), `verify_app_integrity.mjs`, `verify_generators.mjs`, `verify_sync_merge.mjs`, `verify_ui_smoke.mjs` |
+
+## Mini-Game Module Contract
+
+Every module in `js/games/*.js` (except `index.js` and `utils.js`) exports:
+
+- `meta`: `{ id, title, pillar, pillarLabel, shortDesc, scienceNote, timed }` (`pillar` ∈ `visualize | compute | analyze | wordcraft`).
+- `generateSession(tier, profile, skill)`: Returns an array of round objects. Every round MUST have non-empty `prompt` and `strategyTip` strings (never containing `"undefined"` or `"NaN"`).
+- `renderRound(container, round, callbacks)`: Mounts interactive UI into `container`. Available `callbacks`:
+  `profile`, `skill`, `playClick`, `playCorrect`, `playRetry`, `playSwitch`, `speakRule`, `registerCleanup`, `setPrompt`, `onCorrect(wasCleanFirstTry, message, meta)`, `onRetry(message)`, `clearFeedback`, `onCustomComplete(result)`.
+- `renderWorkedExample(container, round)` *(optional)*: Custom visual step-by-step walkthrough inside the "Show Me How →" drawer (falls back to `round.workedSteps` or `round.strategyTip`).
+- **Custom-flow exception**: `fact-studio` returns a single round with `kind: 'fact-studio-flow'` and finishes via `callbacks.onCustomComplete({ correct, attempts, masteryNote, teachBack, qualityAvg })`.
+
+## Cross-File Invariants (Do Not Break)
+
+1. **Service Worker Cache Sync**: Whenever you add, remove, or rename any file under `js/`, `css/`, or `assets/`, update `APP_SHELL` in `sw.js`. Whenever you modify any cached runtime file, bump `CACHE_NAME` (`dts-shell-v<N>`) in `sw.js`.
+2. **4-Way Game Registry Sync**: Every game must exist consistently in:
+   - `js/games/index.js` (`GAMES`)
+   - `js/adaptive.js` (`GAME_PROFILES` & `COACHING_PROMPTS`)
+   - `js/avatars.js` (`GAME_ICONS`)
+   - `sw.js` (`APP_SHELL`)
+3. **State & Sync Parity**: Whenever you add or change persisted fields on a profile or root state in `js/storage.js`, also update `hydrateState`, `exportStateJson`/`importStateJson`, and `js/sync.js` (compact codec, `mergeProfiles`, `summarizeMergeDelta`).
+4. **Composable Cleanup & Zero Leaks**: Register EVERY `window`/`document` listener, `setTimeout`/`setInterval`, and floating drag ghost via `callbacks.registerCleanup(fn)` (composable array in `js/ui/session.js`). Never leave global listeners attached after a round or modal closes.
+5. **HTML Escaping**: Always wrap dynamic or profile-derived text (e.g., `profile.name`, clues, prompts, user-imported data) with `escapeHtml()` before interpolating into `innerHTML`.
+
+## Pedagogical, UX & Cross-Browser Rules
+
+- **Zero Spoiler Tips**: `strategyTip` must guide strategy without leaking exact numeric answers (`= <answer>`) or Function Machine rules (`ruleLabel`). Verified in CI.
+- **IES Rec. 6 Fluency Gate**: Keep all spatial, logic, word, and Tier 1 games untimed. In `factStudio.js`, never unlock the 60s sprint until `>= 10` untimed verified facts exist (and keep untimed when `profile.calmMode` is ON).
+- **Non-Punitive Motivation**: No resetting streak counters, harsh error buzzers, or red error-grade dashboards.
+- **iPad Safari / WebKit Grid Gotcha**: Avoid `aspect-ratio: 1 / 1` directly on CSS Grid `<button>` cells containing `<svg>` (WebKit stretches row tracks and creates huge vertical gaps). Instead, use a square wrapper (`::before { content: ''; display: block; padding-top: 100%; }`), an absolutely positioned grid board (`inset: 0; width: 100%; height: 100%`), and cells with `min-width: 0; min-height: 0; font-size: 0; line-height: 0;` + absolutely positioned `<svg>` (see `.tbl-stage` / `.tbl-board` / `.tbl-cell` in `css/games.css`).
+
+## Verification & Workspace Skills
+
+Always run the full verification suite before concluding changes:
+
+```bash
+npm test
+# equivalent to: node tests/run_all.mjs
+```
+
+Individual suites: `npm run test:integrity`, `npm run test:generators`, `npm run test:sync`, `npm run test:ui`. Local preview server: `python3 -m http.server 8000`.
+
+Specialized workspace runbooks live in `.agents/skills/`:
+- `edit-game`: Checklist + CSS line-number map (`references/css-map.md`) for editing/adding games.
+- `state-and-sync`: Procedure for evolving `localStorage` state and CRDT-lite multi-device sync.
+- `verify-app`: End-to-end automated + browser visual verification across desktop, iPad, and mobile viewports.

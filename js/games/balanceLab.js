@@ -922,6 +922,8 @@ function buildBalanceKeypad(labelText, onSubmit, callbacks) {
     sync();
   }
 
+  let wrongTimer = null;
+
   function submit() {
     if (locked || !typed) return;
     const val = Number(typed);
@@ -934,7 +936,9 @@ function buildBalanceKeypad(labelText, onSubmit, callbacks) {
       });
     } else {
       displayEl.classList.add('is-wrong');
-      setTimeout(() => {
+      if (wrongTimer) clearTimeout(wrongTimer);
+      wrongTimer = setTimeout(() => {
+        wrongTimer = null;
         displayEl.classList.remove('is-wrong');
         typed = '';
         sync();
@@ -966,7 +970,13 @@ function buildBalanceKeypad(labelText, onSubmit, callbacks) {
   };
   window.addEventListener('keydown', onKey, true);
   if (callbacks.registerCleanup) {
-    callbacks.registerCleanup(() => window.removeEventListener('keydown', onKey, true));
+    callbacks.registerCleanup(() => {
+      if (wrongTimer) {
+        clearTimeout(wrongTimer);
+        wrongTimer = null;
+      }
+      window.removeEventListener('keydown', onKey, true);
+    });
   }
 
   return box;

@@ -143,7 +143,7 @@ function targetForgeHasSolution(r) {
   return false;
 }
 
-// 3. Stress-test all 12 generators across all 4 tiers (25 sessions each)
+// 3. Stress-test all 16 generators across all 4 tiers (25 sessions each)
 for (const game of GAMES) {
   for (let tier = 1; tier <= 4; tier++) {
     check(`${game.meta.id} tier ${tier} generates valid sessions (25 runs)`, () => {

@@ -1,0 +1,17 @@
+{
+  "name": "daily-thinking-studio",
+  "private": true,
+  "type": "module",
+  "description": "Zero-build, offline-first evidence-based daily brain training studio for kids ages 5 to 11+.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node tests/run_all.mjs",
+    "test:integrity": "node tests/verify_app_integrity.mjs",
+    "test:generators": "node tests/verify_generators.mjs",
+    "test:sync": "node tests/verify_sync_merge.mjs",
+    "test:ui": "node tests/verify_ui_smoke.mjs",
+    "serve": "python3 -m http.server 8000"
+  }
+}

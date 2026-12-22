@@ -18,8 +18,5 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Run generator, logic & tier-calibration verification suite
-        run: node tests/verify_generators.mjs
-
-      - name: Run multi-device sync, merge & QR verification suite
-        run: node tests/verify_sync_merge.mjs
+      - name: Run full verification suite (syntax, PWA integrity, generators, sync & UI smoke)
+        run: node tests/run_all.mjs

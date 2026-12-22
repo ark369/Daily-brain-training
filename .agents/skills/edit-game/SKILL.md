@@ -1,0 +1,54 @@
+---
+name: edit-game
+description: >-
+  Use this skill when modifying an existing mini-game, tuning puzzle generators
+  or difficulty calibration, updating game styles in css/games.css, or adding a
+  new mini-game to Daily Thinking Studio.
+---
+
+# Edit or Add a Mini-Game
+
+Follow this workflow whenever modifying any file under `js/games/` or game styles in `css/games.css`.
+
+## 1. Locate Code and Styles Fast
+
+- Game modules live in `js/games/<gameName>.js` and are registered in `js/games/index.js`.
+- `css/games.css` (~5,960 lines) and `css/base.css` (~2,912 lines) contain append-only historical overrides. Consult [references/css-map.md](./references/css-map.md) before searching or editing CSS so you inspect **all** blocks for a game (initial block + later enhancement blocks!).
+
+## 2. Preserve the Game Module Contract
+
+- Export `meta`, `generateSession(tier, profile, skill)`, `renderRound(container, round, callbacks)`, and optionally `renderWorkedExample(container, round)`.
+- Handle `skill` gracefully when `null` (tests call `generateSession(tier, null)` as well as with `skill` objects containing `{ rating, tier, subStage, isRescue, dueSubtypes }`).
+- Support all 4 tiers (`1` Sprout, `2` Explorer, `3` Challenger, `4` Trailblazer) and `skill?.isRescue === true`.
+- Never allow `prompt` or `strategyTip` to contain `"undefined"`, `"NaN"`, or exact-answer spoilers (`= <answer>` or exact Function Machine `ruleLabel`).
+- Use `escapeHtml` from `./utils.js` for any dynamic strings placed into `innerHTML`.
+
+## 3. Lifecycle & Global Listener Hygiene
+
+- Register **every** `window` / `document` event listener, `setTimeout` / `setInterval`, and floating drag ghost appended to `document.body` via `callbacks.registerCleanup(fn)`.
+- `session.js` supports multiple `registerCleanup` calls per round (composable array), so register cleanups right next to the resource they allocate.
+- Ensure keyboard handlers ignore events when `e.target` is an `INPUT`/`TEXTAREA`/`SELECT` or when `document.getElementById('modal-root')?.childElementCount > 0`.
+
+## 4. Touch & iPad Safari Layout Safety
+
+- Keep interactive tap targets ≥ `44×44px` and include `touch-action: manipulation` on rapid-tap tiles.
+- For square CSS Grid game boards containing `<button>` + `<svg>` cells, **never** put `aspect-ratio: 1 / 1` directly on the `<button>` cell (WebKit/iPad Safari stretches grid row tracks). Use a wrapper with `::before { content: ''; display: block; padding-top: 100%; }`, an `inset: 0` grid board, and cells with `min-width: 0; min-height: 0; font-size: 0; line-height: 0;`.
+
+## 5. Adding a Brand-New Game (4-Way Sync Checklist)
+
+If adding a new game module:
+1. Create `js/games/<camelCase>.js` implementing the contract above.
+2. Import and add it to `GAMES` in `js/games/index.js` (check `PILLARS` balance; update `tests/verify_generators.mjs` if game count changes from 16).
+3. Add its entry (`pillar`, `weight`, `mins`) to `GAME_PROFILES` and its dinner-table prompt to `COACHING_PROMPTS` in `js/adaptive.js`.
+4. Add a custom SVG icon to `GAME_ICONS` in `js/avatars.js`.
+5. Add `./js/games/<camelCase>.js` to `APP_SHELL` in `sw.js`.
+
+## 6. Cache Bust & Verification
+
+1. Bump `CACHE_NAME` (`dts-shell-v<N>`) in `sw.js` whenever runtime JS/CSS changed.
+2. Run the full test suite:
+   ```bash
+   npm test
+   ```
+3. Confirm `verify_app_integrity.mjs`, `verify_generators.mjs`, and `verify_ui_smoke.mjs` (which mounts every round sub-mode across all 4 tiers and checks zero leaked listeners) all pass.
+4. For visual/layout changes, also run the `verify-app` skill to inspect desktop, iPad, and mobile layouts in a live browser.
