@@ -8,7 +8,7 @@
  * - Tier 4 (Trailblazer): 6×6 deep lookahead puzzles, 11–16 optimal moves!
  */
 
-import { randInt, pickOne, shuffle } from './utils.js';
+import { randInt, pickOne, shuffle, shouldIgnoreKeyEvent } from './utils.js';
 import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
 
 export const meta = {
@@ -1038,9 +1038,7 @@ export function renderRound(container, round, callbacks) {
 
   // Keyboard arrow nudge for selected vehicle
   const onKey = (e) => {
-    if (solved) return;
-    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-    if (document.getElementById('modal-root')?.childElementCount) return;
+    if (solved || shouldIgnoreKeyEvent(e)) return;
     const v = round.vehicles[selectedIdx];
     const bounds = getSlideBounds(n, round.vehicles, pos, selectedIdx);
     if (v.dir === 'H' && e.key === 'ArrowRight' && pos[selectedIdx] < bounds.maxP) {

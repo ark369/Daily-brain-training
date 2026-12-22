@@ -97,8 +97,8 @@ check('manifest.webmanifest is valid JSON and all icon paths exist on disk', () 
   }
 });
 
-// 3. index.html local asset references
-check('index.html references only existing local CSS, JS, manifest, and image assets', () => {
+// 3. index.html local asset references & CSS coverage / brace balance
+check('index.html references valid local assets, loads all css/ stylesheets, and every CSS file has balanced braces', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const localRefs = [...html.matchAll(/(?:href|src)="(\.\/[^"]+)"/g)].map((m) => m[1]);
   assert.ok(localRefs.length >= 6, 'Expected local asset references in index.html');
@@ -106,6 +106,27 @@ check('index.html references only existing local CSS, JS, manifest, and image as
     const clean = ref.split('?')[0].split('#')[0];
     const rel = clean.slice(2);
     assert.ok(fs.existsSync(path.join(ROOT, rel)), `index.html references missing local asset: ${ref}`);
+  }
+
+  const linkedCss = new Set(
+    [...html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="(\.\/[^"]+\.css)"/g)].map((m) => m[1])
+  );
+  const diskCss = walkFiles('css', (f) => f.endsWith('.css'));
+  for (const relCss of diskCss) {
+    assert.ok(linkedCss.has(`./${relCss}`), `Stylesheet ./${relCss} exists on disk but is not linked in index.html`);
+    const content = fs.readFileSync(path.join(ROOT, relCss), 'utf8');
+    let depth = 0;
+    let inComment = false;
+    for (let i = 0; i < content.length; i++) {
+      if (!inComment && content[i] === '/' && content[i + 1] === '*') { inComment = true; i += 1; continue; }
+      if (inComment && content[i] === '*' && content[i + 1] === '/') { inComment = false; i += 1; continue; }
+      if (!inComment) {
+        if (content[i] === '{') depth += 1;
+        else if (content[i] === '}') depth -= 1;
+        assert.ok(depth >= 0, `Unmatched closing brace "}" in ${relCss}`);
+      }
+    }
+    assert.equal(depth, 0, `Unbalanced braces in ${relCss} (final depth=${depth})`);
   }
 });
 

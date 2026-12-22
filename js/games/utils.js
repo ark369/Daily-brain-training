@@ -53,3 +53,23 @@ export function escapeHtml(str) {
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
 }
+
+/**
+ * Returns true if any Parent Corner / Sync modal is currently mounted in `#modal-root`.
+ */
+export function isModalOpen() {
+  if (typeof document === 'undefined') return false;
+  const modalRoot = document.getElementById('modal-root');
+  return Boolean(modalRoot && modalRoot.childElementCount > 0);
+}
+
+/**
+ * Returns true when a global keyboard shortcut handler should yield to form inputs or open modals.
+ * @param {KeyboardEvent} event
+ */
+export function shouldIgnoreKeyEvent(event) {
+  if (event?.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)) {
+    return true;
+  }
+  return isModalOpen();
+}

@@ -5,7 +5,7 @@
  * updates seamlessly whenever online (network-first with cache fallback).
  */
 
-const CACHE_NAME = 'dts-shell-v21';
+const CACHE_NAME = 'dts-shell-v22';
 
 const APP_SHELL = [
   './',
@@ -16,7 +16,12 @@ const APP_SHELL = [
   './assets/icon-512.png',
   './css/tokens.css',
   './css/base.css',
-  './css/games.css',
+  './css/sync.css',
+  './css/games/stage.css',
+  './css/games/visualize.css',
+  './css/games/compute.css',
+  './css/games/analyze.css',
+  './css/games/wordcraft.css',
   './js/main.js',
   './js/storage.js',
   './js/sync.js',
@@ -25,6 +30,7 @@ const APP_SHELL = [
   './js/audio.js',
   './js/avatars.js',
   './js/daily.js',
+  './js/types.js',
   './js/ui/home.js',
   './js/ui/session.js',
   './js/ui/parent.js',

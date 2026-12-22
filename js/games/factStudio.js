@@ -11,7 +11,7 @@
  *       true multi-day dueDay spacing (1d -> 2d -> 7d -> 14d -> 30d)!
  */
 
-import { randInt, pickOne, shuffle } from './utils.js';
+import { randInt, pickOne, shuffle, isModalOpen, shouldIgnoreKeyEvent } from './utils.js';
 import {
   recordFactAttempt,
   getTrickyFacts,
@@ -553,10 +553,7 @@ export function renderRound(container, round, callbacks) {
   function bindGlobalKeyHandler(fn) {
     clearKeyHandler();
     activeKeyHandler = (e) => {
-      if (finished) return;
-      if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-      const modalRoot = document.getElementById('modal-root');
-      if (modalRoot && modalRoot.childElementCount > 0) return;
+      if (finished || shouldIgnoreKeyEvent(e)) return;
       fn(e);
     };
     window.addEventListener('keydown', activeKeyHandler);
@@ -1020,8 +1017,7 @@ export function renderRound(container, round, callbacks) {
 
     if (dynamicUseTimedSprint) {
       sprintTimerId = setInterval(() => {
-        const modalRoot = document.getElementById('modal-root');
-        if (modalRoot && modalRoot.childElementCount > 0) return;
+        if (isModalOpen()) return;
         if (pauseLock) return; // Don't burn timer during 1.4s corrective encoding pause!
         secondsLeft -= 1;
         if (timeLbl) timeLbl.textContent = `${Math.max(0, secondsLeft)}s left`;

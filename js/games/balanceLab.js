@@ -7,7 +7,7 @@
  * - Tier 4 (Trailblazer): Two-scale linear systems, cancel-both-sides, & quadratic/linear Function Machine.
  */
 
-import { randInt, pickOne, shuffle, makeNumericChoices } from './utils.js';
+import { randInt, pickOne, shuffle, makeNumericChoices, shouldIgnoreKeyEvent } from './utils.js';
 import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
 
 export const meta = {
@@ -953,9 +953,7 @@ function buildBalanceKeypad(labelText, onSubmit, callbacks) {
   goBtn.addEventListener('click', submit);
 
   const onKey = (e) => {
-    if (locked) return;
-    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-    if (document.getElementById('modal-root')?.childElementCount) return;
+    if (locked || shouldIgnoreKeyEvent(e)) return;
     if (/^[0-9]$/.test(e.key)) {
       e.preventDefault();
       e.stopImmediatePropagation();

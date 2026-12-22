@@ -1,0 +1,1864 @@
+/* ==========================================================================
+   Daily Thinking Studio — Compute Pillar Styles
+   Number Line Jumper, Fact Studio, Target Forge, and Cage Math.
+   ========================================================================== */
+
+/* ---------- Game 3: Number Line Jumper ---------- */
+.nl-stage {
+  width: 100%;
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.nl-target-pill {
+  padding: 6px 18px;
+  border-radius: var(--radius-pill);
+  background: var(--compute-soft);
+  border: 2px solid var(--compute-mid);
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--compute-dark);
+}
+
+.nl-track-card {
+  width: 100%;
+  padding: 18px 20px 14px;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--border-soft);
+  user-select: none;
+  touch-action: none;
+}
+
+.nl-svg {
+  width: 100%;
+  height: auto;
+  max-height: 124px;
+  display: block;
+  overflow: visible;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.nl-svg:focus {
+  outline: none;
+}
+
+.nl-svg:focus-visible {
+  outline: 2.5px solid var(--visualize);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+
+.nl-readout {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--ink-secondary);
+  min-height: 22px;
+  text-align: center;
+}
+
+.fact-msg-slot:empty {
+  display: none;
+}
+
+.nl-partition-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.nl-part-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  margin-right: 4px;
+}
+
+.nl-part-btn {
+  min-width: 38px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-strong);
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast), border-color var(--dur-fast);
+}
+
+.nl-part-btn:hover {
+  border-color: var(--visualize);
+  transform: translateY(-1px);
+}
+
+.nl-part-btn.active {
+  background: var(--visualize);
+  border-color: var(--visualize-dark);
+  color: #fff;
+}
+
+
+/* ---------- Game 4: Fact Studio ---------- */
+.fact-phase-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: var(--compute-soft);
+  color: var(--compute-dark);
+}
+
+.fact-strategy-pill {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: var(--visualize-dark);
+  background: var(--visualize-soft);
+  border: 1.5px solid var(--visualize-mid);
+  padding: 8px 18px;
+  border-radius: var(--radius-pill);
+}
+
+.calm-timer-wrap {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.calm-timer-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.calm-timer-track {
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-inset);
+  overflow: hidden;
+}
+
+.calm-timer-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--visualize);
+  transition: width 250ms linear;
+}
+
+.fact-equation {
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 5vw, 3.1rem);
+  font-weight: 700;
+  color: var(--ink-primary);
+  letter-spacing: 0.02em;
+}
+
+.fact-visual-scaffold {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-soft);
+}
+
+.ten-frame {
+  display: grid;
+  grid-template-columns: repeat(5, 32px);
+  gap: 6px;
+  padding: 8px;
+  background: var(--surface-card);
+  border-radius: 12px;
+  border: 2px solid var(--border-strong);
+}
+
+.ten-cell {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  display: grid;
+  place-items: center;
+}
+
+.ten-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+
+.ten-dot.a { background: var(--compute); }
+.ten-dot.b { background: var(--visualize); }
+
+.split-array-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.dot-array {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  background: var(--surface-card);
+  border-radius: 10px;
+  border: 1.5px solid var(--border-soft);
+}
+
+.array-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.array-dot.part-a { background: var(--visualize); }
+.array-dot.part-b { background: var(--compute); }
+
+.fact-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 72px);
+  gap: 10px;
+}
+
+.keypad-btn {
+  height: 54px;
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  border: 2px solid var(--border-soft);
+  box-shadow: 0 3px 0 var(--border-soft);
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+  transition: transform 90ms ease;
+}
+
+.keypad-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--border-soft);
+}
+
+.keypad-btn.action-go {
+  background: var(--compute);
+  color: #fff;
+  border-color: var(--compute-dark);
+  box-shadow: 0 3px 0 var(--compute-dark);
+}
+
+.fact-answer-display {
+  min-width: 120px;
+  min-height: 54px;
+  padding: 6px 18px;
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  border: 2.5px solid var(--ink-primary);
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+}
+
+
+/* Fact Studio: Centered Flow, Interactive 10-frame bridge, array slice & decomposition chips */
+.fact-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.fact-msg-slot {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  justify-content: center;
+}
+
+.array-chunk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.array-grid {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  background: var(--surface-card);
+  border-radius: 10px;
+  border: 1.5px solid var(--border-soft);
+}
+
+.array-dot.a {
+  background: var(--visualize);
+}
+
+.array-dot.b {
+  background: var(--compute);
+}
+
+.array-label {
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.fact-trick-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.fact-trick-btn {
+  min-height: 36px;
+  padding: 5px 13px;
+  font-size: 0.82rem;
+  border-radius: var(--radius-pill);
+}
+
+.fact-trick-btn.is-active {
+  background: var(--compute-soft);
+  border-color: var(--compute);
+  color: var(--compute-dark);
+}
+
+.fact-decomp-steps {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--radius-md);
+  background: #FFF9EE;
+  border: 1.5px solid #EED7A6;
+}
+
+.fact-decomp-chip {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: #FFFFFF;
+  border: 1.5px solid #DFC48E;
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.fact-decomp-plus {
+  font-weight: 700;
+  color: var(--compute-dark);
+}
+
+.ten-frame-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.ten-frame-cap {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.ten-dot.is-bridged {
+  background: var(--visualize);
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3.5px var(--visualize);
+}
+
+.fact-mode-note {
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+  text-align: center;
+  margin: 0;
+}
+
+.fact-sprint-pause {
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  background: #FFF4E5;
+  border: 2px solid #F59E0B;
+  color: #92400E;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.fact-equation.is-solved {
+  color: var(--ink-primary);
+}
+
+.fact-eq-ans {
+  display: inline-block;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--success-soft);
+  color: var(--success-dark);
+  border: 2px solid hsla(148, 52%, 38%, 0.35);
+  animation: popIn 220ms var(--ease-spring);
+}
+
+.fact-solved-panel {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.fact-solved-banner {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--success-soft);
+  border: 1.5px solid hsla(148, 52%, 38%, 0.35);
+  color: var(--success-dark);
+  text-align: left;
+}
+
+.fact-solved-check {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--success);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.95rem;
+  display: grid;
+  place-items: center;
+  margin-top: 1px;
+}
+
+.fact-solved-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fact-solved-headline {
+  font-family: var(--font-display);
+  font-size: 1.06rem;
+  font-weight: 700;
+  color: var(--success-dark);
+  line-height: 1.25;
+}
+
+.fact-solved-recap {
+  font-size: 0.94rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink-primary);
+}
+
+.fact-next-btn {
+  min-width: 220px;
+  max-width: 100%;
+}
+
+
+/* ---------- Game 10: Target Forge ---------- */
+.forge-stage {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.forge-target-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px;
+  border-radius: var(--radius-pill);
+  background: var(--compute-soft);
+  border: 2px solid var(--compute);
+  box-shadow: 0 3px 0 var(--compute-mid);
+}
+
+.forge-target-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--compute-dark);
+}
+
+.forge-target-num {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: var(--compute-dark);
+  line-height: 1;
+}
+
+.forge-equation-card {
+  width: 100%;
+  max-width: 660px;
+  padding: 18px 16px;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--border-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: visible;
+}
+
+.forge-equation-card.is-three {
+  padding: 18px 16px 38px;
+}
+
+.forge-expr-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.forge-paren-group {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1.5px solid var(--border-soft);
+  overflow: visible;
+  transition: border-color var(--dur-fast), background-color var(--dur-fast);
+}
+
+.forge-paren-group.is-ready {
+  background: #FFFDF8;
+  border-color: var(--compute-mid);
+}
+
+.forge-sub-pill {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 1px 10px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  background: var(--surface-card);
+  border: 1px solid var(--border-soft);
+  line-height: 1.45;
+  pointer-events: none;
+  transition: background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
+}
+
+.forge-sub-pill.is-filled {
+  background: var(--compute-soft);
+  border-color: var(--compute-mid);
+  color: var(--compute-dark);
+}
+
+.forge-slot {
+  min-width: 56px;
+  height: 56px;
+  padding: 0 10px;
+  border-radius: 14px;
+  background: var(--surface-card);
+  border: 2.5px dashed var(--border-strong);
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform var(--dur-fast) var(--ease-spring), border-color var(--dur-fast), background-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.forge-slot.is-next {
+  border-color: var(--visualize);
+  background: var(--visualize-soft);
+  color: var(--visualize-dark);
+  box-shadow: 0 0 0 3px rgba(46, 150, 144, 0.16);
+}
+
+.forge-slot.filled {
+  border-style: solid;
+  border-color: var(--compute);
+  background: #fff;
+  color: var(--ink-primary);
+  box-shadow: 0 3px 0 var(--compute-mid);
+}
+
+.forge-slot.filled:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.forge-paren {
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  line-height: 1;
+  user-select: none;
+}
+
+.forge-op-fixed,
+.forge-eq-sign {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  padding: 0 2px;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.forge-op-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.forge-op-wrap.is-open {
+  z-index: 35;
+}
+
+.forge-op-trigger {
+  position: relative;
+  width: 46px;
+  height: 42px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+
+.forge-stack-tile {
+  position: absolute;
+  left: 50%;
+  border-radius: 11px;
+  pointer-events: none;
+  transition: transform 180ms var(--ease-spring), opacity 160ms ease;
+}
+
+.forge-stack-tile.layer-2 {
+  width: 88%;
+  height: 100%;
+  top: 0;
+  z-index: 2;
+  background: #FAD7C4;
+  border: 1.5px solid #CC5A38;
+  transform: translateX(-50%) translateY(5px);
+}
+
+.forge-stack-tile.layer-3 {
+  width: 76%;
+  height: 100%;
+  top: 0;
+  z-index: 1;
+  background: #F1B99C;
+  border: 1.5px solid #B54A2B;
+  transform: translateX(-50%) translateY(10px);
+}
+
+.forge-stack-tile.layer-4 {
+  width: 64%;
+  height: 100%;
+  top: 0;
+  z-index: 0;
+  background: #E79F7D;
+  border: 1.5px solid #9F3E22;
+  transform: translateX(-50%) translateY(14px);
+}
+
+.forge-stack-top {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #FFF9F5 0%, #FFE8DB 100%);
+  border: 2px solid var(--compute);
+  box-shadow: 0 2px 4px rgba(180, 74, 43, 0.16);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--compute-dark);
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  transition: transform 180ms var(--ease-spring), background-color var(--dur-fast), border-color var(--dur-fast), opacity 160ms ease;
+}
+
+.forge-op-trigger:hover:not(:disabled):not(.is-open) .forge-stack-top {
+  transform: translateY(-2px);
+  border-color: var(--compute-dark);
+}
+
+.forge-op-trigger:hover:not(:disabled):not(.is-open) .forge-stack-tile.layer-2 {
+  transform: translateX(-50%) translateY(6px);
+}
+
+.forge-op-trigger:hover:not(:disabled):not(.is-open) .forge-stack-tile.layer-3 {
+  transform: translateX(-50%) translateY(12px);
+}
+
+.forge-op-trigger:hover:not(:disabled):not(.is-open) .forge-stack-tile.layer-4 {
+  transform: translateX(-50%) translateY(17px);
+}
+
+.forge-result.is-frac,
+.forge-sub-pill.is-frac {
+  color: #B45309;
+  border-color: #F59E0B;
+  background: #FEF3C7;
+}
+
+.forge-op-trigger.is-open .forge-stack-tile {
+  opacity: 0;
+  transform: translateX(-50%) translateY(0) scale(0.84);
+}
+
+.forge-op-trigger.is-open .forge-stack-top {
+  background: var(--compute-soft);
+  border-style: dashed;
+  border-color: var(--compute);
+  box-shadow: none;
+  color: var(--compute-dark);
+  opacity: 0.72;
+  transform: scale(0.94);
+}
+
+@keyframes forgeTileLand {
+  0% {
+    transform: translateY(-5px) scale(1.14);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.forge-op-trigger.is-landed .forge-stack-top {
+  animation: forgeTileLand 220ms var(--ease-spring);
+}
+
+@keyframes forgePopIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-8px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+
+@keyframes forgeTileFan {
+  from {
+    opacity: 0;
+    transform: translate(var(--fan-from-x, 0px), -34px) scale(0.76);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+.forge-op-popover {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 17px;
+  background: rgba(255, 253, 249, 0.98);
+  border: 2px solid var(--compute);
+  box-shadow: 0 12px 28px rgba(34, 42, 58, 0.18), 0 3px 8px rgba(34, 42, 58, 0.08);
+  animation: forgePopIn 180ms var(--ease-spring);
+}
+
+.forge-op-popover::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  background: #FFFDF9;
+  border-top: 2px solid var(--compute);
+  border-left: 2px solid var(--compute);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.forge-op-opt {
+  position: relative;
+  z-index: 1;
+  width: 46px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #FFF9F5 0%, #FFE8DB 100%);
+  border: 2px solid var(--compute);
+  box-shadow: 0 3px 0 var(--compute-mid);
+  font-family: var(--font-display);
+  font-size: 1.48rem;
+  font-weight: 700;
+  color: var(--compute-dark);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  animation: forgeTileFan 220ms var(--ease-spring) backwards;
+  transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.forge-op-opt:hover {
+  transform: translateY(-2px);
+  border-color: var(--compute-dark);
+  box-shadow: 0 4px 0 var(--compute-mid);
+}
+
+.forge-op-opt.active {
+  background: var(--compute);
+  border-color: var(--compute-dark);
+  box-shadow: 0 3px 0 var(--compute-dark);
+  color: #fff;
+}
+
+.forge-result {
+  min-width: 58px;
+  height: 54px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--surface-card);
+  border: 2px solid var(--border-strong);
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.forge-result.match {
+  background: var(--success-soft);
+  border-color: var(--success);
+  color: var(--success-dark);
+  animation: popIn 260ms var(--ease-spring);
+}
+
+.forge-cards-tray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.forge-num-card {
+  min-width: 64px;
+  height: 64px;
+  padding: 0 14px;
+  border-radius: 16px;
+  background: var(--surface-card);
+  border: 2.5px solid var(--ink-primary);
+  box-shadow: 0 4px 0 var(--border-strong);
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-spring), opacity var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.forge-num-card:hover:not(:disabled) {
+  transform: translateY(-3px);
+  border-color: var(--compute);
+  color: var(--compute-dark);
+}
+
+.forge-num-card.used {
+  opacity: 0.28;
+  box-shadow: none;
+  border-style: dashed;
+  cursor: default;
+}
+
+
+/* Target Forge: "Forge a 2nd Way!" Multi-Solution Badge & Locked 1st Way */
+.forge-multi-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: #FEF3C7;
+  border: 1.5px solid #D97706;
+  color: #92400E;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.forge-first-way {
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--success-soft);
+  border: 1.5px solid var(--success);
+  color: var(--success-dark);
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+
+/* ---------- New Game: Cage Math (Compute — KenKen) ---------- */
+.cm-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.cm-board {
+  display: grid;
+  width: 100%;
+  max-width: 344px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 3.5px solid #3B2816;
+  background: var(--surface-card);
+  box-shadow: 0 7px 0 rgba(59, 40, 22, 0.16), 0 12px 24px rgba(59, 40, 22, 0.1);
+}
+
+.cm-board.size-3 {
+  max-width: 284px;
+}
+
+.cm-board.size-5 {
+  max-width: 372px;
+}
+
+.cm-cell {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border: 1px dashed #D3C8B5;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-card);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background 120ms ease, box-shadow 120ms ease;
+}
+
+.cm-cell.has-tile:not(:disabled) {
+  cursor: grab;
+}
+
+.cm-cell.b-top { border-top: 3px solid #3B2816; }
+.cm-cell.b-bottom { border-bottom: 3px solid #3B2816; }
+.cm-cell.b-left { border-left: 3px solid #3B2816; }
+.cm-cell.b-right { border-right: 3px solid #3B2816; }
+
+/* Subtle row/column crosshair spotlight pointing straight to selected cell */
+.cm-cell.is-peer {
+  background-image: linear-gradient(rgba(13, 148, 136, 0.08), rgba(13, 148, 136, 0.08));
+}
+
+.cm-cell.is-cage-ok {
+  background: #EAF8EF !important;
+}
+
+.cm-cell.is-cage-err {
+  background: #FDECE6 !important;
+}
+
+.cm-cell.is-dup {
+  background: #FDE5DC !important;
+  box-shadow: inset 0 0 0 3px var(--gentle-retry);
+}
+
+/* Unmistakable active placement square highlight (always sits above cage tints!) */
+.cm-cell.is-selected {
+  background: #CCFBF1 !important;
+  box-shadow:
+    inset 0 0 0 4px #0F766E,
+    inset 0 0 0 6.5px #FFFFFF,
+    0 0 14px rgba(15, 118, 110, 0.28);
+  z-index: 3;
+}
+
+.cm-cell.is-selected.is-note-cursor {
+  background: #DBEAFE !important;
+  box-shadow:
+    inset 0 0 0 4px #2563EB,
+    inset 0 0 0 6.5px #FFFFFF,
+    0 0 14px rgba(37, 99, 235, 0.28);
+}
+
+.cm-cell.is-selected.is-dup,
+.cm-cell.is-selected.is-cage-err {
+  background: #FDE5DC !important;
+}
+
+/* Magnetic amber drop target highlight while dragging a wooden tile */
+.cm-cell.is-drop-hover {
+  background: #FEF3C7 !important;
+  box-shadow:
+    inset 0 0 0 4.5px #D97706,
+    inset 0 0 0 7px #FFFBEB,
+    0 0 16px rgba(217, 119, 6, 0.34);
+  z-index: 5;
+}
+
+.cm-cell.is-drop-hover.is-note-hover {
+  background: #DBEAFE !important;
+  box-shadow:
+    inset 0 0 0 4.5px #2563EB,
+    inset 0 0 0 7px #EFF6FF,
+    0 0 16px rgba(37, 99, 235, 0.34);
+}
+
+.cm-cell.is-drag-source .cm-placed-tile {
+  opacity: 0.25;
+  transform: scale(0.9);
+}
+
+.cm-clue {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #2B2118;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.cm-board.size-5 .cm-clue {
+  top: 3px;
+  left: 5px;
+  font-size: 0.7rem;
+}
+
+.cm-cell.is-selected .cm-clue,
+.cm-cell.is-drop-hover .cm-clue {
+  top: 6px;
+  left: 8px;
+}
+
+.cm-board.size-5 .cm-cell.is-selected .cm-clue,
+.cm-board.size-5 .cm-cell.is-drop-hover .cm-clue {
+  top: 5px;
+  left: 6.5px;
+}
+
+.cm-clue.ok {
+  color: var(--success-dark);
+}
+
+/* Recessed glowing placement socket inside an empty selected square */
+.cm-empty-slot {
+  width: 56%;
+  height: 56%;
+  margin-top: 10px;
+  border-radius: 10px;
+  border: 2.5px dashed #0D9488;
+  background: rgba(255, 255, 255, 0.72);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  animation: cmSlotPulse 1.6s ease-in-out infinite;
+}
+
+.cm-empty-slot::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #0D9488;
+  opacity: 0.65;
+}
+
+.cm-empty-slot.is-note-slot {
+  border-color: #2563EB;
+  background: rgba(239, 246, 255, 0.85);
+}
+
+.cm-empty-slot.is-note-slot::after {
+  background: #2563EB;
+}
+
+.cm-board.size-5 .cm-empty-slot {
+  width: 58%;
+  height: 58%;
+  margin-top: 8px;
+  border-radius: 8px;
+}
+
+@keyframes cmSlotPulse {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.05); opacity: 1; }
+}
+
+/* Fixed-position "Maybe" candidate chips cleanly tucked below the top-left clue */
+.cm-notes-grid {
+  width: 78%;
+  height: 62%;
+  margin-top: 13px;
+  display: grid;
+  gap: 3px;
+  align-items: center;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.cm-notes-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.cm-notes-grid.cols-3 {
+  width: 86%;
+  height: 62%;
+  margin-top: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.cm-note-pip {
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  color: transparent;
+}
+
+.cm-note-pip.is-on {
+  background: #EFF6FF;
+  border: 1.5px solid #93C5FD;
+  color: #1D4ED8;
+  box-shadow: 0 1px 0 rgba(37, 99, 235, 0.18);
+}
+
+.cm-board.size-5 .cm-note-pip {
+  font-size: 0.68rem;
+  border-radius: 4px;
+}
+
+/* Snugly seated Montessori wooden tile inside a board cell */
+.cm-placed-tile {
+  width: 66%;
+  height: 66%;
+  margin-top: 11px;
+  border-radius: 10px;
+  border: 2px solid #B57D35;
+  background:
+    repeating-linear-gradient(
+      -8deg,
+      rgba(160, 108, 42, 0.05) 0px,
+      rgba(160, 108, 42, 0.05) 2px,
+      transparent 2px,
+      transparent 6px
+    ),
+    linear-gradient(168deg, #FFF8E6 0%, #F5DFB3 55%, #E6C487 100%);
+  box-shadow:
+    0 3px 0 #8E5C1E,
+    0 4px 8px rgba(74, 46, 12, 0.18),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.82);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition: transform 140ms var(--ease-spring), opacity 120ms ease, border-color 140ms ease;
+}
+
+.cm-board.size-5 .cm-placed-tile {
+  width: 66%;
+  height: 64%;
+  margin-top: 10px;
+  border-radius: 8px;
+  box-shadow:
+    0 2.5px 0 #8E5C1E,
+    0 3px 6px rgba(74, 46, 12, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.cm-placed-tile.is-just-placed {
+  animation: cmTileSnap 210ms var(--ease-spring);
+}
+
+@keyframes cmTileSnap {
+  0% { transform: scale(1.22) translateY(-4px); }
+  65% { transform: scale(0.95) translateY(1px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+.cm-cell.is-cage-ok .cm-placed-tile {
+  border-color: #269B58;
+  box-shadow:
+    0 3px 0 #1B7240,
+    0 4px 10px rgba(38, 155, 88, 0.2),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.88);
+}
+
+.cm-cell.is-dup .cm-placed-tile,
+.cm-cell.is-cage-err .cm-placed-tile {
+  border-color: #EA580C;
+  background: linear-gradient(168deg, #FFF3E8 0%, #FCD3B5 100%);
+  box-shadow:
+    0 3px 0 #C2410C,
+    0 4px 8px rgba(194, 65, 12, 0.2),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.8);
+}
+
+.cm-cell.is-dup .cm-val,
+.cm-cell.is-cage-err .cm-val {
+  color: #9A3412;
+}
+
+.cm-val {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: #3D2309;
+  line-height: 1;
+  text-shadow: 0 1px 0 rgba(255, 249, 235, 0.9);
+}
+
+.cm-board.size-3 .cm-val {
+  font-size: 1.7rem;
+}
+
+.cm-board.size-5 .cm-val {
+  font-size: 1.28rem;
+}
+
+/* Recessed wooden tile tray (transforms into sketch-blue notepad tray in Maybe mode!) */
+.cm-tray-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px 11px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #EFE3CC 0%, #E4D2B0 100%);
+  border: 2px solid #CBB289;
+  box-shadow: inset 0 2px 5px rgba(87, 57, 20, 0.14);
+  max-width: 100%;
+  transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.cm-tray-wrap.is-note-mode {
+  background: linear-gradient(180deg, #E8F1FE 0%, #D8E8FD 100%);
+  border-color: #93C5FD;
+  box-shadow: inset 0 2px 5px rgba(37, 99, 235, 0.12);
+}
+
+.cm-tray-hint {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: #7A5429;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+}
+
+/* Segmented Place vs Maybe toggle (Tiers 3-4 / 4x4+ boards) */
+.cm-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.56);
+  border: 1.5px solid rgba(142, 92, 30, 0.24);
+}
+
+.cm-tray-wrap.is-note-mode .cm-mode-switch {
+  border-color: rgba(37, 99, 235, 0.28);
+}
+
+.cm-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid transparent;
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #6B553A;
+  cursor: pointer;
+  line-height: 1.15;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.cm-tray-wrap.is-note-mode .cm-mode-btn:not(.is-active) {
+  color: #47648A;
+}
+
+.cm-mode-btn.is-place.is-active {
+  background: #FFF9EB;
+  border-color: #C58B32;
+  color: #4A2B0A;
+  box-shadow: 0 2px 4px rgba(87, 57, 20, 0.14);
+}
+
+.cm-mode-btn.is-note.is-active {
+  background: #FFFFFF;
+  border-color: #3B82F6;
+  color: #1D4ED8;
+  box-shadow: 0 2px 5px rgba(37, 99, 235, 0.18);
+}
+
+.cm-mode-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.cm-numpad {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+}
+
+.cm-key {
+  position: relative;
+  min-width: 52px;
+  min-height: 52px;
+  border-radius: 13px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface-card);
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  box-shadow: 0 4px 0 var(--border-soft);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 110ms var(--ease-spring), border-color 120ms ease, box-shadow 110ms ease, opacity 120ms ease, background 140ms ease;
+}
+
+/* Tactile carved maple wooden tile (tray + floating drag ghost) */
+.cm-wood-tile {
+  border: 2px solid #B57D35;
+  background:
+    repeating-linear-gradient(
+      -8deg,
+      rgba(160, 108, 42, 0.05) 0px,
+      rgba(160, 108, 42, 0.05) 2px,
+      transparent 2px,
+      transparent 7px
+    ),
+    linear-gradient(168deg, #FFF8E6 0%, #F5DFB3 52%, #E6C487 100%);
+  color: #3D2309;
+  text-shadow: 0 1px 0 rgba(255, 249, 235, 0.9);
+  box-shadow:
+    0 5px 0 #8E5C1E,
+    0 7px 12px rgba(74, 46, 12, 0.2),
+    inset 0 2px 0 rgba(255, 255, 255, 0.84),
+    inset 0 -2px 3px rgba(142, 92, 30, 0.16);
+  cursor: grab;
+}
+
+/* Subtle top grip pips signaling pick-up / draggable affordance */
+.cm-wood-tile::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(142, 92, 30, 0.28);
+  pointer-events: none;
+}
+
+/* Sketch-blue dashed "Maybe" note chip — physically unmistakable from wooden tiles! */
+.cm-note-tile {
+  border: 2px dashed #3B82F6;
+  background: #FFFFFF;
+  color: #1D4ED8;
+  font-size: 1.25rem;
+  box-shadow:
+    0 3px 0 #93C5FD,
+    0 4px 8px rgba(37, 99, 235, 0.14);
+  cursor: grab;
+}
+
+.cm-note-tile::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.35);
+  pointer-events: none;
+}
+
+.cm-key.cm-note-tile.is-note-active {
+  border-style: solid;
+  border-color: #2563EB;
+  background: #DBEAFE;
+  color: #1E40AF;
+  box-shadow:
+    0 3px 0 #2563EB,
+    0 5px 10px rgba(37, 99, 235, 0.22);
+}
+
+.cm-key.cm-note-tile.is-note-active::before {
+  background: #2563EB;
+}
+
+.cm-key.cm-note-tile:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #2563EB;
+  background: #EFF6FF;
+}
+
+.cm-key.cm-note-tile:active:not(:disabled) {
+  transform: translateY(2px);
+  cursor: grabbing;
+  box-shadow: 0 1px 0 #93C5FD;
+}
+
+.cm-tile-num {
+  margin-top: 2px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.cm-key.cm-wood-tile:hover:not(:disabled) {
+  transform: translateY(-3px);
+  border-color: #9A631D;
+  box-shadow:
+    0 7px 0 #8E5C1E,
+    0 10px 16px rgba(74, 46, 12, 0.24),
+    inset 0 2px 0 rgba(255, 255, 255, 0.9);
+}
+
+.cm-key.cm-wood-tile:active:not(:disabled) {
+  transform: translateY(2px);
+  cursor: grabbing;
+  box-shadow:
+    0 2px 0 #8E5C1E,
+    0 3px 6px rgba(74, 46, 12, 0.18),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.78);
+}
+
+.cm-key.is-dragging-source {
+  opacity: 0.48;
+  transform: scale(0.94);
+}
+
+.cm-key:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.cm-key.cm-erase {
+  background: linear-gradient(180deg, #FBF8F3 0%, #ECE4D6 100%);
+  border-color: #B8A994;
+  box-shadow: 0 5px 0 #958672, 0 6px 10px rgba(59, 40, 22, 0.12);
+  color: #5C4B3B;
+}
+
+.cm-tray-wrap.is-note-mode .cm-key.cm-erase {
+  background: #F8FAFC;
+  border-color: #94A3B8;
+  box-shadow: 0 3px 0 #94A3B8;
+  color: #334155;
+}
+
+.cm-key.cm-erase:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #8F7E68;
+}
+
+.cm-key.cm-erase:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #958672;
+}
+
+/* Floating dragged wooden tile (or blue note chip) riding smoothly under cursor/finger */
+.cm-drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 13px;
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 9999;
+  transform: translate(-50%, -50%) scale(1.12) rotate(-3deg);
+  box-shadow:
+    0 6px 0 #8E5C1E,
+    0 18px 28px rgba(59, 36, 10, 0.34),
+    inset 0 2px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 90ms ease, opacity 90ms ease;
+}
+
+.cm-drag-ghost.is-note-ghost {
+  width: 48px;
+  height: 48px;
+  font-size: 1.3rem;
+  box-shadow:
+    0 4px 0 #60A5FA,
+    0 14px 24px rgba(37, 99, 235, 0.28);
+}
+
+.cm-drag-ghost.is-off-board {
+  opacity: 0.68;
+  transform: translate(-50%, -50%) scale(0.9) rotate(6deg);
+}
+
+.cm-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-empty-slot,
+  .cm-placed-tile.is-just-placed {
+    animation: none;
+  }
+}
+
+
+/* Cage Math Tier 1 gentle single-cell freebie anchor pulse */
+@keyframes cmFreebieGlow {
+  0%, 100% { box-shadow: inset 0 0 0 2px rgba(233, 168, 37, 0.35); }
+  50% { box-shadow: inset 0 0 0 3.5px rgba(233, 168, 37, 0.85); }
+}
+
+.cm-cell.is-freebie-hint:not(.is-selected) {
+  animation: cmFreebieGlow 2.2s ease-in-out infinite;
+}
+
+
+@media (max-width: 600px) {
+  .fact-equation {
+    font-size: 2rem;
+  }
+
+  .fact-visual-scaffold {
+    padding: 10px 12px;
+  }
+
+  .ten-frame {
+    grid-template-columns: repeat(5, 28px);
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .ten-cell {
+    width: 28px;
+    height: 28px;
+  }
+
+  .ten-dot {
+    width: 19px;
+    height: 19px;
+  }
+
+  .fact-keypad {
+    grid-template-columns: repeat(3, 66px);
+    gap: 8px;
+  }
+
+  .keypad-btn {
+    height: 46px;
+    font-size: 1.2rem;
+  }
+
+  .cm-wrap {
+    gap: 8px;
+  }
+
+  .cm-board {
+    max-width: 286px;
+  }
+
+  .cm-board.size-3 {
+    max-width: 256px;
+  }
+
+  .cm-board.size-5 {
+    max-width: 294px;
+  }
+
+  .cm-board.size-5 .cm-val {
+    font-size: 1.1rem;
+  }
+
+  .cm-tray-wrap {
+    padding: 6px 8px 9px;
+    gap: 5px;
+    border-radius: 15px;
+  }
+
+  .cm-tray-hint {
+    font-size: 0.69rem;
+  }
+
+  .cm-mode-btn {
+    padding: 3px 10px;
+    font-size: 0.74rem;
+  }
+
+  .cm-notes-grid {
+    margin-top: 11px;
+    gap: 2px;
+  }
+
+  .cm-notes-grid.cols-3 {
+    margin-top: 11px;
+    gap: 1.5px;
+  }
+
+  .cm-note-pip {
+    font-size: 0.68rem;
+  }
+
+  .cm-board.size-5 .cm-note-pip {
+    font-size: 0.6rem;
+    border-width: 1px;
+  }
+
+  .cm-numpad {
+    gap: 6px;
+  }
+
+  .cm-key {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 1.18rem;
+    border-radius: 11px;
+  }
+
+  .cm-drag-ghost {
+    width: 50px;
+    height: 50px;
+    font-size: 1.35rem;
+  }
+
+  .cm-actions .btn {
+    min-height: 38px;
+    padding: 6px 14px;
+    font-size: 0.84rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .nl-track-card {
+    padding: 14px 12px 12px;
+  }
+
+  .forge-equation-card {
+    padding: 14px 8px;
+  }
+
+  .forge-equation-card.is-three {
+    padding: 12px 6px 34px;
+  }
+
+  .forge-expr-row {
+    gap: 5px;
+  }
+
+  .forge-equation-card.is-three .forge-expr-row {
+    gap: 4px;
+  }
+
+  .forge-paren-group {
+    padding: 7px 5px;
+    gap: 3px;
+    border-radius: 14px;
+  }
+
+  .forge-sub-pill {
+    font-size: 0.72rem;
+    padding: 1px 8px;
+  }
+
+  .forge-slot {
+    min-width: 48px;
+    height: 48px;
+    padding: 0 6px;
+    font-size: 1.25rem;
+  }
+
+  .forge-equation-card.is-three .forge-slot {
+    width: clamp(36px, 10.6vw, 46px);
+    min-width: 0;
+    height: 44px;
+    padding: 0 2px;
+    border-radius: 11px;
+    font-size: clamp(1.06rem, 3.8vw, 1.22rem);
+  }
+
+  .forge-paren {
+    font-size: 1.25rem;
+  }
+
+  .forge-eq-sign {
+    font-size: 1.18rem;
+    padding: 0 1px;
+  }
+
+  .forge-op-trigger {
+    width: 42px;
+    height: 38px;
+  }
+
+  .forge-equation-card.is-three .forge-op-trigger {
+    width: clamp(34px, 9.4vw, 40px);
+    height: 34px;
+  }
+
+  .forge-equation-card.is-three .forge-stack-top {
+    border-radius: 9px;
+    font-size: 1.22rem;
+  }
+
+  .forge-equation-card.is-three .forge-stack-tile {
+    border-radius: 8px;
+  }
+
+  .forge-equation-card.is-three .forge-stack-tile.layer-2 {
+    transform: translateX(-50%) translateY(4px);
+  }
+
+  .forge-equation-card.is-three .forge-stack-tile.layer-3 {
+    transform: translateX(-50%) translateY(8px);
+  }
+
+  .forge-equation-card.is-three .forge-stack-tile.layer-4 {
+    transform: translateX(-50%) translateY(11px);
+  }
+
+  .forge-op-popover.is-four {
+    gap: 5px;
+    padding: 6px;
+  }
+
+  .forge-op-popover.is-four .forge-op-opt {
+    width: 39px;
+    height: 39px;
+    font-size: 1.32rem;
+  }
+
+  .forge-op-wrap[data-op-which="1"] .forge-op-popover.is-four {
+    left: 72%;
+  }
+
+  .forge-op-wrap[data-op-which="1"] .forge-op-popover.is-four::before {
+    left: 41%;
+  }
+
+  .forge-op-wrap[data-op-which="2"] .forge-op-popover.is-four {
+    left: 28%;
+  }
+
+  .forge-op-wrap[data-op-which="2"] .forge-op-popover.is-four::before {
+    left: 59%;
+  }
+
+  .forge-result {
+    min-width: 48px;
+    height: 46px;
+    padding: 0 8px;
+    font-size: 1.25rem;
+  }
+
+  .forge-equation-card.is-three .forge-result {
+    min-width: clamp(40px, 11.5vw, 50px);
+    height: 44px;
+    padding: 0 5px;
+    border-radius: 11px;
+    font-size: clamp(1.04rem, 3.6vw, 1.22rem);
+  }
+
+  .forge-num-card {
+    min-width: 54px;
+    height: 54px;
+    font-size: 1.35rem;
+  }
+}

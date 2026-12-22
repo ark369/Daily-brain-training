@@ -1,0 +1,905 @@
+/* ==========================================================================
+   Daily Thinking Studio — Visualize Pillar Styles
+   Cube Architect, Shape Shifter, Shape Composer, and Track & Beam Lab.
+   ========================================================================== */
+
+/* ---------- Game 1: Cube Architect ---------- */
+.cube-stage-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.cube-svg-box {
+  width: 100%;
+  max-width: 380px;
+  height: 248px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--border-soft);
+  padding: 10px;
+  overflow: hidden;
+}
+
+.cube-svg-box svg {
+  width: 100%;
+  height: 100%;
+  max-height: 228px;
+  display: block;
+}
+
+.cube-layer-group {
+  transition: transform 420ms var(--ease-spring);
+}
+
+.cube-controls {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.topview-option-svg {
+  width: 72px;
+  height: 72px;
+}
+
+
+/* Cube Architect: Reverse Architect Build Mode */
+.build-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+  max-width: 640px;
+}
+
+.build-panel {
+  background: var(--bg-soft);
+  border: 1.5px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  padding: 12px 12px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transition: border-color 180ms ease, background 180ms ease;
+}
+
+.build-panel.matched {
+  border-color: var(--success);
+  background: #eefaf3;
+}
+
+.build-panel-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+
+.build-svg-slot {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.build-svg-slot svg {
+  width: 100%;
+  max-height: 205px;
+  height: auto;
+}
+
+.build-pad-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-soft);
+  border: 1.5px solid var(--border-soft);
+}
+
+.build-pad-hint {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.build-pad {
+  display: grid;
+  gap: 8px;
+}
+
+.build-cell {
+  width: 62px;
+  height: 62px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-strong);
+  background: var(--surface-card);
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 0 rgba(35, 39, 51, 0.08);
+  transition: transform 110ms var(--ease-spring), background 140ms ease, border-color 140ms ease;
+}
+
+.build-cell:hover {
+  transform: translateY(-2px);
+}
+
+.build-cell:active {
+  transform: translateY(1px);
+}
+
+.build-cell-zero {
+  color: var(--ink-muted);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.build-cell.h-1 {
+  background: #d7f0ee;
+  border-color: #2e9690;
+  color: #185854;
+}
+
+.build-cell.h-2 {
+  background: #fdecc4;
+  border-color: #d99b1e;
+  color: #7c5404;
+}
+
+.build-cell.h-3 {
+  background: #fbd9ce;
+  border-color: #da6443;
+  color: #962f14;
+}
+
+.build-cell.h-4 {
+  background: #d5f0de;
+  border-color: #4d9b67;
+  color: #1f5c35;
+}
+
+.build-front-bar {
+  width: 100%;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #b54729;
+  padding-top: 6px;
+  border-top: 4px solid #e46b49;
+  border-radius: 2px;
+}
+
+
+/* ---------- Game 2: Shape Shifter (Mirror Painter & Rotate-and-Fit) ---------- */
+.mirror-workspace {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  background: var(--surface-subtle);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--border-soft);
+}
+
+.mirror-workspace.horizontal {
+  flex-direction: column;
+}
+
+.mirror-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.mirror-grid.diagonal-board {
+  background: var(--surface-subtle);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--border-soft);
+}
+
+.mirror-divider {
+  width: 4px;
+  align-self: stretch;
+  margin: 0 12px;
+  border-radius: 99px;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--visualize) 0 8px,
+    transparent 8px 14px
+  );
+}
+
+.mirror-divider.horizontal {
+  width: auto;
+  height: 4px;
+  align-self: stretch;
+  margin: 12px 0;
+  background: repeating-linear-gradient(
+    to right,
+    var(--visualize) 0 8px,
+    transparent 8px 14px
+  );
+}
+
+.mirror-cell {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  background: var(--surface-card);
+  border: 2px solid var(--border-soft);
+  transition: transform var(--dur-fast) var(--ease-spring), background-color var(--dur-fast);
+}
+
+.mirror-cell.diag-axis {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--visualize-soft) 0 6px,
+    var(--visualize-mid) 6px 10px
+  );
+  border-color: var(--visualize);
+  cursor: default;
+}
+
+.mirror-cell.given {
+  cursor: default;
+}
+
+.mirror-cell.interactive:hover {
+  transform: scale(1.06);
+  border-color: var(--visualize);
+}
+
+.mirror-cell.filled-a {
+  background: var(--visualize);
+  border-color: var(--visualize-dark);
+  box-shadow: inset 0 -3px 0 hsla(0, 0%, 0%, 0.14);
+}
+
+.mirror-cell.filled-b {
+  background: var(--analyze);
+  border-color: var(--analyze-dark);
+  box-shadow: inset 0 -3px 0 hsla(0, 0%, 0%, 0.14);
+}
+
+.mirror-cell.hint-pulse {
+  box-shadow: 0 0 0 3px var(--compute);
+}
+
+.rotate-arena {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.shape-box {
+  width: 170px;
+  height: 170px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-subtle);
+  border: 2px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  position: relative;
+}
+
+.shape-box-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.shape-rotator {
+  transition: transform 280ms var(--ease-spring);
+  display: grid;
+  place-items: center;
+}
+
+.rotate-controls {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+
+/* ---------- Game 9: Shape Composer (2D Mosaic Tiling & 3D Cube Nets) ---------- */
+.composer-board {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--border-soft);
+  box-shadow: inset 0 2px 6px rgba(34, 42, 58, 0.05);
+}
+
+.comp-cell {
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+}
+
+.comp-cell.void {
+  background: transparent;
+  pointer-events: none;
+}
+
+.comp-cell.socket {
+  background: var(--surface-card);
+  border: 2.5px dashed var(--border-strong);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-spring), border-color var(--dur-fast), background-color var(--dur-fast);
+}
+
+.comp-cell.socket:hover {
+  border-color: var(--visualize);
+  background: var(--visualize-soft);
+  transform: scale(1.03);
+}
+
+.comp-cell.socket.filled {
+  border-style: solid;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14);
+  animation: popIn 220ms var(--ease-spring);
+}
+
+.composer-tray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 520px;
+}
+
+.comp-piece-btn {
+  min-width: 82px;
+  min-height: 78px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  border: 2px solid var(--border-soft);
+  box-shadow: 0 3px 0 var(--border-soft);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-spring), border-color var(--dur-fast), box-shadow var(--dur-fast), opacity var(--dur-fast);
+}
+
+.comp-piece-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--visualize);
+}
+
+.comp-piece-btn.selected {
+  border-color: var(--visualize);
+  background: var(--visualize-soft);
+  box-shadow: 0 4px 0 var(--visualize-dark);
+  transform: translateY(-2px);
+}
+
+.comp-piece-btn.used {
+  opacity: 0.32;
+  box-shadow: none;
+  cursor: default;
+}
+
+.net-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 4px auto 0;
+}
+
+
+/* Shape Composer: 3D Fold-Up Result Badge & Tile-Fit Ghost Preview */
+.net-fold-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  text-align: left;
+  max-width: 100%;
+}
+
+.net-fold-badge.valid {
+  background: #eaf8f0;
+  border: 1.5px solid #8bd4ac;
+  color: #18623d;
+}
+
+.net-fold-badge.invalid {
+  background: #fdf0ec;
+  border: 1.5px solid #efb09e;
+  color: #9c2d12;
+}
+
+.net-fold-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #fad9cf;
+  color: #b54729;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.comp-cell.socket.ghost-valid {
+  background: color-mix(in srgb, var(--ghost-fill, #2e9690) 34%, white);
+  border-style: solid;
+  border-color: var(--ghost-stroke, #1b615d);
+  transform: scale(1.03);
+}
+
+.comp-cell.socket.ghost-invalid {
+  background: rgba(228, 107, 73, 0.16);
+  border-color: #d94e2a;
+}
+
+
+/* Shape Composer: Animated 3-Step Cube-Net Fold Sequence */
+.net-fold-caption {
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--visualize-dark);
+  background: var(--visualize-soft);
+  border: 1.5px solid var(--visualize-mid);
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  text-align: center;
+}
+
+.sc-fold-active {
+  animation: scFoldPulse 480ms var(--ease-spring);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes scFoldPulse {
+  0% { transform: scale(0.92); opacity: 0.75; }
+  55% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+
+/* ---------- New Game: Track & Beam Lab (Visualize) ---------- */
+.tbl-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.tbl-status {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.tbl-pill {
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--visualize-soft);
+  border: 1.5px solid var(--visualize-mid);
+  color: var(--visualize-dark);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.tbl-pill.solved {
+  background: var(--success-soft);
+  border-color: var(--success);
+  color: var(--success-dark);
+}
+
+.tbl-goal-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  width: 100%;
+  max-width: 396px;
+}
+
+.tbl-goal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  background: #F1F5F9;
+  border: 1.5px solid #CBD5E1;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  transition: background 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms var(--ease-spring);
+}
+
+.tbl-goal-chip.is-hint {
+  background: #ECFEFF;
+  border-color: #22D3EE;
+  color: #0E7490;
+}
+
+.tbl-goal-chip.is-done.is-star {
+  background: #FEF3C7;
+  border-color: #EAB308;
+  color: #854D0E;
+}
+
+.tbl-goal-chip.is-done.is-crystal {
+  background: #DCFCE7;
+  border-color: #22C55E;
+  color: #166534;
+}
+
+.tbl-goal-chip.is-nudge {
+  background: #FFF7ED;
+  border-color: #F97316;
+  color: #9A3412;
+  animation: tblNudgePulse 1.4s ease-in-out infinite;
+}
+
+@keyframes tblNudgePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+.tbl-stage {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  flex-shrink: 0;
+}
+
+.tbl-stage::before {
+  content: '';
+  display: block;
+  padding-top: 100%;
+}
+
+.tbl-beam-stage {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+}
+
+.tbl-board {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+  border-radius: var(--radius-lg);
+  background: #E6E1CF;
+  border: 2.5px solid #C8BE9F;
+  box-shadow: inset 0 3px 8px rgba(45, 42, 32, 0.12);
+}
+
+.tbl-board.beam-mode {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #141D2D;
+  border: 3px solid #0B1220;
+  box-shadow: 0 10px 26px rgba(11, 18, 32, 0.24), inset 0 0 0 1px rgba(148, 184, 228, 0.14);
+}
+
+.tbl-cell {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  line-height: 0;
+  font-size: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  overflow: hidden;
+  border-radius: 11px;
+  border: 2px solid transparent;
+  background: transparent;
+  cursor: default;
+  touch-action: manipulation;
+  transition: transform 120ms var(--ease-spring), border-color 140ms ease, background 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+}
+
+.tbl-cell svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  transition: transform 120ms var(--ease-spring);
+}
+
+/* Track Mode (Tiers 1-2): 3-Layer Visual Hierarchy */
+.tbl-board.track-mode .tbl-cell.type-empty,
+.tbl-board.track-mode .tbl-cell.type-rock {
+  background: rgba(242, 239, 226, 0.56);
+  border: 1.5px solid rgba(182, 173, 146, 0.48);
+  box-shadow: none;
+}
+
+.tbl-board.track-mode .tbl-cell.type-start {
+  background: #D6F3EE;
+  border: 2.5px solid #167F79;
+  box-shadow: inset 0 1px 4px rgba(16, 76, 72, 0.14);
+}
+
+.tbl-board.track-mode .tbl-cell.type-goal {
+  background: #FFF1E6;
+  border: 2.5px solid #D96846;
+  box-shadow: inset 0 1px 4px rgba(140, 49, 24, 0.1);
+}
+
+.tbl-board.track-mode .tbl-cell.type-goal.is-lit {
+  background: #D5F5E3;
+  border-color: #269B58;
+}
+
+/* Bolted steel anchor track (Tier 2 locked): distinctly flat cool-steel plate */
+.tbl-board.track-mode .tbl-cell.is-locked.type-straight,
+.tbl-board.track-mode .tbl-cell.is-locked.type-curve {
+  background: #D9E2EC;
+  border: 2px solid #7B8EA8;
+  box-shadow: inset 0 2px 5px rgba(30, 41, 59, 0.16);
+}
+
+.tbl-board.track-mode .tbl-cell.is-locked.type-straight.is-lit,
+.tbl-board.track-mode .tbl-cell.is-locked.type-curve.is-lit {
+  background: #CFEBE9;
+  border-color: #167F79;
+}
+
+/* Interactive rotatable track tiles: raised warm-cream wooden puzzle blocks */
+.tbl-board.track-mode .tbl-cell.is-rotatable {
+  cursor: pointer;
+  background: #FFFDF8;
+  border: 2.5px solid #C88A2E;
+  box-shadow: 0 4px 0 #A56E1D, 0 5px 10px rgba(35, 39, 51, 0.12);
+}
+
+@media (hover: hover) {
+  .tbl-board.track-mode .tbl-cell.is-rotatable:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: #168A83;
+    box-shadow: 0 6px 0 #0F645F, 0 8px 14px rgba(22, 138, 131, 0.18);
+  }
+}
+
+.tbl-board.track-mode .tbl-cell.is-rotatable:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #A56E1D;
+}
+
+.tbl-board.track-mode .tbl-cell.is-rotatable.is-lit {
+  background: #E4FAF6;
+  border-color: #168A83;
+  box-shadow: 0 4px 0 #0F645F, 0 5px 10px rgba(22, 138, 131, 0.14);
+}
+
+/* Beam Mode (Tiers 3-4): High-Contrast Optical Lab Floor + Raised Interactive Pads */
+.tbl-board.beam-mode .tbl-cell {
+  border-radius: 0;
+  border: 1px solid rgba(148, 184, 228, 0.14);
+  background: #172133;
+  box-shadow: none;
+}
+
+.tbl-board.beam-mode .tbl-cell.type-emitter {
+  background: radial-gradient(circle at center, rgba(251, 146, 60, 0.16), #172133 76%);
+}
+
+.tbl-board.beam-mode .tbl-cell.is-rotatable {
+  cursor: pointer;
+  background: #172133;
+  border-color: rgba(103, 232, 249, 0.22);
+}
+
+@media (hover: hover) {
+  .tbl-board.beam-mode .tbl-cell.is-rotatable:hover:not(:disabled) {
+    filter: brightness(1.14);
+  }
+
+  .tbl-board.beam-mode .tbl-cell.is-rotatable:hover:not(:disabled) svg {
+    transform: scale(1.03);
+  }
+}
+
+.tbl-board.beam-mode .tbl-cell.is-rotatable:active:not(:disabled) svg {
+  transform: scale(0.95);
+}
+
+.tbl-board.beam-mode .tbl-cell.is-rotatable:focus-visible {
+  outline: 3px solid #67E8F9;
+  outline-offset: -3px;
+  z-index: 2;
+}
+
+.tbl-board.beam-mode .tbl-cell.is-lit.type-target {
+  background: radial-gradient(circle at center, rgba(52, 211, 153, 0.26), #122926 78%);
+}
+
+.tbl-board.beam-mode .tbl-cell.is-lit.type-star {
+  background: radial-gradient(circle at center, rgba(253, 224, 71, 0.16), #172133 78%);
+}
+
+.tbl-laser-overlay {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.tbl-beam-flow {
+  animation: tblBeamFlow 0.85s linear infinite;
+}
+
+@keyframes tblBeamFlow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tbl-beam-flow {
+    animation: none;
+    opacity: 0.45;
+  }
+
+  .tbl-goal-chip.is-nudge {
+    animation: none;
+  }
+}
+
+.tbl-controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.tbl-controls .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+
+/* Track & Beam Lab: Predict & Fire Scaffolding Pill */
+.tbl-goal-chip.is-predict {
+  background: #FEF3C7;
+  border-color: #D97706;
+  color: #92400E;
+}
+
+
+@media (max-width: 600px) {
+  .build-compare {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .build-panel {
+    padding: 8px 6px 6px;
+  }
+
+  .build-panel-label {
+    font-size: 0.66rem;
+    text-align: center;
+  }
+
+  .build-svg-slot svg {
+    max-height: 126px;
+  }
+
+  .build-pad-wrap {
+    padding: 10px 12px;
+  }
+
+  .build-cell {
+    width: 52px;
+    height: 52px;
+    font-size: 1.3rem;
+  }
+
+  .tbl-wrap {
+    gap: 8px;
+  }
+
+  .tbl-goal-strip {
+    gap: 5px;
+  }
+
+  .tbl-goal-chip {
+    padding: 3px 8px;
+    font-size: 0.72rem;
+  }
+
+  .tbl-stage,
+  .tbl-beam-stage {
+    max-width: 316px;
+  }
+
+  .tbl-board.track-mode {
+    gap: 5px;
+    padding: 7px;
+  }
+
+  .tbl-controls .btn {
+    min-height: 38px;
+    padding: 6px 14px;
+    font-size: 0.84rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .mirror-cell {
+    width: 38px;
+    height: 38px;
+  }
+
+  .composer-board {
+    --comp-cell-size: 48px;
+  }
+
+  .comp-cell {
+    width: var(--comp-cell-size, 48px);
+    height: var(--comp-cell-size, 48px);
+  }
+}

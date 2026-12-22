@@ -9,7 +9,7 @@
  * - Tier 4 (Trailblazer): Spicy 4×4 & full 5×5 grids (1–5) with +, −, ×, and ÷ cages!
  */
 
-import { randInt, pickOne, shuffle } from './utils.js';
+import { randInt, pickOne, shuffle, shouldIgnoreKeyEvent } from './utils.js';
 import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
 
 export const meta = {
@@ -1052,9 +1052,7 @@ export function renderRound(container, round, callbacks) {
 
   // Keyboard support (1..N, Shift+1..N for notes, N to toggle Maybe mode, Backspace, Arrow keys)
   const onKey = (e) => {
-    if (solved) return;
-    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-    if (document.getElementById('modal-root')?.childElementCount) return;
+    if (solved || shouldIgnoreKeyEvent(e)) return;
 
     if (notesEnabled && (e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();

@@ -7,7 +7,7 @@
  *   all 11 mathematically valid cube nets + 8 classic invalid impostors + "Which face lands opposite ★?").
  */
 
-import { randInt, pickOne, shuffle } from './utils.js';
+import { randInt, pickOne, shuffle, shouldIgnoreKeyEvent } from './utils.js';
 import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
 
 export const meta = {
@@ -733,10 +733,7 @@ function renderTileFitRound(container, round, callbacks) {
   // Keyboard shortcut: press R to rotate selected piece!
   if (round.allowRotate && callbacks.registerCleanup) {
     const onKey = (e) => {
-      if (solved || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-      const modalRoot = document.getElementById('modal-root');
-      if (modalRoot && modalRoot.childElementCount > 0) return;
+      if (solved || e.metaKey || e.ctrlKey || e.altKey || shouldIgnoreKeyEvent(e)) return;
       if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         rotateSelected();

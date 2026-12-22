@@ -8,7 +8,7 @@
  * - Tier 4 (Trailblazer): 4 slots, 6 icons, DUPLICATES ALLOWED (1,296 codes!), classic summary pegs!
  */
 
-import { pickOne, shuffle } from './utils.js';
+import { pickOne, shuffle, shouldIgnoreKeyEvent } from './utils.js';
 import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
 
 export const meta = {
@@ -773,9 +773,7 @@ export function renderRound(container, round, callbacks) {
 
   // Keyboard support (1..paletteSize, Backspace, Enter to test)
   const onKey = (e) => {
-    if (solved || !limitBanner.hidden) return;
-    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-    if (document.getElementById('modal-root')?.childElementCount) return;
+    if (solved || !limitBanner.hidden || shouldIgnoreKeyEvent(e)) return;
 
     const d = Number(e.key);
     if (d >= 1 && d <= round.palette.length) {

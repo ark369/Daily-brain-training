@@ -39,7 +39,7 @@ import {
   formatSkillBadge,
 } from '../adaptive.js';
 import { getBonusMix } from '../daily.js';
-import { escapeHtml } from '../games/utils.js';
+import { escapeHtml, shouldIgnoreKeyEvent } from '../games/utils.js';
 
 const DEFAULT_REFLECTIONS = {
   visualize: {
@@ -112,6 +112,15 @@ function renderConfettiHtml() {
   return `<div class="confetti-burst" aria-hidden="true">${pieces.join('')}</div>`;
 }
 
+/**
+ * @param {HTMLElement} container
+ * @param {import('../types.js').AppState} state
+ * @param {import('../types.js').Profile} profile
+ * @param {import('../types.js').GameModule} gameMod
+ * @param {{ isDailyMix?: boolean, isBonusMix?: boolean, dailyGames?: import('../types.js').GameModule[], bonusGames?: import('../types.js').GameModule[] }} [options]
+ * @param {{ onExitHome: () => void, onStartGame: (gameId: string, opts?: Object) => void, onToggleSound?: () => boolean }} handlers
+ * @returns {() => void} Teardown cleanup function
+ */
 export function runGameSession(container, state, profile, gameMod, options, handlers) {
   const {
     isDailyMix = false,
@@ -656,9 +665,7 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     // Keyboard shortcuts (1-4 choices, T for Strategy Tip, Enter for Next Puzzle)
     if (!isCustomFlow) {
       sessionKeyHandler = (e) => {
-        if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-        const modalRoot = document.getElementById('modal-root');
-        if (modalRoot && modalRoot.childElementCount > 0) return;
+        if (shouldIgnoreKeyEvent(e)) return;
         const nextBtn = feedbackSlot.querySelector('#btn-next-round');
         if (nextBtn && e.key === 'Enter') {
           e.preventDefault();

@@ -42,6 +42,7 @@ export const PILLARS = [
   },
 ];
 
+/** @type {import('../types.js').GameModule[]} */
 export const GAMES = [
   cubeArchitect,
   shapeShifter,
@@ -61,6 +62,10 @@ export const GAMES = [
   wordGroups,
 ];
 
+/**
+ * @param {string} gameId
+ * @returns {import('../types.js').GameModule}
+ */
 export function getGameById(gameId) {
   return GAMES.find((g) => g.meta.id === gameId) || GAMES[0];
 }
