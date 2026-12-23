@@ -329,20 +329,43 @@
 
 
 /* ---------- Game 9: Shape Composer (2D Mosaic Tiling & 3D Cube Nets) ---------- */
+.comp-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.comp-board-frame {
+  padding: 11px;
+  border-radius: 22px;
+  background: linear-gradient(175deg, #F3E8D4 0%, #E5D2AE 100%);
+  border: 2.5px solid #C5A77C;
+  box-shadow:
+    0 6px 0 #B19162,
+    0 10px 22px rgba(74, 46, 12, 0.14),
+    inset 0 2px 0 rgba(255, 255, 255, 0.72);
+}
+
 .composer-board {
   display: grid;
-  gap: 6px;
-  padding: 14px;
-  background: var(--surface-subtle);
-  border-radius: var(--radius-lg);
-  border: 2px solid var(--border-soft);
-  box-shadow: inset 0 2px 6px rgba(34, 42, 58, 0.05);
+  gap: 4px;
+  padding: 6px;
+  background: rgba(112, 76, 30, 0.08);
+  border-radius: 15px;
+  box-shadow: inset 0 2px 6px rgba(74, 46, 12, 0.12);
 }
 
 .comp-cell {
-  width: 54px;
-  height: 54px;
-  border-radius: 12px;
+  position: relative;
+  width: var(--comp-cell-size, 56px);
+  height: var(--comp-cell-size, 56px);
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 11px;
 }
 
 .comp-cell.void {
@@ -351,63 +374,353 @@
 }
 
 .comp-cell.socket {
-  background: var(--surface-card);
-  border: 2.5px dashed var(--border-strong);
+  background: linear-gradient(180deg, #FBF7EE 0%, #F3EBDC 100%);
+  border: 2px dashed #C7B292;
+  box-shadow: inset 0 2px 5px rgba(87, 57, 20, 0.12);
   cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease-spring), border-color var(--dur-fast), background-color var(--dur-fast);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform 130ms var(--ease-spring),
+    border-color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease,
+    opacity 140ms ease,
+    filter 140ms ease;
 }
 
-.comp-cell.socket:hover {
-  border-color: var(--visualize);
-  background: var(--visualize-soft);
-  transform: scale(1.03);
+@media (hover: hover) {
+  .comp-cell.socket:not(.filled):hover {
+    border-color: var(--visualize);
+    background: var(--visualize-soft);
+  }
 }
 
 .comp-cell.socket.filled {
-  border-style: solid;
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14);
-  animation: popIn 220ms var(--ease-spring);
+  border: 2px solid var(--piece-stroke, #1B615D);
+  background: linear-gradient(
+    168deg,
+    var(--piece-light, #56B8B2) 0%,
+    var(--piece-fill, #2E9690) 34%,
+    var(--piece-fill, #2E9690) 100%
+  );
+  box-shadow:
+    0 3px 0 var(--piece-shadow, #134946),
+    0 4px 8px rgba(34, 42, 58, 0.16),
+    inset 0 2px 0 rgba(255, 255, 255, 0.36);
+  cursor: grab;
+  z-index: 1;
+}
+
+.comp-cell.socket.filled:active {
+  cursor: grabbing;
+}
+
+.comp-cell.socket.filled.same-n,
+.comp-ghost-block.same-n {
+  border-top-left-radius: 5px;
+  border-top-right-radius: 5px;
+}
+
+.comp-cell.socket.filled.same-s,
+.comp-ghost-block.same-s {
+  border-bottom-left-radius: 5px;
+  border-bottom-right-radius: 5px;
+}
+
+.comp-cell.socket.filled.same-w,
+.comp-ghost-block.same-w {
+  border-top-left-radius: 5px;
+  border-bottom-left-radius: 5px;
+}
+
+.comp-cell.socket.filled.same-e,
+.comp-ghost-block.same-e {
+  border-top-right-radius: 5px;
+  border-bottom-right-radius: 5px;
+}
+
+.comp-cell.socket.filled.same-e::after,
+.comp-ghost-block.same-e::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  right: -7px;
+  width: 9px;
+  background: var(--piece-fill, #2E9690);
+  border-top: 1.5px solid var(--piece-stroke, #1B615D);
+  border-bottom: 1.5px solid var(--piece-stroke, #1B615D);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.comp-cell.socket.filled.same-s::before,
+.comp-ghost-block.same-s::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: -7px;
+  height: 9px;
+  background: var(--piece-fill, #2E9690);
+  border-left: 1.5px solid var(--piece-stroke, #1B615D);
+  border-right: 1.5px solid var(--piece-stroke, #1B615D);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.comp-cell.socket.filled.is-piece-hover {
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+  box-shadow:
+    0 5px 0 var(--piece-shadow, #134946),
+    0 8px 14px rgba(34, 42, 58, 0.2),
+    inset 0 2px 0 rgba(255, 255, 255, 0.44);
+}
+
+.comp-cell.socket.filled.is-drag-origin {
+  opacity: 0.26;
+  transform: scale(0.95);
+  box-shadow: none;
+}
+
+.comp-cell.socket.filled.is-just-placed {
+  animation: compTileSnap 220ms var(--ease-spring);
+}
+
+@keyframes compTileSnap {
+  0% { transform: scale(1.16) translateY(-4px); }
+  65% { transform: scale(0.96) translateY(1px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+.comp-cell.socket.is-bump {
+  animation: compBump 260ms ease;
+}
+
+@keyframes compBump {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  65% { transform: translateX(4px); }
+}
+
+/* Recessed maple piece tray matching Cage Math's tactile wood aesthetic */
+.comp-tray-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 12px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #EFE3CC 0%, #E4D2B0 100%);
+  border: 2px solid #CBB289;
+  box-shadow: inset 0 2px 5px rgba(87, 57, 20, 0.14);
+  max-width: 100%;
+}
+
+.comp-tray-hint {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #7A5429;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  text-align: center;
 }
 
 .composer-tray {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
-  width: 100%;
-  max-width: 520px;
+  gap: 10px;
 }
 
 .comp-piece-btn {
-  min-width: 82px;
-  min-height: 78px;
-  padding: 10px 14px;
-  border-radius: var(--radius-md);
-  background: var(--surface-card);
-  border: 2px solid var(--border-soft);
-  box-shadow: 0 3px 0 var(--border-soft);
+  position: relative;
+  width: 86px;
+  height: 86px;
+  padding: 8px;
+  border-radius: 15px;
+  background: linear-gradient(168deg, #FFFDF7 0%, #F7EBDA 100%);
+  border: 2px solid #C9AE82;
+  box-shadow:
+    0 4px 0 #A7895A,
+    0 6px 12px rgba(74, 46, 12, 0.14),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.88);
   display: inline-grid;
   place-items: center;
-  cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease-spring), border-color var(--dur-fast), box-shadow var(--dur-fast), opacity var(--dur-fast);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform 130ms var(--ease-spring),
+    border-color 140ms ease,
+    background 140ms ease,
+    box-shadow 130ms ease,
+    opacity 140ms ease;
 }
 
-.comp-piece-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  border-color: var(--visualize);
+.comp-piece-btn::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 16px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(142, 92, 30, 0.25);
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .comp-piece-btn:hover:not(:disabled) {
+    transform: translateY(-3px);
+    border-color: var(--visualize);
+    box-shadow:
+      0 6px 0 #9D7F50,
+      0 9px 15px rgba(74, 46, 12, 0.18),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.94);
+  }
+}
+
+.comp-piece-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  cursor: grabbing;
+  box-shadow: 0 2px 0 #A7895A;
 }
 
 .comp-piece-btn.selected {
   border-color: var(--visualize);
-  background: var(--visualize-soft);
-  box-shadow: 0 4px 0 var(--visualize-dark);
-  transform: translateY(-2px);
+  background: linear-gradient(168deg, #FFFFFF 0%, #E5F6F5 100%);
+  box-shadow:
+    0 5px 0 var(--visualize-dark),
+    0 8px 15px rgba(27, 97, 93, 0.2),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+  transform: translateY(-3px);
+}
+
+.comp-piece-btn.selected::before {
+  background: rgba(27, 97, 93, 0.32);
 }
 
 .comp-piece-btn.used {
-  opacity: 0.32;
-  box-shadow: none;
+  opacity: 0.34;
+  background: rgba(255, 252, 245, 0.48);
+  border-style: dashed;
+  border-color: #BFA67E;
+  box-shadow: inset 0 2px 4px rgba(87, 57, 20, 0.12);
+  transform: none;
   cursor: default;
+}
+
+.comp-piece-btn.used::before {
+  opacity: 0;
+}
+
+.comp-piece-btn.is-drag-source {
+  opacity: 0.38;
+  transform: scale(0.93);
+}
+
+.comp-piece-rotator {
+  width: 66px;
+  height: 66px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  will-change: transform;
+  transition: transform 210ms cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+
+.comp-mini-svg {
+  display: block;
+  width: 66px;
+  height: 66px;
+  pointer-events: none;
+}
+
+.comp-rot-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--visualize);
+  color: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 6px rgba(27, 97, 93, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.65);
+  transition: opacity 150ms ease, transform 180ms var(--ease-spring);
+}
+
+.comp-piece-btn.can-spin .comp-rot-badge {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.comp-controls {
+  gap: 10px;
+}
+
+/* Full-board-scale floating piece ghost while dragging */
+.comp-drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 9999;
+  transform: translate(-50%, -50%) scale(1.05);
+  filter: drop-shadow(0 14px 20px rgba(45, 32, 14, 0.3));
+  transition: transform 110ms ease, opacity 110ms ease, filter 110ms ease;
+}
+
+.comp-drag-ghost.is-snappable {
+  transform: translate(-50%, -50%) scale(1.01);
+  filter: drop-shadow(0 8px 14px rgba(27, 97, 93, 0.32));
+}
+
+.comp-drag-ghost.is-off-board {
+  opacity: 0.72;
+  transform: translate(-50%, -50%) scale(0.9);
+}
+
+.comp-drag-ghost.is-blocked {
+  opacity: 0.88;
+  filter: drop-shadow(0 10px 16px rgba(180, 56, 26, 0.3));
+}
+
+.comp-ghost-rotator {
+  position: relative;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  transition: transform 190ms cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+
+.comp-ghost-block {
+  position: absolute;
+  border-radius: 11px;
+  border: 2px solid var(--piece-stroke, #1B615D);
+  background: linear-gradient(
+    168deg,
+    var(--piece-light, #56B8B2) 0%,
+    var(--piece-fill, #2E9690) 34%,
+    var(--piece-fill, #2E9690) 100%
+  );
+  box-shadow:
+    0 4px 0 var(--piece-shadow, #134946),
+    inset 0 2px 0 rgba(255, 255, 255, 0.42);
 }
 
 .net-svg {
@@ -457,15 +770,31 @@
 }
 
 .comp-cell.socket.ghost-valid {
-  background: color-mix(in srgb, var(--ghost-fill, #2e9690) 34%, white);
+  background: color-mix(in srgb, var(--ghost-fill, #2e9690) 34%, #FFFDF8);
   border-style: solid;
   border-color: var(--ghost-stroke, #1b615d);
-  transform: scale(1.03);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.55),
+    0 0 0 2px color-mix(in srgb, var(--ghost-fill, #2e9690) 24%, transparent);
+  transform: scale(1.02);
 }
 
 .comp-cell.socket.ghost-invalid {
-  background: rgba(228, 107, 73, 0.16);
+  background: rgba(228, 107, 73, 0.22);
+  border-style: solid;
   border-color: #d94e2a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comp-piece-rotator,
+  .comp-ghost-rotator {
+    transition: none;
+  }
+
+  .comp-cell.socket.filled.is-just-placed,
+  .comp-cell.socket.is-bump {
+    animation: none;
+  }
 }
 
 
@@ -894,12 +1223,64 @@
     height: 38px;
   }
 
+  .comp-wrap {
+    gap: 10px;
+  }
+
+  .comp-board-frame {
+    padding: 8px;
+    border-radius: 18px;
+  }
+
   .composer-board {
     --comp-cell-size: 48px;
+    padding: 5px;
+    gap: 4px;
   }
 
   .comp-cell {
     width: var(--comp-cell-size, 48px);
     height: var(--comp-cell-size, 48px);
+  }
+
+  .comp-tray-wrap {
+    padding: 7px 10px 10px;
+    gap: 6px;
+    border-radius: 15px;
+  }
+
+  .comp-tray-hint {
+    font-size: 0.7rem;
+  }
+
+  .composer-tray {
+    gap: 8px;
+  }
+
+  .comp-piece-btn {
+    width: 72px;
+    height: 72px;
+    padding: 6px;
+    border-radius: 13px;
+  }
+
+  .comp-piece-rotator,
+  .comp-mini-svg {
+    width: 56px;
+    height: 56px;
+  }
+
+  .comp-rot-badge {
+    width: 21px;
+    height: 21px;
+    font-size: 0.74rem;
+    right: -5px;
+    bottom: -5px;
+  }
+
+  .comp-controls .btn {
+    min-height: 40px;
+    padding: 7px 14px;
+    font-size: 0.86rem;
   }
 }

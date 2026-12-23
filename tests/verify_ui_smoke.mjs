@@ -670,4 +670,59 @@ await check('Session hides fake worked examples, auto-advances visual wins, paus
   assertZeroGlobalListeners('low-noise session invariants');
 });
 
+// 10. Regression: Shape Composer tile-fit rotates in place without DOM reload and cleans up mid-drag state
+await check('Shape Composer tile-fit rotates in place (no board rebuild) and cleans up mid-drag ghost/listeners', () => {
+  const scMod = GAMES.find((g) => g.meta.id === 'shape-composer');
+  const state = loadState();
+  const profile = state.profiles[0];
+  profile.tier = 2;
+  setGameSkillOverride(profile, 'shape-composer', 2.2, 'visualize');
+
+  const cleanup = runGameSession(
+    mainEl,
+    state,
+    profile,
+    scMod,
+    {},
+    { onExitHome: () => {}, onStartGame: () => {}, onToggleSound: () => true }
+  );
+
+  const boardBefore = mainEl.querySelector('#comp-board');
+  const firstCellBefore = mainEl.querySelector('.comp-cell.socket');
+  const firstPieceBtn = mainEl.querySelector('.comp-piece-btn');
+  const firstRotator = firstPieceBtn?.querySelector('.comp-piece-rotator');
+  const rotBtn = mainEl.querySelector('#btn-comp-rot');
+  assert.ok(boardBefore && firstCellBefore && firstPieceBtn && firstRotator && rotBtn, 'Expected Shape Composer T2 tile-fit controls');
+  assert.equal(firstRotator.style.transform, 'rotate(0deg)');
+
+  // Rotate via button -> persistent DOM nodes, cumulative 90deg CSS transform
+  rotBtn.click();
+  assert.strictEqual(mainEl.querySelector('#comp-board'), boardBefore, 'Rotate must NOT recreate #comp-board');
+  assert.strictEqual(mainEl.querySelector('.comp-cell.socket'), firstCellBefore, 'Rotate must NOT recreate board cells');
+  assert.strictEqual(mainEl.querySelector('.comp-piece-btn'), firstPieceBtn, 'Rotate must NOT recreate tray piece button');
+  assert.equal(firstRotator.style.transform, 'rotate(90deg)');
+
+  // Tap already-selected tray piece -> spins another 90deg in place
+  firstPieceBtn.click();
+  assert.equal(firstRotator.style.transform, 'rotate(180deg)');
+
+  // Begin pointer drag far enough (>7px) to spawn .comp-drag-ghost on document.body
+  firstPieceBtn.dispatchEvent({ type: 'pointerdown', pointerId: 1, pointerType: 'mouse', button: 0, clientX: 20, clientY: 20 });
+  window.dispatchEvent({ type: 'pointermove', pointerId: 1, clientX: 60, clientY: 60 });
+  const ghost = document.body.querySelector('.comp-drag-ghost');
+  const ghostRot = ghost?.querySelector('.comp-ghost-rotator');
+  assert.ok(ghost && ghostRot, 'Drag ghost and rotator should exist while dragging');
+  assert.equal(ghostRot.style.transform, 'rotate(180deg)');
+
+  // Press R mid-drag -> spins BOTH tray rotator and floating drag ghost smoothly
+  window.dispatchEvent({ type: 'keydown', key: 'r' });
+  assert.equal(firstRotator.style.transform, 'rotate(270deg)');
+  assert.equal(ghostRot.style.transform, 'rotate(270deg)');
+
+  // Exit session mid-drag -> removes drag ghost and leaks zero global listeners
+  cleanup();
+  assert.equal(document.body.querySelector('.comp-drag-ghost'), null, 'Drag ghost must be removed on cleanup');
+  assertZeroGlobalListeners('shape-composer mid-drag exit');
+});
+
 console.log(`ALL ${passed} UI SMOKE & LIFECYCLE VERIFICATION CHECKS PASSED!`);
