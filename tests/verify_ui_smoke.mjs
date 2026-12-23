@@ -99,6 +99,20 @@ await check('Parent Corner modal renders all 3 tabs and tears down cleanly with 
     assert.ok(modalRoot.querySelector('.parent-section'), `Tab "${tab}" rendered empty`);
   }
 
+  // Exercise tucked-away Experimental Themes picker inside Kids & Settings tab
+  const themeDetails = modalRoot.querySelector('#theme-lab-details');
+  assert.ok(themeDetails, 'Experimental Themes disclosure missing in Parent Corner');
+  const editorialBtn = modalRoot.querySelector('[data-theme-pick="editorial"]');
+  assert.ok(editorialBtn, 'Open Paper theme option missing');
+  editorialBtn.click();
+  assert.equal(state.theme, 'editorial', 'Clicking theme option should update state.theme');
+  assert.equal(document.documentElement.getAttribute('data-theme'), 'editorial', 'Theme should apply to documentElement');
+  const studioBtn = modalRoot.querySelector('[data-theme-pick="studio"]');
+  assert.ok(studioBtn, 'Default studio theme option missing');
+  studioBtn.click();
+  assert.equal(state.theme, 'studio', 'Clicking default theme should restore studio');
+  assert.equal(document.documentElement.getAttribute('data-theme'), null, 'Default studio theme should clear data-theme attribute');
+
   // Close via Escape
   window.dispatchEvent({ type: 'keydown', key: 'Escape' });
   assert.equal(modalRoot.innerHTML, '', 'Escape should clear modalRoot');

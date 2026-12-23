@@ -23,6 +23,7 @@ import {
   getDueTransferRoots,
   touchProfileSettings,
   hydrateProfile,
+  hydrateState,
   evaluateThresholdBadges,
   isValidDateKey,
 } from '../js/storage.js';
@@ -813,6 +814,25 @@ await check('Legacy skill vs newer parent override, >30 recentPuzzles cap, and >
   assert.deepEqual(mergeProfiles(M, pA).profile, M, 'Capped merge must satisfy left absorption');
   assert.deepEqual(mergeProfiles(M, pB).profile, M, 'Capped merge must satisfy right absorption');
   assert.deepEqual(mergeProfiles(M, M).profile, M, 'Capped merge must satisfy idempotence');
+});
+
+await check('hydrateState sanitizes invalid themes and mergeStates preserves local device theme', () => {
+  const local = loadState();
+  local.theme = 'notebook';
+  const incoming = loadState();
+  incoming.theme = 'bauhaus';
+
+  const legacyHydrated = hydrateState({ ...clone(local), theme: undefined });
+  assert.equal(legacyHydrated.theme, 'studio', 'Legacy state without theme must default to studio');
+
+  const tamperedHydrated = hydrateState({ ...clone(local), theme: 'invalid-xss-theme' });
+  assert.equal(tamperedHydrated.theme, 'studio', 'Invalid theme IDs must sanitize back to studio');
+
+  const validHydrated = hydrateState(clone(local));
+  assert.equal(validHydrated.theme, 'notebook', 'Valid theme IDs must round-trip through hydrateState');
+
+  const merged = mergeStates(local, incoming);
+  assert.equal(merged.state.theme, 'notebook', 'mergeStates must preserve local device theme preference');
 });
 
 console.log(`ALL ${passed} SYNC, MERGE, SECURITY & QR VERIFICATION CHECKS PASSED!`);

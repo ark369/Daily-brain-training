@@ -28,11 +28,13 @@ import {
   seedRatingForTier,
 } from '../adaptive.js';
 import { escapeHtml } from '../games/utils.js';
+import { THEMES, getThemeMeta, applyTheme } from '../themes.js';
 
 export function openParentModal(modalRoot, state, handlers) {
   let activeTab = 'profiles'; // 'profiles' | 'progress' | 'science'
   let editingProfileId = state.activeProfileId;
   let confirmingDeleteId = null;
+  let themeDrawerOpen = false;
 
   function onEscKey(e) {
     if (e.key === 'Escape') {
@@ -48,7 +50,9 @@ export function openParentModal(modalRoot, state, handlers) {
     handlers.onStateUpdated();
   }
 
-  function render() {
+  function render({ preserveScroll = false } = {}) {
+    const prevPanel = preserveScroll ? modalRoot.querySelector('.modal-panel') : null;
+    const prevScrollTop = prevPanel ? prevPanel.scrollTop : 0;
     const selectedProfile =
       state.profiles.find((p) => p.id === editingProfileId) || state.profiles[0];
     editingProfileId = selectedProfile.id;
@@ -154,6 +158,56 @@ export function openParentModal(modalRoot, state, handlers) {
                 : ''
             }
           </div>
+
+          ${(() => {
+            const activeTheme = getThemeMeta(state.theme);
+            return `
+              <details class="theme-lab-details" id="theme-lab-details" ${themeDrawerOpen ? 'open' : ''}>
+                <summary class="theme-lab-summary">
+                  <span class="theme-lab-summary-left">
+                    <span class="theme-lab-summary-title">Experimental Themes</span>
+                    <span class="theme-lab-summary-sub">Try alternate visual styles on this device</span>
+                  </span>
+                  <span class="theme-lab-summary-right">
+                    <span class="theme-active-pill">${escapeHtml(activeTheme.name)}</span>
+                    <span class="theme-lab-chevron" aria-hidden="true">▾</span>
+                  </span>
+                </summary>
+                <div class="theme-lab-body">
+                  <div class="theme-option-grid" role="radiogroup" aria-label="Studio visual theme">
+                    ${THEMES.map((t) => {
+                      const isSel = activeTheme.id === t.id;
+                      const p = t.preview;
+                      const cssVars = `--tp-bg:${p.bg};--tp-surface:${p.surface};--tp-ink:${p.ink};--tp-accent:${p.accent};--tp-accent2:${p.accent2};--tp-border:${p.border};`;
+                      return `
+                        <button type="button"
+                                class="theme-option-card ${isSel ? 'is-selected' : ''}"
+                                data-theme-pick="${escapeHtml(t.id)}"
+                                role="radio"
+                                aria-checked="${isSel}">
+                          <div class="theme-mini-preview style-${escapeHtml(p.style)}" style="${cssVars}" aria-hidden="true">
+                            <div class="theme-mini-bar">
+                              <span class="theme-mini-title"></span>
+                              <span class="theme-mini-accent"></span>
+                            </div>
+                            <div class="theme-mini-cells">
+                              <span class="theme-mini-cell is-hi"></span>
+                              <span class="theme-mini-cell"></span>
+                              <span class="theme-mini-cell"></span>
+                            </div>
+                          </div>
+                          <div class="theme-option-head">
+                            <span class="theme-option-name">${escapeHtml(t.name)}</span>
+                            ${isSel ? '<span class="theme-option-check">Active</span>' : ''}
+                          </div>
+                          <span class="theme-option-tagline">${escapeHtml(t.tagline)}</span>
+                        </button>`;
+                    }).join('')}
+                  </div>
+                </div>
+              </details>
+            `;
+          })()}
         </div>
       `;
     } else if (activeTab === 'progress') {
@@ -328,6 +382,11 @@ export function openParentModal(modalRoot, state, handlers) {
       </div>
     `;
 
+    if (preserveScroll && prevScrollTop > 0) {
+      const nextPanel = modalRoot.querySelector('.modal-panel');
+      if (nextPanel) nextPanel.scrollTop = prevScrollTop;
+    }
+
     modalRoot.querySelector('#btn-close-parent').addEventListener('click', close);
     modalRoot.querySelector('#parent-backdrop').addEventListener('click', (e) => {
       if (e.target.id === 'parent-backdrop') close();
@@ -438,6 +497,24 @@ export function openParentModal(modalRoot, state, handlers) {
           render();
         });
       }
+
+      const themeDetails = modalRoot.querySelector('#theme-lab-details');
+      if (themeDetails) {
+        themeDetails.addEventListener('toggle', () => {
+          themeDrawerOpen = Boolean(themeDetails.open);
+        });
+      }
+
+      modalRoot.querySelectorAll('[data-theme-pick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const picked = applyTheme(btn.dataset.themePick);
+          state.theme = picked.id;
+          themeDrawerOpen = true;
+          saveState(state);
+          handlers.onToast(`Theme: ${picked.name}`);
+          render({ preserveScroll: true });
+        });
+      });
     }
 
     if (activeTab === 'progress') {

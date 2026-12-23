@@ -12,8 +12,10 @@ import { openParentModal } from './ui/parent.js';
 import { openSyncModal, openIncomingSyncModal } from './ui/syncModal.js';
 import { extractSyncTokenFromHash, decodeSyncPayload } from './sync.js';
 import { recordAppBoot, recordFeatureEvent, recordRuntimeError } from './telemetry.js';
+import { applyTheme } from './themes.js';
 
 const state = loadState();
+applyTheme(state.theme);
 let activeFilter = 'all';
 let currentView = 'home'; // 'home' | 'session'
 let sessionCleanup = null;
@@ -50,6 +52,7 @@ function syncAudioControls() {
   const profile = getActiveProfile(state);
   setSoundEnabled(state.soundEnabled);
   setSpeechEnabled(profile.readAloud);
+  applyTheme(state.theme);
 
   soundBtn.setAttribute('aria-pressed', String(state.soundEnabled));
   soundIcon.innerHTML = state.soundEnabled ? UI_ICONS.soundOn : UI_ICONS.soundOff;

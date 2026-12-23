@@ -1,0 +1,1558 @@
+/* ==========================================================================
+   Daily Thinking Studio — Experimental Visual Themes & Theme Picker UI
+   Default ('studio') uses base tokens/styles untouched.
+   Alternate themes apply via html[data-theme="<id>"] to explore non-nested,
+   non-generic-card-in-card visual languages:
+     - editorial : Open Paper (unboxed sections, hairline rules, serif display)
+     - notebook  : Field Notebook (dot-grid pad, ink outlines, hard shadows)
+     - bauhaus   : Printshop Blocks (sharp geometry, shared-wall matrix, 2px ink)
+     - slate     : Slate Desk (calm dark matte chrome + warm puzzle sheet)
+   ========================================================================== */
+
+/* ==========================================================================
+   Parent Corner — Tucked-Away Experimental Theme Picker
+   ========================================================================== */
+.theme-lab-details {
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 12px;
+  margin-top: 2px;
+}
+
+.theme-lab-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--border-soft);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color var(--dur-fast), background-color var(--dur-fast);
+}
+
+.theme-lab-summary::-webkit-details-marker {
+  display: none;
+}
+
+.theme-lab-summary:hover {
+  border-color: var(--border-strong);
+}
+
+.theme-lab-summary-left {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.theme-lab-summary-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.theme-lab-summary-sub {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.theme-lab-summary-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.theme-active-pill {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.theme-lab-chevron {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  transition: transform var(--dur-fast) var(--ease-smooth);
+}
+
+.theme-lab-details[open] .theme-lab-chevron {
+  transform: rotate(180deg);
+}
+
+.theme-lab-body {
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.theme-option-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.theme-option-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-soft);
+  text-align: left;
+  transition: transform var(--dur-fast) var(--ease-spring), border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.theme-option-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.theme-option-card.is-selected {
+  border-color: var(--visualize);
+  box-shadow: 0 0 0 2px var(--visualize-soft);
+}
+
+.theme-mini-preview {
+  height: 54px;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  border: 1px solid var(--tp-border, #ccc);
+  background: var(--tp-bg, #fff);
+  border-radius: 8px;
+}
+
+.theme-mini-preview.style-editorial {
+  border-radius: 2px;
+}
+
+.theme-mini-preview.style-notebook {
+  border-radius: 3px;
+  background-image: radial-gradient(rgba(38, 43, 53, 0.2) 1px, transparent 1px);
+  background-size: 9px 9px;
+  box-shadow: 2px 2px 0 rgba(38, 43, 53, 0.18);
+}
+
+.theme-mini-preview.style-bauhaus {
+  border-radius: 0;
+  border-width: 2px;
+  box-shadow: 2px 2px 0 var(--tp-ink, #161920);
+}
+
+.theme-mini-preview.style-slate {
+  border-radius: 5px;
+}
+
+.theme-mini-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.theme-mini-title {
+  width: 44%;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--tp-ink, #222);
+  opacity: 0.85;
+}
+
+.theme-mini-accent {
+  width: 18px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--tp-accent, #2e9690);
+}
+
+.theme-mini-preview.style-bauhaus .theme-mini-title,
+.theme-mini-preview.style-bauhaus .theme-mini-accent {
+  border-radius: 0;
+}
+
+.theme-mini-cells {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.theme-mini-cell {
+  height: 20px;
+  border-radius: 5px;
+  background: var(--tp-surface, #fff);
+  border: 1px solid var(--tp-border, #ccc);
+  position: relative;
+}
+
+.theme-mini-cell.is-hi {
+  border-color: var(--tp-accent, #2e9690);
+}
+
+.theme-mini-preview.style-editorial .theme-mini-cells {
+  gap: 0;
+  border-top: 1px solid var(--tp-border);
+  border-bottom: 1px solid var(--tp-border);
+}
+
+.theme-mini-preview.style-editorial .theme-mini-cell {
+  border-radius: 0;
+  border: none;
+  border-right: 1px solid var(--tp-border);
+  background: transparent;
+}
+
+.theme-mini-preview.style-editorial .theme-mini-cell:last-child {
+  border-right: none;
+}
+
+.theme-mini-preview.style-notebook .theme-mini-cell {
+  border-radius: 2px;
+  border-style: dashed;
+}
+
+.theme-mini-preview.style-notebook .theme-mini-cell.is-hi {
+  background: #FEF3C7;
+  border-style: solid;
+}
+
+.theme-mini-preview.style-bauhaus .theme-mini-cells {
+  gap: 0;
+  border: 1.5px solid var(--tp-ink);
+}
+
+.theme-mini-preview.style-bauhaus .theme-mini-cell {
+  border-radius: 0;
+  border: none;
+  border-right: 1.5px solid var(--tp-ink);
+  border-top: 3px solid var(--tp-accent);
+}
+
+.theme-mini-preview.style-bauhaus .theme-mini-cell.is-hi {
+  border-top-color: var(--tp-accent2);
+}
+
+.theme-mini-preview.style-bauhaus .theme-mini-cell:last-child {
+  border-right: none;
+}
+
+.theme-mini-preview.style-slate .theme-mini-cell {
+  border-radius: 3px;
+}
+
+.theme-option-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.theme-option-name {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.theme-option-check {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--visualize-dark);
+}
+
+.theme-option-tagline {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  line-height: 1.3;
+}
+
+@media (max-width: 560px) {
+  .theme-option-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   THEME 1: OPEN PAPER ('editorial')
+   Zero nested cards — sunlit alabaster sheet, serif headlines, hairline rules
+   ========================================================================== */
+html[data-theme="editorial"] {
+  --bg-canvas: #F9F7F2;
+  --bg-canvas-warm: #F3EFE6;
+  --surface-card: #FFFDF9;
+  --surface-subtle: #F2EEE5;
+  --surface-inset: #E8E2D5;
+
+  --ink-primary: #1A1D23;
+  --ink-secondary: #484E5C;
+  --ink-muted: #6C7280;
+  --border-soft: #DCD5C7;
+  --border-strong: #B8AF9E;
+
+  --visualize: #1E7A74;
+  --visualize-dark: #145853;
+  --visualize-soft: #E5F3F1;
+  --visualize-mid: #A8D6D1;
+
+  --compute: #C9522E;
+  --compute-dark: #9B391C;
+  --compute-soft: #FBECE6;
+  --compute-mid: #EBB9A6;
+
+  --analyze: #B87B12;
+  --analyze-dark: #855708;
+  --analyze-soft: #FAF1DC;
+  --analyze-mid: #E5C88B;
+
+  --wordcraft: #2F7549;
+  --wordcraft-dark: #205434;
+  --wordcraft-soft: #E7F3EB;
+  --wordcraft-mid: #ABD1B8;
+
+  --accent: #1A1D23;
+  --accent-dark: #0A0C10;
+
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+
+  --shadow-card: none;
+  --shadow-card-hover: 0 6px 18px rgba(26, 29, 35, 0.06);
+  --shadow-modal: 0 20px 56px rgba(26, 29, 35, 0.22);
+}
+
+html[data-theme="editorial"] body {
+  background-image: none;
+}
+
+html[data-theme="editorial"] .topbar {
+  border-bottom: 1px solid var(--border-soft);
+  padding: 6px 0 14px;
+  margin-bottom: 14px;
+}
+
+html[data-theme="editorial"] .brand {
+  border-radius: 4px;
+}
+
+html[data-theme="editorial"] .brand-title {
+  font-size: 1.24rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+html[data-theme="editorial"] .btn-circle,
+html[data-theme="editorial"] .profile-sync-btn,
+html[data-theme="editorial"] .session-audio-btn {
+  border-radius: 4px;
+  background: transparent;
+  border: 1px solid var(--border-soft);
+  box-shadow: none;
+}
+
+html[data-theme="editorial"] .btn-circle:hover,
+html[data-theme="editorial"] .profile-sync-btn:hover,
+html[data-theme="editorial"] .session-audio-btn:hover {
+  background: var(--surface-subtle);
+  border-color: var(--ink-primary);
+}
+
+html[data-theme="editorial"] .btn-circle[aria-pressed="true"] {
+  background: var(--visualize-soft);
+  border-color: var(--visualize);
+}
+
+/* Open editorial profile tabs (no pill bubbles) */
+html[data-theme="editorial"] .profile-bar {
+  margin-bottom: 10px;
+}
+
+html[data-theme="editorial"] .profile-chip {
+  border-radius: 4px;
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  padding: 4px 10px 4px 5px;
+}
+
+html[data-theme="editorial"] .profile-chip:hover {
+  transform: none;
+  background: var(--surface-subtle);
+  border-color: var(--border-soft);
+}
+
+html[data-theme="editorial"] .profile-chip.active {
+  background: var(--surface-card);
+  border-color: var(--ink-primary);
+  box-shadow: none;
+}
+
+/* Unbox Today's Mix completely — editorial ruled band + horizontal ledger */
+html[data-theme="editorial"] .daily-hero.card {
+  background: transparent;
+  border: none;
+  border-top: 2px solid var(--ink-primary);
+  border-bottom: 1px solid var(--border-soft);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 18px 0 22px;
+  margin-bottom: 0;
+}
+
+html[data-theme="editorial"] .daily-title {
+  font-size: clamp(1.55rem, 3vw, 2.05rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+html[data-theme="editorial"] .mix-progress-pill {
+  border-radius: 3px;
+  background: transparent;
+  border: 1px solid var(--border-soft);
+  padding: 4px 10px;
+}
+
+html[data-theme="editorial"] .mix-lineup {
+  gap: 0;
+  border-top: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+html[data-theme="editorial"] .mix-step {
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--border-soft);
+  box-shadow: none;
+  padding: 14px 14px 14px 12px;
+}
+
+html[data-theme="editorial"] .mix-step:last-child {
+  border-right: none;
+}
+
+html[data-theme="editorial"] .mix-step:hover {
+  transform: none;
+  background: var(--surface-card);
+}
+
+html[data-theme="editorial"] .mix-step.is-next {
+  background: var(--surface-card);
+  border: none;
+  border-right: 1px solid var(--border-soft);
+  box-shadow: inset 0 3px 0 var(--ink-primary);
+}
+
+html[data-theme="editorial"] .mix-step.is-next:last-child {
+  border-right: none;
+}
+
+html[data-theme="editorial"] .mix-step.is-done {
+  background: hsla(146, 42%, 38%, 0.08);
+}
+
+html[data-theme="editorial"] .mix-step-icon {
+  background: transparent !important;
+  border-radius: 0;
+  width: 34px;
+  height: 34px;
+}
+
+html[data-theme="editorial"] .mix-corner,
+html[data-theme="editorial"] .tile-corner {
+  border-radius: 2px;
+}
+
+@media (max-width: 860px) {
+  html[data-theme="editorial"] .mix-step {
+    border-bottom: 1px solid var(--border-soft);
+  }
+  html[data-theme="editorial"] .mix-step:nth-child(2n) {
+    border-right: none;
+  }
+  html[data-theme="editorial"] .mix-step:nth-last-child(-n+2) {
+    border-bottom: none;
+  }
+}
+
+/* Unbox Shelf & Lab Overview bands */
+html[data-theme="editorial"] .progress-summary-card.card,
+html[data-theme="editorial"] .lab-overview-card.card {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border-soft);
+  border-radius: 0;
+  box-shadow: none;
+  margin-bottom: 24px;
+}
+
+html[data-theme="editorial"] .progress-summary-toggle {
+  padding: 12px 2px;
+}
+
+html[data-theme="editorial"] .progress-summary-toggle:hover {
+  background: rgba(26, 29, 35, 0.03);
+}
+
+html[data-theme="editorial"] .progress-preview-art {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+
+html[data-theme="editorial"] .progress-toggle-pill,
+html[data-theme="editorial"] .lab-star-chip,
+html[data-theme="editorial"] .calendar-count,
+html[data-theme="editorial"] .studio-badge {
+  border-radius: 3px;
+}
+
+html[data-theme="editorial"] .progress-drawer-body {
+  padding: 0 2px 18px;
+  border-top: 1px solid var(--border-soft);
+}
+
+html[data-theme="editorial"] .shelf-ledge {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid var(--border-strong);
+  border-radius: 0;
+  padding: 8px 0 12px;
+}
+
+html[data-theme="editorial"] .shelf-item {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  box-shadow: none;
+}
+
+html[data-theme="editorial"] .shelf-item.unlocked {
+  background: var(--surface-card);
+  border-color: var(--border-soft);
+  box-shadow: none;
+}
+
+html[data-theme="editorial"] .lab-overview-card.card {
+  padding: 16px 0 20px;
+}
+
+html[data-theme="editorial"] .lab-pillar-meter {
+  background: transparent;
+  border: none;
+  border-left: 2px solid var(--border-soft);
+  border-radius: 0;
+  padding: 4px 0 4px 12px;
+}
+
+/* Open Paper All Games Gallery */
+html[data-theme="editorial"] .filter-btn {
+  border-radius: 3px;
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+html[data-theme="editorial"] .filter-btn:hover {
+  border-color: var(--border-soft);
+}
+
+html[data-theme="editorial"] .filter-btn.active {
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: #FAF8F3;
+}
+
+html[data-theme="editorial"] .games-grid {
+  gap: 12px;
+}
+
+html[data-theme="editorial"] .game-card {
+  border-radius: 3px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-soft);
+  border-top-width: 3px;
+  box-shadow: none;
+  padding: 18px 12px 15px;
+}
+
+html[data-theme="editorial"] .game-card.visualize { border-top-color: var(--visualize); }
+html[data-theme="editorial"] .game-card.compute { border-top-color: var(--compute); }
+html[data-theme="editorial"] .game-card.analyze { border-top-color: var(--analyze); }
+html[data-theme="editorial"] .game-card.wordcraft { border-top-color: var(--wordcraft); }
+
+html[data-theme="editorial"] .game-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--ink-primary);
+  box-shadow: var(--shadow-card-hover);
+}
+
+html[data-theme="editorial"] .game-card:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+html[data-theme="editorial"] .game-icon-wrap {
+  background: transparent !important;
+  border-radius: 0;
+  width: 48px;
+  height: 48px;
+}
+
+/* Crisp Editorial Buttons */
+html[data-theme="editorial"] .btn {
+  border-radius: 4px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+html[data-theme="editorial"] .btn-primary {
+  background: var(--ink-primary);
+  color: #FAF8F3;
+  box-shadow: 0 3px 0 #000;
+}
+
+html[data-theme="editorial"] .btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #000;
+}
+
+html[data-theme="editorial"] .btn-secondary {
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 2px 0 var(--border-soft);
+}
+
+/* Unbox Game Stage & Modals */
+html[data-theme="editorial"] .game-stage.card {
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--border-soft);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 20px 0 24px;
+}
+
+html[data-theme="editorial"] .choice-btn {
+  border-radius: 4px;
+  border-width: 1.5px;
+  box-shadow: 0 2px 0 var(--border-soft);
+}
+
+html[data-theme="editorial"] .modal-panel {
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+}
+
+html[data-theme="editorial"] .parent-row {
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--border-soft);
+  border-radius: 0;
+  padding: 16px 0 4px;
+}
+
+html[data-theme="editorial"] .coaching-card,
+html[data-theme="editorial"] .skill-override-row {
+  background: var(--surface-subtle);
+  border-radius: 3px;
+  border-width: 1px;
+}
+
+/* ==========================================================================
+   THEME 2: FIELD NOTEBOOK ('notebook')
+   Dot-grid drafting pad, binder stripe margins, dashed rules, hard ink shadows
+   ========================================================================== */
+html[data-theme="notebook"] {
+  --bg-canvas: #F7F3E8;
+  --bg-canvas-warm: #EFE9DA;
+  --surface-card: #FFFDF7;
+  --surface-subtle: #F2ECDD;
+  --surface-inset: #E6DEC9;
+
+  --ink-primary: #252A34;
+  --ink-secondary: #49505E;
+  --ink-muted: #6C7382;
+  --border-soft: #C9BFA9;
+  --border-strong: #2C313A;
+
+  --visualize: #257F79;
+  --visualize-dark: #175955;
+  --visualize-soft: #E1F3F1;
+  --visualize-mid: #9CD1CB;
+
+  --compute: #D85B35;
+  --compute-dark: #9D3A1B;
+  --compute-soft: #FCECE5;
+  --compute-mid: #EDB8A4;
+
+  --analyze: #C98A14;
+  --analyze-dark: #8B5C07;
+  --analyze-soft: #FDF2D4;
+  --analyze-mid: #E9CA7E;
+
+  --wordcraft: #367B4E;
+  --wordcraft-dark: #225434;
+  --wordcraft-soft: #E5F3E9;
+  --wordcraft-mid: #A5D2B4;
+
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+
+  --shadow-card: 4px 4px 0 hsla(220, 22%, 18%, 0.14);
+  --shadow-card-hover: 6px 6px 0 hsla(220, 22%, 18%, 0.18);
+  --shadow-modal: 8px 8px 0 hsla(220, 22%, 18%, 0.24);
+}
+
+html[data-theme="notebook"] body {
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(hsla(220, 18%, 28%, 0.17) 1.15px, transparent 1.15px);
+  background-size: 20px 20px;
+  background-attachment: scroll;
+}
+
+html[data-theme="notebook"] .topbar {
+  border-bottom: 1.5px dashed var(--border-soft);
+  margin-bottom: 14px;
+}
+
+html[data-theme="notebook"] .btn-circle,
+html[data-theme="notebook"] .profile-sync-btn,
+html[data-theme="notebook"] .session-audio-btn {
+  border-radius: 4px;
+  border: 1.5px solid var(--border-strong);
+  box-shadow: 2px 2px 0 hsla(220, 22%, 18%, 0.16);
+}
+
+html[data-theme="notebook"] .profile-chip {
+  border-radius: 3px;
+  border: 1.5px solid var(--border-soft);
+  box-shadow: 2px 2px 0 hsla(220, 22%, 18%, 0.12);
+}
+
+html[data-theme="notebook"] .profile-chip.active {
+  border-color: var(--border-strong);
+  background: #FFF9DD;
+  box-shadow: 3px 3px 0 var(--border-strong);
+}
+
+/* Field-sheet Today's Mix with binder margin & unboxed dashed slots */
+html[data-theme="notebook"] .daily-hero.card {
+  border-radius: 3px;
+  border: 1.5px solid var(--border-strong);
+  border-left: 6px solid var(--visualize);
+  box-shadow: 4px 4px 0 hsla(220, 22%, 18%, 0.14);
+}
+
+html[data-theme="notebook"] .mix-progress-pill,
+html[data-theme="notebook"] .calendar-count,
+html[data-theme="notebook"] .lab-star-chip,
+html[data-theme="notebook"] .mix-corner,
+html[data-theme="notebook"] .tile-corner {
+  border-radius: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+html[data-theme="notebook"] .mix-lineup {
+  gap: 0;
+  border-top: 1.5px dashed var(--border-soft);
+  border-bottom: 1.5px dashed var(--border-soft);
+}
+
+html[data-theme="notebook"] .mix-step {
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  border-right: 1.5px dashed var(--border-soft);
+  box-shadow: none;
+  padding: 12px 12px;
+}
+
+html[data-theme="notebook"] .mix-step:last-child {
+  border-right: none;
+}
+
+html[data-theme="notebook"] .mix-step:hover {
+  transform: none;
+  background: rgba(254, 243, 199, 0.35);
+}
+
+html[data-theme="notebook"] .mix-step.is-next {
+  background: #FEF5CE;
+  border: none;
+  border-right: 1.5px dashed var(--border-soft);
+  box-shadow: inset 0 -3px 0 var(--border-strong);
+}
+
+html[data-theme="notebook"] .mix-step.is-next:last-child {
+  border-right: none;
+}
+
+html[data-theme="notebook"] .mix-step.is-done {
+  background: hsla(146, 42%, 38%, 0.1);
+}
+
+html[data-theme="notebook"] .mix-step-icon {
+  border-radius: 50%;
+  border: 1.5px dashed currentColor;
+}
+
+@media (max-width: 860px) {
+  html[data-theme="notebook"] .mix-step {
+    border-bottom: 1.5px dashed var(--border-soft);
+  }
+  html[data-theme="notebook"] .mix-step:nth-child(2n) {
+    border-right: none;
+  }
+  html[data-theme="notebook"] .mix-step:nth-last-child(-n+2) {
+    border-bottom: none;
+  }
+}
+
+html[data-theme="notebook"] .progress-summary-card.card,
+html[data-theme="notebook"] .lab-overview-card.card {
+  border-radius: 3px;
+  border: 1.5px solid var(--border-strong);
+  border-left: 6px solid var(--analyze);
+  box-shadow: 4px 4px 0 hsla(220, 22%, 18%, 0.12);
+}
+
+html[data-theme="notebook"] .shelf-ledge {
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid var(--border-strong);
+  border-radius: 0;
+  padding: 8px 0 12px;
+}
+
+html[data-theme="notebook"] .shelf-item {
+  border-radius: 3px;
+  border: 1.5px dashed var(--border-soft);
+  box-shadow: none;
+}
+
+html[data-theme="notebook"] .shelf-item.unlocked {
+  border-style: solid;
+  border-color: var(--border-strong);
+  box-shadow: 2px 2px 0 hsla(220, 22%, 18%, 0.14);
+}
+
+html[data-theme="notebook"] .lab-pillar-meter {
+  border-radius: 3px;
+  background: transparent;
+  border: 1.5px dashed var(--border-soft);
+}
+
+/* Cut-Paper Index Cards for All Games */
+html[data-theme="notebook"] .filter-btn {
+  border-radius: 3px;
+  border: 1.5px solid var(--border-soft);
+  background: var(--surface-card);
+}
+
+html[data-theme="notebook"] .filter-btn.active {
+  background: var(--ink-primary);
+  color: #FFFDF7;
+  border-color: var(--border-strong);
+  box-shadow: 2px 2px 0 var(--border-strong);
+}
+
+html[data-theme="notebook"] .game-card {
+  border-radius: 3px;
+  border: 1.5px solid var(--border-strong);
+  border-top-width: 4px;
+  box-shadow: 3px 3px 0 hsla(220, 22%, 18%, 0.16);
+}
+
+html[data-theme="notebook"] .game-card.visualize { border-top-color: var(--visualize); }
+html[data-theme="notebook"] .game-card.compute { border-top-color: var(--compute); }
+html[data-theme="notebook"] .game-card.analyze { border-top-color: var(--analyze); }
+html[data-theme="notebook"] .game-card.wordcraft { border-top-color: var(--wordcraft); }
+
+html[data-theme="notebook"] .game-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 hsla(220, 22%, 18%, 0.2);
+}
+
+html[data-theme="notebook"] .game-card:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 hsla(220, 22%, 18%, 0.2);
+}
+
+html[data-theme="notebook"] .game-icon-wrap {
+  background: transparent !important;
+  border-radius: 0;
+}
+
+html[data-theme="notebook"] .btn {
+  border-radius: 3px;
+  border: 1.5px solid var(--border-strong);
+}
+
+html[data-theme="notebook"] .btn-primary {
+  box-shadow: 3px 3px 0 var(--border-strong);
+}
+
+html[data-theme="notebook"] .btn-primary:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--border-strong);
+}
+
+html[data-theme="notebook"] .btn-secondary {
+  box-shadow: 3px 3px 0 hsla(220, 22%, 18%, 0.16);
+}
+
+html[data-theme="notebook"] .game-stage.card {
+  border-radius: 3px;
+  border: 1.5px solid var(--border-strong);
+  border-left: 6px solid var(--visualize);
+  box-shadow: 5px 5px 0 hsla(220, 22%, 18%, 0.15);
+}
+
+html[data-theme="notebook"] .choice-btn {
+  border-radius: 3px;
+  border: 1.5px solid var(--border-strong);
+  box-shadow: 3px 3px 0 hsla(220, 22%, 18%, 0.16);
+}
+
+html[data-theme="notebook"] .modal-panel {
+  border-radius: 4px;
+  border: 2px solid var(--border-strong);
+  box-shadow: var(--shadow-modal);
+}
+
+html[data-theme="notebook"] .parent-row {
+  background: transparent;
+  border: none;
+  border-top: 1.5px dashed var(--border-soft);
+  border-radius: 0;
+  padding: 16px 0 4px;
+}
+
+/* ==========================================================================
+   THEME 3: PRINTSHOP BLOCKS ('bauhaus')
+   Sharp 0px geometry, 2px solid ink strokes, seamless shared-wall matrix
+   ========================================================================== */
+html[data-theme="bauhaus"] {
+  --bg-canvas: #F4F1EA;
+  --bg-canvas-warm: #EAE5D9;
+  --surface-card: #FCFBF7;
+  --surface-subtle: #EDE9DF;
+  --surface-inset: #E1DCD0;
+
+  --ink-primary: #161920;
+  --ink-secondary: #3D424F;
+  --ink-muted: #5F6575;
+  --border-soft: #161920;
+  --border-strong: #161920;
+
+  --visualize: #0E7C7B;
+  --visualize-dark: #095252;
+  --visualize-soft: #D7F0EE;
+  --visualize-mid: #74C6C3;
+
+  --compute: #D64527;
+  --compute-dark: #982A13;
+  --compute-soft: #FCE2DB;
+  --compute-mid: #EC9C8A;
+
+  --analyze: #D89614;
+  --analyze-dark: #8B5C04;
+  --analyze-soft: #FBEFC8;
+  --analyze-mid: #EBC86A;
+
+  --wordcraft: #217346;
+  --wordcraft-dark: #144D2E;
+  --wordcraft-soft: #D8F0E2;
+  --wordcraft-mid: #82C9A1;
+
+  --accent: #0E7C7B;
+  --accent-dark: #161920;
+
+  --font-display: 'Lexend', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-pill: 2px;
+
+  --shadow-card: 5px 5px 0 #161920;
+  --shadow-card-hover: 7px 7px 0 #161920;
+  --shadow-modal: 8px 8px 0 #161920;
+}
+
+html[data-theme="bauhaus"] body {
+  background-image: none;
+}
+
+html[data-theme="bauhaus"] h1,
+html[data-theme="bauhaus"] h2,
+html[data-theme="bauhaus"] h3,
+html[data-theme="bauhaus"] .brand-title {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+html[data-theme="bauhaus"] .topbar {
+  border-bottom: 2px solid #161920;
+  padding: 4px 0 12px;
+  margin-bottom: 14px;
+}
+
+html[data-theme="bauhaus"] .btn-circle,
+html[data-theme="bauhaus"] .profile-sync-btn,
+html[data-theme="bauhaus"] .session-audio-btn {
+  border-radius: 0;
+  border: 2px solid #161920;
+  box-shadow: 2px 2px 0 #161920;
+}
+
+html[data-theme="bauhaus"] .btn-circle:active,
+html[data-theme="bauhaus"] .profile-sync-btn:active,
+html[data-theme="bauhaus"] .session-audio-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+html[data-theme="bauhaus"] .profile-chip {
+  border-radius: 0;
+  border: 2px solid #161920;
+  box-shadow: 3px 3px 0 #161920;
+}
+
+html[data-theme="bauhaus"] .profile-chip.active {
+  background: var(--analyze-soft);
+  box-shadow: 3px 3px 0 #161920;
+}
+
+html[data-theme="bauhaus"] .profile-avatar {
+  border-radius: 0;
+  border-right: 1.5px solid #161920;
+}
+
+/* Seamless Shared-Wall Mondrian Block for Today's Mix */
+html[data-theme="bauhaus"] .daily-hero.card {
+  padding: 0;
+  gap: 0;
+  border: 2px solid #161920;
+  border-radius: 0;
+  box-shadow: 5px 5px 0 #161920;
+}
+
+html[data-theme="bauhaus"] .daily-hero-header {
+  padding: 15px 18px;
+  border-bottom: 2px solid #161920;
+  background: var(--surface-card);
+}
+
+html[data-theme="bauhaus"] .mix-lineup {
+  gap: 0;
+  border-bottom: 2px solid #161920;
+}
+
+html[data-theme="bauhaus"] .mix-step {
+  border-radius: 0;
+  background: var(--surface-card);
+  border: none;
+  border-right: 2px solid #161920;
+  border-top: 5px solid transparent;
+  box-shadow: none;
+  padding: 14px 12px;
+}
+
+html[data-theme="bauhaus"] .mix-step.visualize { border-top-color: var(--visualize); }
+html[data-theme="bauhaus"] .mix-step.compute { border-top-color: var(--compute); }
+html[data-theme="bauhaus"] .mix-step.analyze { border-top-color: var(--analyze); }
+html[data-theme="bauhaus"] .mix-step.wordcraft { border-top-color: var(--wordcraft); }
+
+html[data-theme="bauhaus"] .mix-step:last-child {
+  border-right: none;
+}
+
+html[data-theme="bauhaus"] .mix-step:hover {
+  transform: none;
+  background: var(--surface-subtle);
+}
+
+html[data-theme="bauhaus"] .mix-step.is-next {
+  background: var(--analyze-soft);
+  border: none;
+  border-right: 2px solid #161920;
+  border-top: 5px solid #161920;
+  box-shadow: none;
+}
+
+html[data-theme="bauhaus"] .mix-step.is-next:last-child {
+  border-right: none;
+}
+
+html[data-theme="bauhaus"] .mix-step.is-done {
+  background: var(--wordcraft-soft);
+}
+
+html[data-theme="bauhaus"] .mix-step-icon {
+  border-radius: 0;
+  border: 1.5px solid #161920;
+}
+
+html[data-theme="bauhaus"] .daily-actions {
+  padding: 14px 18px;
+  background: var(--surface-subtle);
+}
+
+@media (max-width: 860px) {
+  html[data-theme="bauhaus"] .mix-step {
+    border-bottom: 2px solid #161920;
+  }
+  html[data-theme="bauhaus"] .mix-step:nth-child(2n) {
+    border-right: none;
+  }
+  html[data-theme="bauhaus"] .mix-step:nth-last-child(-n+2) {
+    border-bottom: none;
+  }
+}
+
+html[data-theme="bauhaus"] .progress-summary-card.card,
+html[data-theme="bauhaus"] .lab-overview-card.card {
+  border: 2px solid #161920;
+  border-radius: 0;
+  box-shadow: 4px 4px 0 #161920;
+}
+
+html[data-theme="bauhaus"] .progress-preview-art {
+  border-radius: 0;
+  border: 1.5px solid #161920;
+}
+
+html[data-theme="bauhaus"] .shelf-ledge {
+  border-radius: 0;
+  border: 2px solid #161920;
+  border-bottom: 6px solid #161920;
+}
+
+html[data-theme="bauhaus"] .shelf-item {
+  border-radius: 0;
+  border: 1.5px solid #161920;
+  box-shadow: none;
+}
+
+/* Bold Geometric Specimen Tiles for All Games */
+html[data-theme="bauhaus"] .progress-toggle-pill {
+  border-radius: 0;
+  border: 1.5px solid #161920;
+  text-transform: uppercase;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+}
+
+html[data-theme="bauhaus"] .filter-btn {
+  border-radius: 0;
+  border: 2px solid #161920;
+  text-transform: uppercase;
+  font-size: 0.76rem;
+  letter-spacing: 0.04em;
+}
+
+html[data-theme="bauhaus"] .filter-btn.active {
+  background: var(--ink-primary);
+  color: #FCFBF7;
+}
+
+html[data-theme="bauhaus"] .games-grid {
+  gap: 10px;
+}
+
+html[data-theme="bauhaus"] .game-card {
+  border-radius: 0;
+  border: 2px solid #161920;
+  border-top-width: 6px;
+  box-shadow: 3px 3px 0 #161920;
+  padding: 16px 10px 14px;
+}
+
+html[data-theme="bauhaus"] .game-card.visualize { border-top-color: var(--visualize); }
+html[data-theme="bauhaus"] .game-card.compute { border-top-color: var(--compute); }
+html[data-theme="bauhaus"] .game-card.analyze { border-top-color: var(--analyze); }
+html[data-theme="bauhaus"] .game-card.wordcraft { border-top-color: var(--wordcraft); }
+
+html[data-theme="bauhaus"] .game-card:hover {
+  transform: translate(-2px, -2px);
+  border-color: #161920;
+  box-shadow: 5px 5px 0 #161920;
+}
+
+html[data-theme="bauhaus"] .game-card.visualize:hover { background: var(--visualize-soft); }
+html[data-theme="bauhaus"] .game-card.compute:hover { background: var(--compute-soft); }
+html[data-theme="bauhaus"] .game-card.analyze:hover { background: var(--analyze-soft); }
+html[data-theme="bauhaus"] .game-card.wordcraft:hover { background: var(--wordcraft-soft); }
+
+html[data-theme="bauhaus"] .game-card:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #161920;
+}
+
+html[data-theme="bauhaus"] .game-icon-wrap {
+  border-radius: 0;
+  border: 1.5px solid #161920;
+}
+
+html[data-theme="bauhaus"] .btn {
+  border-radius: 0;
+  border: 2px solid #161920;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-size: 0.94rem;
+}
+
+html[data-theme="bauhaus"] .btn-primary {
+  box-shadow: 4px 4px 0 #161920;
+}
+
+html[data-theme="bauhaus"] .btn-primary:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 #161920;
+}
+
+html[data-theme="bauhaus"] .btn-primary:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #161920;
+}
+
+html[data-theme="bauhaus"] .btn-secondary {
+  box-shadow: 3px 3px 0 #161920;
+}
+
+html[data-theme="bauhaus"] .game-stage.card {
+  border-radius: 0;
+  border: 2px solid #161920;
+  box-shadow: 5px 5px 0 #161920;
+}
+
+html[data-theme="bauhaus"] .choice-btn {
+  border-radius: 0;
+  border: 2px solid #161920;
+  box-shadow: 3px 3px 0 #161920;
+}
+
+html[data-theme="bauhaus"] .modal-panel {
+  border-radius: 0;
+  border: 2px solid #161920;
+  box-shadow: var(--shadow-modal);
+}
+
+html[data-theme="bauhaus"] .parent-row {
+  border-radius: 0;
+  border: none;
+  border-top: 2px solid #161920;
+  background: transparent;
+  padding: 16px 0 4px;
+}
+
+html[data-theme="bauhaus"] .switch-btn,
+html[data-theme="bauhaus"] .switch-btn::after {
+  border-radius: 2px;
+}
+
+/* ==========================================================================
+   THEME 4: SLATE DESK ('slate')
+   Calm deep matte observatory chrome + crisp warm drafting sheet for puzzles
+   ========================================================================== */
+html[data-theme="slate"] {
+  --bg-canvas: hsl(222, 26%, 12%);
+  --bg-canvas-warm: hsl(222, 24%, 15%);
+  --surface-card: hsl(222, 22%, 17%);
+  --surface-subtle: hsl(222, 20%, 21%);
+  --surface-inset: hsl(222, 18%, 26%);
+
+  --ink-primary: hsl(40, 28%, 93%);
+  --ink-secondary: hsl(220, 15%, 76%);
+  --ink-muted: hsl(220, 12%, 58%);
+  --border-soft: hsl(222, 18%, 27%);
+  --border-strong: hsl(222, 16%, 38%);
+
+  --visualize: hsl(175, 56%, 52%);
+  --visualize-dark: hsl(175, 68%, 74%);
+  --visualize-soft: hsla(175, 56%, 46%, 0.18);
+  --visualize-mid: hsla(175, 52%, 50%, 0.42);
+
+  --compute: hsl(14, 80%, 62%);
+  --compute-dark: hsl(16, 86%, 78%);
+  --compute-soft: hsla(14, 78%, 54%, 0.18);
+  --compute-mid: hsla(14, 74%, 56%, 0.42);
+
+  --analyze: hsl(40, 88%, 58%);
+  --analyze-dark: hsl(42, 92%, 76%);
+  --analyze-soft: hsla(40, 86%, 52%, 0.18);
+  --analyze-mid: hsla(40, 82%, 54%, 0.42);
+
+  --wordcraft: hsl(148, 50%, 52%);
+  --wordcraft-dark: hsl(148, 62%, 74%);
+  --wordcraft-soft: hsla(148, 50%, 44%, 0.18);
+  --wordcraft-mid: hsla(148, 48%, 50%, 0.42);
+
+  --success: hsl(148, 54%, 48%);
+  --success-dark: hsl(148, 66%, 76%);
+  --success-soft: hsla(148, 52%, 40%, 0.22);
+
+  --warm-hint: hsl(40, 88%, 56%);
+  --warm-hint-soft: hsla(40, 86%, 50%, 0.18);
+  --warm-hint-ink: hsl(42, 90%, 78%);
+
+  --gentle-retry: hsl(18, 82%, 60%);
+  --gentle-retry-soft: hsla(18, 80%, 54%, 0.2);
+
+  --accent: hsl(175, 56%, 46%);
+  --accent-dark: hsl(175, 58%, 32%);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+
+  --shadow-card: none;
+  --shadow-card-hover: 0 8px 24px rgba(0, 0, 0, 0.34);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.56);
+}
+
+html[data-theme="slate"] body {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(circle at 14% 8%, hsla(175, 54%, 42%, 0.12) 0%, transparent 40%),
+    radial-gradient(circle at 86% 14%, hsla(40, 76%, 48%, 0.08) 0%, transparent 38%);
+}
+
+html[data-theme="slate"] .topbar {
+  border-bottom: 1px solid var(--border-soft);
+  padding: 4px 0 12px;
+  margin-bottom: 14px;
+}
+
+html[data-theme="slate"] .brand:hover {
+  background: var(--surface-subtle);
+}
+
+html[data-theme="slate"] .btn-circle,
+html[data-theme="slate"] .profile-sync-btn,
+html[data-theme="slate"] .session-audio-btn {
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+html[data-theme="slate"] .profile-chip {
+  border-radius: 6px;
+  border-width: 1px;
+  box-shadow: none;
+}
+
+html[data-theme="slate"] .profile-chip.active {
+  border-color: var(--visualize);
+  background: var(--surface-subtle);
+  box-shadow: 0 0 0 1px var(--visualize);
+}
+
+/* Unboxed Today's Mix on Slate Desk */
+html[data-theme="slate"] .daily-hero.card {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border-soft);
+  border-radius: 0;
+  padding: 12px 0 20px;
+  margin-bottom: 16px;
+}
+
+html[data-theme="slate"] .mix-progress-pill {
+  border-radius: 6px;
+}
+
+html[data-theme="slate"] .mix-step {
+  border-radius: 6px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-soft);
+  box-shadow: none;
+}
+
+html[data-theme="slate"] .mix-step:hover {
+  background: var(--surface-subtle);
+  border-color: var(--border-strong);
+}
+
+html[data-theme="slate"] .mix-step.is-next {
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--visualize);
+  box-shadow: inset 3px 0 0 var(--visualize);
+}
+
+html[data-theme="slate"] .mix-step.is-done {
+  background: var(--success-soft);
+  border-color: hsla(148, 54%, 48%, 0.45);
+}
+
+html[data-theme="slate"] .mix-step-icon {
+  border-radius: 6px;
+}
+
+html[data-theme="slate"] .mix-corner.is-play {
+  background: var(--visualize);
+  color: #101720;
+}
+
+html[data-theme="slate"] .mix-corner.is-due,
+html[data-theme="slate"] .tile-corner.is-due,
+html[data-theme="slate"] .due-pill {
+  background: hsla(34, 88%, 52%, 0.22);
+  border-color: hsla(34, 88%, 56%, 0.55);
+  color: #FBD38D;
+}
+
+html[data-theme="slate"] .progress-summary-card.card,
+html[data-theme="slate"] .lab-overview-card.card {
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+}
+
+html[data-theme="slate"] .shelf-ledge {
+  background: var(--bg-canvas-warm);
+  border-color: var(--border-soft);
+  border-bottom-color: var(--border-strong);
+}
+
+html[data-theme="slate"] .shelf-item {
+  border-radius: 5px;
+  box-shadow: none;
+}
+
+html[data-theme="slate"] .filter-btn {
+  border-radius: 6px;
+  border-width: 1px;
+}
+
+html[data-theme="slate"] .filter-btn.active {
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: #171C26;
+}
+
+html[data-theme="slate"] .game-card {
+  border-radius: 7px;
+  border: 1px solid var(--border-soft);
+  box-shadow: none;
+}
+
+html[data-theme="slate"] .game-card:hover {
+  background: var(--surface-subtle);
+  box-shadow: var(--shadow-card-hover);
+}
+
+html[data-theme="slate"] .game-icon-wrap {
+  border-radius: 6px;
+}
+
+html[data-theme="slate"] .btn-primary {
+  color: #0E171D;
+  font-weight: 700;
+  box-shadow: 0 3px 0 var(--accent-dark);
+}
+
+html[data-theme="slate"] .btn-secondary {
+  border-width: 1px;
+  box-shadow: none;
+}
+
+html[data-theme="slate"] .modal-backdrop {
+  background: rgba(8, 11, 18, 0.72);
+}
+
+html[data-theme="slate"] .modal-panel {
+  border: 1px solid var(--border-strong);
+}
+
+html[data-theme="slate"] .parent-row {
+  background: var(--bg-canvas-warm);
+  border: 1px solid var(--border-soft);
+}
+
+html[data-theme="slate"] .coaching-card {
+  background: var(--surface-card);
+  border-color: var(--border-soft);
+}
+
+html[data-theme="slate"] .text-input,
+html[data-theme="slate"] .select-input {
+  color: var(--ink-primary);
+  background: var(--bg-canvas);
+  border-color: var(--border-strong);
+}
+
+html[data-theme="slate"] .toast {
+  background: var(--ink-primary);
+  color: #171C26;
+}
+
+/* Warm Drafting Sheet Stage inside Slate Desk:
+   Guarantees 100% crisp contrast across all 16 mini-games & custom SVGs! */
+html[data-theme="slate"] .game-stage.card,
+html[data-theme="slate"] .celebration-card.card {
+  --surface-card: hsl(40, 50%, 99%);
+  --surface-subtle: hsl(36, 32%, 94%);
+  --surface-inset: hsl(35, 28%, 90%);
+  --ink-primary: hsl(222, 24%, 17%);
+  --ink-secondary: hsl(220, 14%, 38%);
+  --ink-muted: hsl(220, 10%, 52%);
+  --border-soft: hsl(35, 22%, 85%);
+  --border-strong: hsl(34, 18%, 74%);
+  --visualize: hsl(176, 52%, 37%);
+  --visualize-dark: hsl(176, 56%, 27%);
+  --visualize-soft: hsl(175, 48%, 92%);
+  --visualize-mid: hsl(176, 46%, 80%);
+  --compute: hsl(14, 76%, 54%);
+  --compute-dark: hsl(14, 76%, 41%);
+  --compute-soft: hsl(16, 82%, 94%);
+  --compute-mid: hsl(15, 76%, 84%);
+  --analyze: hsl(39, 86%, 47%);
+  --analyze-dark: hsl(35, 84%, 35%);
+  --analyze-soft: hsl(42, 88%, 92%);
+  --analyze-mid: hsl(40, 82%, 80%);
+  --wordcraft: hsl(146, 42%, 38%);
+  --wordcraft-dark: hsl(146, 48%, 28%);
+  --wordcraft-soft: hsl(145, 42%, 92%);
+  --wordcraft-mid: hsl(145, 38%, 80%);
+  --success: hsl(148, 52%, 38%);
+  --success-dark: hsl(148, 56%, 28%);
+  --success-soft: hsl(146, 54%, 92%);
+  --warm-hint: hsl(36, 90%, 46%);
+  --warm-hint-soft: hsl(42, 92%, 93%);
+  --warm-hint-ink: hsl(30, 62%, 26%);
+  --gentle-retry: hsl(22, 78%, 52%);
+  --gentle-retry-soft: hsl(24, 86%, 94%);
+  --accent: hsl(176, 52%, 37%);
+  --accent-dark: hsl(176, 56%, 26%);
+
+  background: #FAF7F0;
+  color: var(--ink-primary);
+  border: 1px solid #3D485F;
+  border-radius: 8px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.36);
+}
+
+html[data-theme="slate"] .game-stage .btn-primary,
+html[data-theme="slate"] .celebration-card .btn-primary {
+  color: #fff;
+}
+
+html[data-theme="slate"] .session-topbar .btn-secondary {
+  color: var(--ink-primary);
+}

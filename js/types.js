@@ -146,6 +146,7 @@
  * @typedef {Object} AppState
  * @property {number} version
  * @property {boolean} soundEnabled
+ * @property {string} theme
  * @property {string} activeProfileId
  * @property {Profile[]} profiles
  */

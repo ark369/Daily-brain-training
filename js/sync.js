@@ -638,6 +638,7 @@ export function mergeStates(localState, incomingPayload) {
       version: 2,
       activeProfileId,
       soundEnabled: base.soundEnabled,
+      theme: base.theme,
       profiles: mergedProfiles,
     },
     summary: {

@@ -3,6 +3,8 @@
  * per-pillar tier overrides, and spaced-retrieval math fact scheduling.
  */
 
+import { DEFAULT_THEME_ID, isValidThemeId } from './themes.js';
+
 const STORAGE_KEY = 'daily_thinking_studio_v1';
 
 export const TIERS = [
@@ -140,6 +142,7 @@ function defaultState() {
     version: 2,
     activeProfileId: profiles[0].id,
     soundEnabled: true,
+    theme: DEFAULT_THEME_ID,
     profiles,
   };
 }
@@ -431,6 +434,7 @@ export function hydrateState(parsed) {
     version: 2,
     activeProfileId,
     soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
+    theme: isValidThemeId(parsed.theme) ? parsed.theme : DEFAULT_THEME_ID,
     profiles,
   };
 }
