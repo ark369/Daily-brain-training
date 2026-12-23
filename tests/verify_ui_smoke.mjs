@@ -725,4 +725,120 @@ await check('Shape Composer tile-fit rotates in place (no board rebuild) and cle
   assertZeroGlobalListeners('shape-composer mid-drag exit');
 });
 
+// 11. Regression: Shape Shifter Mirror Wave lights up twin pairs & outward beams on correct, never spoils missing cells on Miss #1
+await check('Shape Shifter Mirror Painter plays Outward Mirror Wave on solve and non-spoiling miss pulse on Miss #1', () => {
+  const ssMod = GAMES.find((g) => g.meta.id === 'shape-shifter');
+  const testRounds = [
+    {
+      kind: 'mirror',
+      axis: 'vertical',
+      signature: 'mir:test-vert',
+      rows: 3,
+      cols: 3,
+      leftGrid: [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ],
+      expectedRight: [
+        [0, 0, 1],
+        [0, 1, 0],
+        [1, 0, 0],
+      ],
+      prompt: 'Paint the mirror on the right!',
+      strategyTip: 'Count steps from the mirror line!',
+    },
+    {
+      kind: 'mirror',
+      axis: 'diagonal',
+      signature: 'mir:test-diag',
+      rows: 4,
+      cols: 4,
+      leftGrid: [
+        [0, 1, 0, 1],
+        [0, 0, 1, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+      ],
+      expectedRight: [
+        [0, 0, 0, 0],
+        [1, 0, 0, 0],
+        [0, 1, 0, 0],
+        [1, 0, 0, 0],
+      ],
+      prompt: 'Paint the diagonal reflection!',
+      strategyTip: 'Rows and columns trade places!',
+    },
+  ];
+
+  for (const round of testRounds) {
+    const cleanups = [];
+    let solvedCount = 0;
+    const mount = document.createElement('div');
+    mainEl.innerHTML = '';
+    mainEl.appendChild(mount);
+
+    ssMod.renderRound(mount, round, {
+      profile: null,
+      skill: null,
+      playClick: () => {},
+      playCorrect: () => {},
+      playRetry: () => {},
+      playSwitch: () => {},
+      speakRule: () => {},
+      registerCleanup: (fn) => { if (typeof fn === 'function') cleanups.push(fn); },
+      setPrompt: () => {},
+      onCorrect: () => { solvedCount += 1; },
+      onRetry: () => {},
+      clearFeedback: () => {},
+      onCustomComplete: () => {},
+    });
+
+    const interactiveBtns = mount.querySelectorAll('.mirror-cell.interactive');
+    const checkBtn = mount.querySelector('.btn.btn-primary');
+    assert.ok(interactiveBtns.length > 0 && checkBtn, `Expected mirror cells and Check button for ${round.axis}`);
+
+    // Paint one WRONG extra square (expected === 0) and check -> bumps extra, does NOT reveal missing or draw beams
+    const wrongBtn = interactiveBtns.find((b) => {
+      const m = /Row (\d+), Column (\d+)/.exec(b.getAttribute('aria-label') || '');
+      return m && round.expectedRight[Number(m[1]) - 1][Number(m[2]) - 1] === 0;
+    });
+    assert.ok(wrongBtn, 'Expected at least one empty target cell');
+    wrongBtn.click();
+    checkBtn.click();
+    assert.equal(solvedCount, 0, 'Wrong board must not solve');
+    assert.equal(mount.querySelector('.mirror-verify-svg'), null, 'Wrong board must NOT render mirror beams');
+    assert.ok(wrongBtn.classList.contains('is-mirror-bump'), 'Extra wrong square should bump');
+    assert.equal(mount.querySelectorAll('.mirror-cell.hint-pulse').length, 1, 'Miss #1 must only pulse the extra square, never missing cells');
+
+    // Clear the wrong square and paint the exact mirror solution
+    wrongBtn.click();
+    let expectedOnes = 0;
+    for (const b of interactiveBtns) {
+      const m = /Row (\d+), Column (\d+)/.exec(b.getAttribute('aria-label') || '');
+      if (m && round.expectedRight[Number(m[1]) - 1][Number(m[2]) - 1] === 1) {
+        expectedOnes += 1;
+        b.click();
+      }
+    }
+    checkBtn.click();
+
+    assert.equal(solvedCount, 1, `Correct ${round.axis} mirror must invoke onCorrect`);
+    assert.ok(mount.querySelector('.is-mirror-solved'), `Expected .is-mirror-solved for ${round.axis}`);
+    assert.ok(mount.querySelector('.is-verified'), `Expected glowing verified mirror axis for ${round.axis}`);
+    assert.equal(
+      mount.querySelectorAll('.mirror-cell.is-mirror-verified').length,
+      expectedOnes * 2,
+      `Expected both given and user twin cells (${expectedOnes * 2}) to verify for ${round.axis}`
+    );
+    const svg = mount.querySelector('.mirror-verify-svg');
+    assert.ok(svg, `Expected .mirror-verify-svg overlay for ${round.axis}`);
+    assert.equal(svg.querySelectorAll('.mirror-beam').length, expectedOnes * 2, 'Expected 2 outward half-beams per matched pair');
+    assert.equal(svg.querySelectorAll('.mirror-beam-dot').length, expectedOnes, 'Expected 1 crease dot per matched pair');
+
+    for (const fn of cleanups) fn();
+    assertZeroGlobalListeners(`shape-shifter mirror wave (${round.axis})`);
+  }
+});
+
 console.log(`ALL ${passed} UI SMOKE & LIFECYCLE VERIFICATION CHECKS PASSED!`);

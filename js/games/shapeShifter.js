@@ -346,6 +346,78 @@ export function renderRound(container, round, callbacks) {
   }
 }
 
+function playMirrorVerifyFlourish(stageEl, axisEls, pairs) {
+  stageEl.classList.add('is-mirror-solved');
+  axisEls.forEach((el) => {
+    if (el) el.classList.add('is-verified');
+  });
+
+  const sorted = [...pairs].sort((a, b) => a.dist - b.dist);
+  const stageRect = stageEl.getBoundingClientRect();
+  const w = Math.max(1, Math.round(stageRect.width));
+  const h = Math.max(1, Math.round(stageRect.height));
+
+  const svgParts = [];
+  for (const { givenEl, userEl, dist } of sorted) {
+    const baseDelay = Math.max(0, dist - 1) * 105;
+    const popDelay = baseDelay + 85;
+    givenEl.style.setProperty('--wave-delay', `${popDelay}ms`);
+    userEl.style.setProperty('--wave-delay', `${popDelay}ms`);
+    givenEl.classList.add('is-mirror-verified');
+    userEl.classList.add('is-mirror-verified');
+
+    const gRect = givenEl.getBoundingClientRect();
+    const uRect = userEl.getBoundingClientRect();
+    const x1 = gRect.left + gRect.width / 2 - stageRect.left;
+    const y1 = gRect.top + gRect.height / 2 - stageRect.top;
+    const x2 = uRect.left + uRect.width / 2 - stageRect.left;
+    const y2 = uRect.top + uRect.height / 2 - stageRect.top;
+    const mx = (x1 + x2) / 2;
+    const my = (y1 + y2) / 2;
+    const halfLen = Math.max(1, Math.hypot(x2 - x1, y2 - y1) / 2);
+    const lenStr = halfLen.toFixed(1);
+
+    svgParts.push(
+      `<line class="mirror-beam" x1="${mx.toFixed(1)}" y1="${my.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke-dasharray="${lenStr}" style="--beam-len:${lenStr};--wave-delay:${baseDelay}ms;"/>`,
+      `<line class="mirror-beam" x1="${mx.toFixed(1)}" y1="${my.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke-dasharray="${lenStr}" style="--beam-len:${lenStr};--wave-delay:${baseDelay}ms;"/>`,
+      `<circle class="mirror-beam-dot" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="4.5" style="--wave-delay:${baseDelay}ms;"/>`
+    );
+  }
+
+  const prevSvg = stageEl.querySelector('.mirror-verify-svg');
+  if (prevSvg) prevSvg.remove();
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'mirror-verify-svg');
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = svgParts.join('');
+  stageEl.appendChild(svg);
+}
+
+function playMirrorMissPulse(axisEls, extraButtons, timerRef) {
+  if (timerRef.id) {
+    clearTimeout(timerRef.id);
+    timerRef.id = null;
+  }
+  axisEls.forEach((el) => {
+    if (!el) return;
+    el.classList.remove('is-check-pulse');
+    void el.offsetWidth;
+    el.classList.add('is-check-pulse');
+  });
+  extraButtons.forEach((btn) => {
+    if (!btn) return;
+    btn.classList.remove('is-mirror-bump');
+    void btn.offsetWidth;
+    btn.classList.add('is-mirror-bump');
+  });
+  timerRef.id = setTimeout(() => {
+    timerRef.id = null;
+    axisEls.forEach((el) => el && el.classList.remove('is-check-pulse'));
+    extraButtons.forEach((btn) => btn && btn.classList.remove('is-mirror-bump'));
+  }, 340);
+}
+
 function renderDiagonalMirrorRound(container, round, callbacks) {
   const size = round.rows;
   const isAnti = round.axis === 'anti-diagonal';
@@ -353,6 +425,16 @@ function renderDiagonalMirrorRound(container, round, callbacks) {
   let solved = false;
   let hadMistake = false;
   let missCount = 0;
+  const missTimerRef = { id: null };
+
+  if (callbacks.registerCleanup) {
+    callbacks.registerCleanup(() => {
+      if (missTimerRef.id) {
+        clearTimeout(missTimerRef.id);
+        missTimerRef.id = null;
+      }
+    });
+  }
 
   const isAxis = (r, c) => (isAnti ? r + c === size - 1 : r === c);
   const isGiven = (r, c) => (isAnti ? r + c < size - 1 : r < c);
@@ -369,18 +451,23 @@ function renderDiagonalMirrorRound(container, round, callbacks) {
   board.className = 'mirror-grid diagonal-board';
   board.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
 
+  const axisEls = [];
+  const givenCells = [];
   const buttons = [];
   for (let r = 0; r < size; r++) {
+    givenCells[r] = [];
     buttons[r] = [];
     for (let c = 0; c < size; c++) {
       if (isAxis(r, c)) {
         const diag = document.createElement('div');
         diag.className = 'mirror-cell diag-axis';
         diag.setAttribute('aria-hidden', 'true');
+        axisEls.push(diag);
         board.appendChild(diag);
       } else if (isGiven(r, c)) {
         const cell = document.createElement('div');
         cell.className = `mirror-cell given ${round.leftGrid[r][c] ? 'filled-a' : ''}`;
+        givenCells[r][c] = cell;
         board.appendChild(cell);
       } else {
         const btn = document.createElement('button');
@@ -392,7 +479,7 @@ function renderDiagonalMirrorRound(container, round, callbacks) {
           callbacks.playClick();
           userGrid[r][c] = userGrid[r][c] ? 0 : 1;
           btn.classList.toggle('filled-b', Boolean(userGrid[r][c]));
-          btn.classList.remove('hint-pulse');
+          btn.classList.remove('hint-pulse', 'is-mirror-bump');
         });
         buttons[r][c] = btn;
         board.appendChild(btn);
@@ -432,17 +519,28 @@ function renderDiagonalMirrorRound(container, round, callbacks) {
     if (mismatches === 0) {
       solved = true;
       checkBtn.disabled = true;
+      const pairs = [];
       for (let r = 0; r < size; r++) {
         for (let c = 0; c < size; c++) {
-          if (buttons[r][c]) buttons[r][c].classList.remove('hint-pulse');
+          if (buttons[r][c]) buttons[r][c].classList.remove('hint-pulse', 'is-mirror-bump');
+          if (isGiven(r, c) && round.leftGrid[r][c] === 1) {
+            const tr = isAnti ? size - 1 - c : c;
+            const tc = isAnti ? size - 1 - r : r;
+            const dist = isAnti ? size - 1 - (r + c) : c - r;
+            if (givenCells[r][c] && buttons[tr][tc]) {
+              pairs.push({ givenEl: givenCells[r][c], userEl: buttons[tr][tc], dist });
+            }
+          }
         }
       }
+      playMirrorVerifyFlourish(board, axisEls, pairs);
       callbacks.onCorrect(!hadMistake, 'Clean diagonal mirror!');
     } else {
       hadMistake = true;
       missCount += 1;
       // Only highlight extra squares on Miss #1; reveal at most 1 missing square cue on Miss #2+ so kids actually reflect!
       let hintedMissed = 0;
+      const extraButtons = [];
       for (let r = 0; r < size; r++) {
         for (let c = 0; c < size; c++) {
           if (!isInteractive(r, c)) continue;
@@ -450,6 +548,7 @@ function renderDiagonalMirrorRound(container, round, callbacks) {
           if (!ok) {
             const isExtra = userGrid[r][c] === 1;
             const shouldPulse = isExtra || (missCount >= 2 && hintedMissed < 1);
+            if (isExtra) extraButtons.push(buttons[r][c]);
             if (!isExtra && shouldPulse) hintedMissed += 1;
             buttons[r][c].classList.toggle('hint-pulse', shouldPulse);
           } else {
@@ -457,6 +556,7 @@ function renderDiagonalMirrorRound(container, round, callbacks) {
           }
         }
       }
+      playMirrorMissPulse(axisEls, extraButtons, missTimerRef);
       const parts = [];
       if (extraCount > 0) parts.push(`${extraCount} extra`);
       if (missingCount > 0) parts.push(`${missingCount} missing`);
@@ -477,6 +577,16 @@ function renderMirrorRound(container, round, callbacks) {
   let solved = false;
   let hadMistake = false;
   let missCount = 0;
+  const missTimerRef = { id: null };
+
+  if (callbacks.registerCleanup) {
+    callbacks.registerCleanup(() => {
+      if (missTimerRef.id) {
+        clearTimeout(missTimerRef.id);
+        missTimerRef.id = null;
+      }
+    });
+  }
 
   const wrap = document.createElement('div');
   wrap.style.display = 'flex';
@@ -491,10 +601,13 @@ function renderMirrorRound(container, round, callbacks) {
   const leftEl = document.createElement('div');
   leftEl.className = 'mirror-grid';
   leftEl.style.gridTemplateColumns = `repeat(${round.cols}, 1fr)`;
+  const leftCells = [];
   for (let r = 0; r < round.rows; r++) {
+    leftCells[r] = [];
     for (let c = 0; c < round.cols; c++) {
       const cell = document.createElement('div');
       cell.className = `mirror-cell given ${round.leftGrid[r][c] ? 'filled-a' : ''}`;
+      leftCells[r][c] = cell;
       leftEl.appendChild(cell);
     }
   }
@@ -520,7 +633,7 @@ function renderMirrorRound(container, round, callbacks) {
         callbacks.playClick();
         userGrid[r][c] = userGrid[r][c] ? 0 : 1;
         btn.classList.toggle('filled-b', Boolean(userGrid[r][c]));
-        btn.classList.remove('hint-pulse');
+        btn.classList.remove('hint-pulse', 'is-mirror-bump');
       });
       rightButtons[r][c] = btn;
       rightEl.appendChild(btn);
@@ -564,21 +677,34 @@ function renderMirrorRound(container, round, callbacks) {
     if (mismatches === 0) {
       solved = true;
       checkBtn.disabled = true;
+      const pairs = [];
+      const isHoriz = round.axis === 'horizontal';
       for (let r = 0; r < round.rows; r++) {
-        for (let c = 0; c < round.cols; c++) rightButtons[r][c].classList.remove('hint-pulse');
+        for (let c = 0; c < round.cols; c++) {
+          rightButtons[r][c].classList.remove('hint-pulse', 'is-mirror-bump');
+          if (round.leftGrid[r][c] === 1) {
+            const tr = isHoriz ? round.rows - 1 - r : r;
+            const tc = isHoriz ? c : round.cols - 1 - c;
+            const dist = isHoriz ? round.rows - r : round.cols - c;
+            pairs.push({ givenEl: leftCells[r][c], userEl: rightButtons[tr][tc], dist });
+          }
+        }
       }
+      playMirrorVerifyFlourish(workspace, [divider], pairs);
       callbacks.onCorrect(!hadMistake, 'Clean symmetry!');
     } else {
       hadMistake = true;
       missCount += 1;
       // On Miss #1 highlight only wrongly painted extras + name the row/col; reveal at most 1 missing cue on Miss #2+
       let hintedMissed = 0;
+      const extraButtons = [];
       for (let r = 0; r < round.rows; r++) {
         for (let c = 0; c < round.cols; c++) {
           const right = userGrid[r][c] === round.expectedRight[r][c];
           if (!right) {
             const isExtra = userGrid[r][c] === 1;
             const shouldPulse = isExtra || (missCount >= 2 && hintedMissed < 1);
+            if (isExtra) extraButtons.push(rightButtons[r][c]);
             if (!isExtra && shouldPulse) hintedMissed += 1;
             rightButtons[r][c].classList.toggle('hint-pulse', shouldPulse);
           } else {
@@ -586,6 +712,7 @@ function renderMirrorRound(container, round, callbacks) {
           }
         }
       }
+      playMirrorMissPulse([divider], extraButtons, missTimerRef);
       const parts = [];
       if (extraCount > 0) parts.push(`${extraCount} extra`);
       if (missingCount > 0) parts.push(`${missingCount} missing`);
