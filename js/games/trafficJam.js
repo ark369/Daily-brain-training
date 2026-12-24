@@ -72,58 +72,182 @@ export function getSlideBounds(size, vehicles, pos, idx) {
   return { minP, maxP };
 }
 
+const POW8 = Array.from({ length: 17 }, (_, i) => 8 ** i);
+
+// Reusable BFS scratch buffers (grown on demand, zero per-call typed-array GC!)
+let bfsScratchCap = 0;
+let bfsScratchWidth = 0;
+let bfsQPos = null;
+let bfsQDist = null;
+let bfsQFirst = null;
+let bfsQKey = null;
+const bfsOcc = new Int8Array(64);
+const revScratchPos = new Uint8Array(512 * 10);
+const revScratchDist = new Int16Array(512);
+const revScratchKey = new Float64Array(512);
+const revScratchOcc = new Int8Array(64);
+
+function ensureBfsScratch(cap, n) {
+  if (cap > bfsScratchCap || cap * n > bfsScratchWidth) {
+    bfsScratchCap = Math.max(bfsScratchCap, cap);
+    bfsScratchWidth = Math.max(bfsScratchWidth, bfsScratchCap * Math.max(n, 8));
+    bfsQPos = new Uint8Array(bfsScratchWidth);
+    bfsQDist = new Int16Array(bfsScratchCap);
+    bfsQFirst = new Int32Array(bfsScratchCap);
+    bfsQKey = new Float64Array(bfsScratchCap);
+  }
+}
+
+function packPositionsKey(pos, n) {
+  if (n > 17) return pos.join(',');
+  let key = 0;
+  for (let i = 0; i < n; i++) {
+    key += pos[i] * POW8[i];
+  }
+  return key;
+}
+
 /**
  * Exact BFS solver: 1 move = sliding any single vehicle by 1..k empty cells.
  * Returns { solvable, minMoves, firstMove } where firstMove = { idx, from, to }.
  */
-export function solveTrafficJam(size, vehicles, startPos, maxStates = 8000) {
+export function solveTrafficJam(size, vehicles, startPos, maxStates = 8000, maxDepth = Infinity) {
   const goalCol = size - 2;
   if (startPos[0] === goalCol) {
     return { solvable: true, minMoves: 0, firstMove: null };
   }
+  if (maxDepth <= 0) {
+    return { solvable: false, minMoves: -1, firstMove: null };
+  }
 
-  const visited = new Set([startPos.join(',')]);
-  const queue = [{ pos: startPos, dist: 0, firstMove: null }];
+  const n = vehicles.length;
+  const useNumericKey = n <= 17;
+  const dirs = new Uint8Array(n); // 1 = H, 0 = V
+  const lens = new Uint8Array(n);
+  const fixeds = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    dirs[i] = vehicles[i].dir === 'H' ? 1 : 0;
+    lens[i] = vehicles[i].len;
+    fixeds[i] = vehicles[i].fixed;
+  }
+
+  const cap = Math.max(16, maxStates);
+  ensureBfsScratch(cap, n);
+  const qPos = bfsQPos;
+  const qDist = bfsQDist;
+  const qFirst = bfsQFirst;
+  const qKey = useNumericKey ? bfsQKey : null;
+  const occ = size * size <= bfsOcc.length ? bfsOcc : new Int8Array(size * size);
+  const cellCount = size * size;
+  const tmpPos = useNumericKey ? null : new Array(n);
+
+  const startKey = packPositionsKey(startPos, n);
+  const visited = new Set([startKey]);
+  for (let i = 0; i < n; i++) qPos[i] = startPos[i];
+  qDist[0] = 0;
+  qFirst[0] = -1;
+  if (useNumericKey) qKey[0] = startKey;
+
   let head = 0;
+  let tail = 1;
 
-  while (head < queue.length && visited.size < maxStates) {
-    const { pos, dist, firstMove } = queue[head++];
-    const occ = buildOccupancyGrid(size, vehicles, pos);
+  while (head < tail && visited.size < cap) {
+    const dist = qDist[head];
+    if (dist >= maxDepth) {
+      head++;
+      continue;
+    }
+    const baseOff = head * n;
+    const firstPacked = qFirst[head];
+    const baseKey = useNumericKey ? qKey[head] : 0;
+    head++;
 
-    for (let i = 0; i < vehicles.length; i++) {
-      const v = vehicles[i];
-      const p = pos[i];
+    occ.fill(-1, 0, cellCount);
+    for (let i = 0; i < n; i++) {
+      const p = qPos[baseOff + i];
+      const len = lens[i];
+      const fx = fixeds[i];
+      if (dirs[i]) {
+        const rowOff = fx * size + p;
+        for (let k = 0; k < len; k++) occ[rowOff + k] = i;
+      } else {
+        let cell = p * size + fx;
+        for (let k = 0; k < len; k++) {
+          occ[cell] = i;
+          cell += size;
+        }
+      }
+    }
+
+    const nextDist = dist + 1;
+
+    for (let i = 0; i < n; i++) {
+      const isH = dirs[i];
+      const len = lens[i];
+      const fx = fixeds[i];
+      const p = qPos[baseOff + i];
+      const stride = useNumericKey ? POW8[i] : 0;
 
       // Slide backward
       for (let np = p - 1; np >= 0; np--) {
-        const cr = v.dir === 'H' ? v.fixed : np;
-        const cc = v.dir === 'H' ? np : v.fixed;
-        if (occ[cr][cc] !== -1) break;
-        const nextPos = pos.slice();
-        nextPos[i] = np;
-        const key = nextPos.join(',');
+        const idxCell = isH ? fx * size + np : np * size + fx;
+        if (occ[idxCell] !== -1) break;
+        let key;
+        if (useNumericKey) {
+          key = baseKey + (np - p) * stride;
+        } else {
+          for (let j = 0; j < n; j++) tmpPos[j] = qPos[baseOff + j];
+          tmpPos[i] = np;
+          key = tmpPos.join(',');
+        }
         if (!visited.has(key)) {
+          if (tail >= cap) break;
           visited.add(key);
-          const fm = firstMove || { idx: i, from: p, to: np };
-          queue.push({ pos: nextPos, dist: dist + 1, firstMove: fm });
+          const dstOff = tail * n;
+          for (let j = 0; j < n; j++) qPos[dstOff + j] = qPos[baseOff + j];
+          qPos[dstOff + i] = np;
+          qDist[tail] = nextDist;
+          qFirst[tail] = firstPacked === -1 ? (i << 8) | (p << 4) | np : firstPacked;
+          if (useNumericKey) qKey[tail] = key;
+          tail++;
         }
       }
 
       // Slide forward
-      for (let np = p + 1; np + v.len <= size; np++) {
-        const cr = v.dir === 'H' ? v.fixed : np + v.len - 1;
-        const cc = v.dir === 'H' ? np + v.len - 1 : v.fixed;
-        if (occ[cr][cc] !== -1) break;
-        const nextPos = pos.slice();
-        nextPos[i] = np;
-        const fm = firstMove || { idx: i, from: p, to: np };
+      for (let np = p + 1; np + len <= size; np++) {
+        const endCoord = np + len - 1;
+        const idxCell = isH ? fx * size + endCoord : endCoord * size + fx;
+        if (occ[idxCell] !== -1) break;
         if (i === 0 && np === goalCol) {
-          return { solvable: true, minMoves: dist + 1, firstMove: fm };
+          const fmPacked = firstPacked === -1 ? (p << 4) | np : firstPacked;
+          return {
+            solvable: true,
+            minMoves: nextDist,
+            firstMove: {
+              idx: fmPacked >>> 8,
+              from: (fmPacked >>> 4) & 0xf,
+              to: fmPacked & 0xf,
+            },
+          };
         }
-        const key = nextPos.join(',');
+        let key;
+        if (useNumericKey) {
+          key = baseKey + (np - p) * stride;
+        } else {
+          for (let j = 0; j < n; j++) tmpPos[j] = qPos[baseOff + j];
+          tmpPos[i] = np;
+          key = tmpPos.join(',');
+        }
         if (!visited.has(key)) {
+          if (tail >= cap) break;
           visited.add(key);
-          queue.push({ pos: nextPos, dist: dist + 1, firstMove: fm });
+          const dstOff = tail * n;
+          for (let j = 0; j < n; j++) qPos[dstOff + j] = qPos[baseOff + j];
+          qPos[dstOff + i] = np;
+          qDist[tail] = nextDist;
+          qFirst[tail] = firstPacked === -1 ? (i << 8) | (p << 4) | np : firstPacked;
+          if (useNumericKey) qKey[tail] = key;
+          tail++;
         }
       }
     }
@@ -329,44 +453,107 @@ function makeTrafficRound(tier, excludeSigs = new Set(), skill = null) {
 
     if (vehicles.length < cfg.minCars) continue;
 
-    const visited = new Set([goalPos.join(',')]);
-    const queue = [{ pos: goalPos, dist: 0 }];
+    // Fast pre-filter: without vertical cars able to block the Red Car's exit lane, deep chains are impossible
+    let vBlockers = 0;
+    for (let i = 1; i < vehicles.length; i++) {
+      if (vehicles[i].dir === 'V' && vehicles[i].fixed >= 1 && vehicles[i].fixed <= size - 1) {
+        vBlockers += 1;
+      }
+    }
+    if (vBlockers < (cfg.minMoves >= 5 ? 2 : 1)) continue;
+
+    const nCars = vehicles.length;
+    const dirs = new Uint8Array(nCars);
+    const lens = new Uint8Array(nCars);
+    const fixeds = new Uint8Array(nCars);
+    for (let i = 0; i < nCars; i++) {
+      dirs[i] = vehicles[i].dir === 'H' ? 1 : 0;
+      lens[i] = vehicles[i].len;
+      fixeds[i] = vehicles[i].fixed;
+    }
+
+    const revCap = cfg.reverseCap;
+    const qPos = revScratchPos;
+    const qDist = revScratchDist;
+    const qKey = revScratchKey;
+    const curOcc = revScratchOcc;
+    const cellCount = size * size;
+
+    const rootKey = packPositionsKey(goalPos, nCars);
+    const visited = new Set([rootKey]);
+    for (let i = 0; i < nCars; i++) qPos[i] = goalPos[i];
+    qDist[0] = 0;
+    qKey[0] = rootKey;
+
+    const maxRedCol = Math.max(1, size - 4);
     const candidates = [];
     let head = 0;
+    let tail = 1;
 
-    while (head < queue.length && visited.size < cfg.reverseCap) {
-      const { pos, dist } = queue[head++];
-      if (dist >= cfg.minMoves && dist <= cfg.maxMoves + 2 && pos[0] <= Math.max(1, size - 4)) {
-        candidates.push({ pos, approxDist: dist });
+    while (head < tail && visited.size < revCap) {
+      const idxNode = head++;
+      const dist = qDist[idxNode];
+      const baseOff = idxNode * nCars;
+      if (dist >= cfg.minMoves && dist <= cfg.maxMoves + 2 && qPos[baseOff] <= maxRedCol) {
+        candidates.push({ off: baseOff, approxDist: dist });
       }
       if (dist >= cfg.maxMoves + 2) continue;
 
-      const curOcc = buildOccupancyGrid(size, vehicles, pos);
-      for (let i = 0; i < vehicles.length; i++) {
-        const v = vehicles[i];
-        const p = pos[i];
-        for (let np = p - 1; np >= 0; np--) {
-          const cr = v.dir === 'H' ? v.fixed : np;
-          const cc = v.dir === 'H' ? np : v.fixed;
-          if (curOcc[cr][cc] !== -1) break;
-          const nextPos = pos.slice();
-          nextPos[i] = np;
-          const key = nextPos.join(',');
-          if (!visited.has(key)) {
-            visited.add(key);
-            queue.push({ pos: nextPos, dist: dist + 1 });
+      const baseKey = qKey[idxNode];
+      curOcc.fill(-1, 0, cellCount);
+      for (let i = 0; i < nCars; i++) {
+        const p = qPos[baseOff + i];
+        const len = lens[i];
+        const fx = fixeds[i];
+        if (dirs[i]) {
+          const rowOff = fx * size + p;
+          for (let k = 0; k < len; k++) curOcc[rowOff + k] = i;
+        } else {
+          let cell = p * size + fx;
+          for (let k = 0; k < len; k++) {
+            curOcc[cell] = i;
+            cell += size;
           }
         }
-        for (let np = p + 1; np + v.len <= size; np++) {
-          const cr = v.dir === 'H' ? v.fixed : np + v.len - 1;
-          const cc = v.dir === 'H' ? np + v.len - 1 : v.fixed;
-          if (curOcc[cr][cc] !== -1) break;
-          const nextPos = pos.slice();
-          nextPos[i] = np;
-          const key = nextPos.join(',');
+      }
+
+      const nextDist = dist + 1;
+      for (let i = 0; i < nCars; i++) {
+        const isH = dirs[i];
+        const len = lens[i];
+        const fx = fixeds[i];
+        const p = qPos[baseOff + i];
+        const stride = POW8[i];
+
+        for (let np = p - 1; np >= 0; np--) {
+          const idxCell = isH ? fx * size + np : np * size + fx;
+          if (curOcc[idxCell] !== -1) break;
+          const key = baseKey + (np - p) * stride;
           if (!visited.has(key)) {
+            if (tail >= revCap) break;
             visited.add(key);
-            queue.push({ pos: nextPos, dist: dist + 1 });
+            const dstOff = tail * nCars;
+            for (let j = 0; j < nCars; j++) qPos[dstOff + j] = qPos[baseOff + j];
+            qPos[dstOff + i] = np;
+            qDist[tail] = nextDist;
+            qKey[tail] = key;
+            tail++;
+          }
+        }
+        for (let np = p + 1; np + len <= size; np++) {
+          const endCoord = np + len - 1;
+          const idxCell = isH ? fx * size + endCoord : endCoord * size + fx;
+          if (curOcc[idxCell] !== -1) break;
+          const key = baseKey + (np - p) * stride;
+          if (!visited.has(key)) {
+            if (tail >= revCap) break;
+            visited.add(key);
+            const dstOff = tail * nCars;
+            for (let j = 0; j < nCars; j++) qPos[dstOff + j] = qPos[baseOff + j];
+            qPos[dstOff + i] = np;
+            qDist[tail] = nextDist;
+            qKey[tail] = key;
+            tail++;
           }
         }
       }
@@ -376,9 +563,10 @@ function makeTrafficRound(tier, excludeSigs = new Set(), skill = null) {
     candidates.sort((a, b) => b.approxDist - a.approxDist);
     const pool = candidates.slice(0, 10);
     for (const cand of shuffle(pool).slice(0, 4)) {
-      const check = solveTrafficJam(size, vehicles, cand.pos, 4000);
+      const candPos = Array.from(qPos.subarray(cand.off, cand.off + nCars));
+      const check = solveTrafficJam(size, vehicles, candPos, 4000, cfg.maxMoves);
       if (check.solvable && check.minMoves >= cfg.minMoves && check.minMoves <= cfg.maxMoves) {
-        const sig = `tj${tier}:${size}:${vehicles.map((v, i) => `${v.dir}${v.len}@${v.fixed},${cand.pos[i]}`).join('|')}`;
+        const sig = `tj${tier}:${size}:${vehicles.map((v, i) => `${v.dir}${v.len}@${v.fixed},${candPos[i]}`).join('|')}`;
         return {
           kind: 'traffic-jam',
           subkind: `rush-t${tier}`,
@@ -386,7 +574,7 @@ function makeTrafficRound(tier, excludeSigs = new Set(), skill = null) {
           size,
           exitRow,
           vehicles,
-          initialPos: cand.pos,
+          initialPos: candPos,
           minMoves: check.minMoves,
           signature: sig,
           prompt: 'Drive the Red Car to the EXIT!',

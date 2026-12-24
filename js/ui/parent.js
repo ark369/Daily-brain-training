@@ -505,14 +505,31 @@ export function openParentModal(modalRoot, state, handlers) {
         });
       }
 
-      modalRoot.querySelectorAll('[data-theme-pick]').forEach((btn) => {
+      const themeButtons = Array.from(modalRoot.querySelectorAll('[data-theme-pick]'));
+      const activeThemePill = modalRoot.querySelector('.theme-active-pill');
+      themeButtons.forEach((btn) => {
         btn.addEventListener('click', () => {
           const picked = applyTheme(btn.dataset.themePick);
           state.theme = picked.id;
           themeDrawerOpen = true;
           saveState(state);
+          if (activeThemePill) activeThemePill.textContent = picked.name;
+          themeButtons.forEach((cardBtn) => {
+            const isSel = cardBtn.dataset.themePick === picked.id;
+            cardBtn.classList.toggle('is-selected', isSel);
+            cardBtn.setAttribute('aria-checked', String(isSel));
+            const head = cardBtn.querySelector('.theme-option-head');
+            const existingCheck = cardBtn.querySelector('.theme-option-check');
+            if (isSel && !existingCheck && head) {
+              const badge = document.createElement('span');
+              badge.className = 'theme-option-check';
+              badge.textContent = 'Active';
+              head.appendChild(badge);
+            } else if (!isSel && existingCheck) {
+              existingCheck.remove();
+            }
+          });
           handlers.onToast(`Theme: ${picked.name}`);
-          render({ preserveScroll: true });
         });
       });
     }

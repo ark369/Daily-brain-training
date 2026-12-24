@@ -42,6 +42,7 @@ const suites = [
   'tests/verify_sync_merge.mjs',
   'tests/verify_telemetry.mjs',
   'tests/verify_ui_smoke.mjs',
+  'tests/verify_performance.mjs',
 ];
 
 for (const suite of suites) {

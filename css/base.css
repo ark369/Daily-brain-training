@@ -630,7 +630,10 @@ body.in-session .app-shell {
   background: var(--surface-card);
   border: 1.5px solid var(--border-soft);
   color: var(--ink-secondary);
-  transition: all var(--dur-fast) var(--ease-smooth);
+  transition:
+    background-color var(--dur-fast) var(--ease-smooth),
+    border-color var(--dur-fast) var(--ease-smooth),
+    color var(--dur-fast) var(--ease-smooth);
 }
 
 .filter-btn:hover {

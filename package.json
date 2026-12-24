@@ -13,6 +13,8 @@
     "test:sync": "node tests/verify_sync_merge.mjs",
     "test:telemetry": "node tests/verify_telemetry.mjs",
     "test:ui": "node tests/verify_ui_smoke.mjs",
+    "test:perf": "node tests/verify_performance.mjs",
+    "test:stress": "node tests/stress_hardware_profiles.mjs",
     "serve": "python3 -m http.server 8000"
   }
 }

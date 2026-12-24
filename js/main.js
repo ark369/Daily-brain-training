@@ -97,7 +97,6 @@ function goHome({ preserveScroll = false } = {}) {
     onFilterChange: (filterId) => {
       playClick();
       activeFilter = filterId;
-      goHome({ preserveScroll: true });
     },
     onStartGame: (gameId, opts) => {
       playClick();

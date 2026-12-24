@@ -53,12 +53,32 @@ const VALID_AVATAR_KEYS = new Set([
   'narwhal', 'sloth', 'wolf', 'dragon',
 ]);
 
+const DAYS_IN_MONTH = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
 export function isValidDateKey(val) {
-  if (typeof val !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(val)) return false;
-  const [y, m, d] = val.split('-').map(Number);
-  if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  if (typeof val !== 'string' || val.length !== 10) return false;
+  if (val.charCodeAt(4) !== 45 || val.charCodeAt(7) !== 45) return false;
+  const c0 = val.charCodeAt(0) - 48;
+  const c1 = val.charCodeAt(1) - 48;
+  const c2 = val.charCodeAt(2) - 48;
+  const c3 = val.charCodeAt(3) - 48;
+  const c5 = val.charCodeAt(5) - 48;
+  const c6 = val.charCodeAt(6) - 48;
+  const c8 = val.charCodeAt(8) - 48;
+  const c9 = val.charCodeAt(9) - 48;
+  if (
+    c0 < 0 || c0 > 9 || c1 < 0 || c1 > 9 || c2 < 0 || c2 > 9 || c3 < 0 || c3 > 9 ||
+    c5 < 0 || c5 > 9 || c6 < 0 || c6 > 9 || c8 < 0 || c8 > 9 || c9 < 0 || c9 > 9
+  ) {
+    return false;
+  }
+  const y = c0 * 1000 + c1 * 100 + c2 * 10 + c3;
+  const m = c5 * 10 + c6;
+  const d = c8 * 10 + c9;
+  if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1) return false;
+  const maxDay =
+    m === 2 && (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 29 : DAYS_IN_MONTH[m];
+  return d <= maxDay;
 }
 
 function safeRecordEntries(obj) {
@@ -191,12 +211,14 @@ function migrateFactHistory(rawFactHistory) {
 
 function sanitizeWordHistory(raw) {
   const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  const today = getTodayKey();
   for (const [k, rec] of safeRecordEntries(raw)) {
     if (!rec || typeof rec !== 'object') continue;
     const box = Math.max(1, Math.min(5, Math.round(Number(rec.box) || 1)));
     const attempts = Math.max(0, Math.round(Number(rec.attempts) || 0));
     const misses = Math.max(0, Math.min(attempts || Number.MAX_SAFE_INTEGER, Math.round(Number(rec.misses) || 0)));
-    const lastSeenDay = isValidDateKey(rec.lastSeenDay) ? rec.lastSeenDay : getTodayKey();
+    const lastSeenDay = isValidDateKey(rec.lastSeenDay) ? rec.lastSeenDay : today;
     const dueDay = isValidDateKey(rec.dueDay)
       ? rec.dueDay
       : addDaysToKey(lastSeenDay, WORD_INTERVAL_DAYS[box] || 7);
@@ -282,6 +304,8 @@ function sanitizeGameMastery(raw) {
 
 function sanitizeGameSkills(raw, fallbackTier) {
   const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  const today = getTodayKey();
   for (const [gid, sk] of safeRecordEntries(raw)) {
     if (!sk || typeof sk !== 'object') continue;
     const numRating = Number(sk.rating);
@@ -305,7 +329,7 @@ function sanitizeGameSkills(raw, fallbackTier) {
       const box = Math.max(1, Math.min(5, Math.round(Number(sub.box) || 1)));
       const attempts = Math.max(0, Math.round(Number(sub.attempts) || 0));
       const misses = Math.max(0, Math.min(attempts || Number.MAX_SAFE_INTEGER, Math.round(Number(sub.misses) || 0)));
-      const lastSeenDay = isValidDateKey(sub.lastSeenDay) ? sub.lastSeenDay : getTodayKey();
+      const lastSeenDay = isValidDateKey(sub.lastSeenDay) ? sub.lastSeenDay : today;
       const dueDay = isValidDateKey(sub.dueDay) ? sub.dueDay : addDaysToKey(lastSeenDay, 7);
       subtypeMastery[String(subKey).slice(0, 36)] = { box, attempts, misses, dueDay, lastSeenDay };
     }
@@ -350,6 +374,7 @@ function sanitizeRecentPuzzles(raw) {
 
 function sanitizeRoundHistory(raw) {
   if (!Array.isArray(raw)) return [];
+  const today = getTodayKey();
   const out = [];
   for (const row of raw.slice(-300)) {
     if (!row || typeof row !== 'object' || typeof row.g !== 'string') continue;
@@ -360,7 +385,7 @@ function sanitizeRoundHistory(raw) {
       ok: Boolean(row.ok),
       ms: Math.max(0, Math.min(300000, Math.round(Number(row.ms) || 0))),
       tip: Boolean(row.tip),
-      d: isValidDateKey(row.d) ? row.d : getTodayKey(),
+      d: isValidDateKey(row.d) ? row.d : today,
     });
   }
   return out;

@@ -196,23 +196,52 @@ export function sanitizeTelemetry(raw) {
   return base;
 }
 
-export function loadTelemetry() {
+let cachedTelStorage = null;
+let cachedTelRaw = null;
+let cachedTelObj = null;
+
+function readTelemetryInternal() {
   const storage = getSafeStorage();
   if (!storage) return createDefaultTelemetry();
   try {
     const raw = storage.getItem(TELEMETRY_STORAGE_KEY);
-    if (!raw) return createDefaultTelemetry();
-    return sanitizeTelemetry(JSON.parse(raw));
+    if (!raw) {
+      cachedTelStorage = null;
+      cachedTelRaw = null;
+      cachedTelObj = null;
+      return createDefaultTelemetry();
+    }
+    if (storage === cachedTelStorage && raw === cachedTelRaw && cachedTelObj) {
+      return cachedTelObj;
+    }
+    const sanitized = sanitizeTelemetry(JSON.parse(raw));
+    cachedTelStorage = storage;
+    cachedTelRaw = raw;
+    cachedTelObj = sanitized;
+    return sanitized;
   } catch {
+    cachedTelStorage = null;
+    cachedTelRaw = null;
+    cachedTelObj = null;
     return createDefaultTelemetry();
   }
+}
+
+export function loadTelemetry() {
+  const tel = readTelemetryInternal();
+  // Return an isolated clone to external callers so accidental mutation cannot poison the cache
+  return sanitizeTelemetry(tel);
 }
 
 export function saveTelemetry(tel) {
   const storage = getSafeStorage();
   if (!storage) return;
   try {
-    storage.setItem(TELEMETRY_STORAGE_KEY, JSON.stringify(tel));
+    const serialized = JSON.stringify(tel);
+    storage.setItem(TELEMETRY_STORAGE_KEY, serialized);
+    cachedTelStorage = storage;
+    cachedTelRaw = serialized;
+    cachedTelObj = tel;
   } catch {
     // ignore storage quota errors gracefully
   }
@@ -226,7 +255,7 @@ export function clearTelemetry() {
 
 function mutateTelemetry(fn) {
   try {
-    const tel = loadTelemetry();
+    const tel = readTelemetryInternal();
     fn(tel);
     saveTelemetry(tel);
     return tel;

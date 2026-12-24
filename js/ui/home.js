@@ -17,8 +17,12 @@ let progressDrawerOpen = false;
 
 export function renderHome(container, state, activeProfile, activeFilter, handlers) {
   const todayKey = getTodayKey();
+  const prevMix = activeProfile.dailyProgress?.[todayKey]?.mixIds;
+  const hadLockedMix = Array.isArray(prevMix) && prevMix.length === PILLARS.length;
   const dailyGames = getDailyMix(todayKey, activeProfile);
-  saveState(state);
+  if (!hadLockedMix) {
+    saveState(state);
+  }
 
   const dp = activeProfile.dailyProgress[todayKey] || { doneGameIds: [], completed: false };
   const doneSet = new Set(dp.doneGameIds || []);
@@ -27,34 +31,171 @@ export function renderHome(container, state, activeProfile, activeFilter, handle
   const isDailyComplete = dailyDoneCount === dailyGames.length;
   const isLabView = Boolean(activeProfile.labMode);
 
-  const calData = getMonthCalendarData(activeProfile.completedDates);
   const totalStars = (activeProfile.completedDates || []).length;
-  const unlockedSet = new Set(activeProfile.unlockedBadges || []);
-
-  const unlockedBadges = STUDIO_BADGES.filter((b) => unlockedSet.has(b.id));
-  const nextBadges = STUDIO_BADGES.filter((b) => !unlockedSet.has(b.id)).slice(
-    0,
-    Math.max(2, 4 - unlockedBadges.length)
-  );
-  const displayBadges = [...unlockedBadges.slice(-4), ...nextBadges].slice(0, 6);
-
   const unlockedShelfCount = STUDIO_SHELF_ITEMS.filter((it) => totalStars >= it.starsRequired).length;
   const nextShelfItem = STUDIO_SHELF_ITEMS.find((it) => totalStars < it.starsRequired);
   const latestUnlockedItem =
     unlockedShelfCount > 0 ? STUDIO_SHELF_ITEMS[unlockedShelfCount - 1] : null;
   const previewShelfItem = latestUnlockedItem || nextShelfItem || STUDIO_SHELF_ITEMS[0];
 
-  // Lab View pillar averages for older kids (10-11+)
-  const pillarAvgs = PILLARS.map((pil) => {
-    const pilGames = GAMES.filter((g) => g.meta.pillar === pil.id);
-    const avg =
-      pilGames.reduce((s, g) => s + getEffectiveSkill(activeProfile, g.meta.id, pil.id, todayKey).rating, 0) /
-      pilGames.length;
-    return { pil, avg: Number(avg.toFixed(1)) };
-  });
+  // Memoize per-game skill & due counts so each game is computed at most once per Home render
+  const skillCache = new Map();
+  const dueCache = new Map();
+  const getSkillCached = (g) => {
+    let v = skillCache.get(g.meta.id);
+    if (!v) {
+      v = getEffectiveSkill(activeProfile, g.meta.id, g.meta.pillar, todayKey);
+      skillCache.set(g.meta.id, v);
+    }
+    return v;
+  };
+  const getDueCached = (g) => {
+    let v = dueCache.get(g.meta.id);
+    if (!v) {
+      v = getDueReviewCount(activeProfile, g.meta.id, todayKey);
+      dueCache.set(g.meta.id, v);
+    }
+    return v;
+  };
 
-  const filteredGames =
-    activeFilter === 'all' ? GAMES : GAMES.filter((g) => g.meta.pillar === activeFilter);
+  // Lab View pillar averages for older kids (10-11+) — only computed when Lab View is active
+  const pillarAvgs = isLabView
+    ? PILLARS.map((pil) => {
+        const pilGames = GAMES.filter((g) => g.meta.pillar === pil.id);
+        const avg =
+          pilGames.reduce((s, g) => s + getSkillCached(g).rating, 0) / pilGames.length;
+        return { pil, avg: Number(avg.toFixed(1)) };
+      })
+    : [];
+
+  // Build progress drawer HTML lazily on first open so closed drawers don't parse 12 keepsake SVGs + 31 calendar cells
+  function buildProgressDrawerHtml() {
+    const calData = getMonthCalendarData(activeProfile.completedDates);
+    const unlockedSet = new Set(activeProfile.unlockedBadges || []);
+    const unlockedBadges = STUDIO_BADGES.filter((b) => unlockedSet.has(b.id));
+    const nextBadges = STUDIO_BADGES.filter((b) => !unlockedSet.has(b.id)).slice(
+      0,
+      Math.max(2, 4 - unlockedBadges.length)
+    );
+    const displayBadges = [...unlockedBadges.slice(-4), ...nextBadges].slice(0, 6);
+
+    if (isLabView) {
+      return `
+        <div class="drawer-cal-panel" aria-label="Monthly calendar and milestones">
+          <div class="calendar-header">
+            <h2 class="calendar-title">${escapeHtml(calData.monthName)}</h2>
+            <span class="calendar-count">★ ${calData.starsThisMonth}</span>
+          </div>
+          <div class="calendar-grid">
+            ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<div class="cal-dow">${d}</div>`).join('')}
+            ${calData.cells
+              .map((cell) => {
+                if (cell.empty) return '<div class="cal-cell empty"></div>';
+                return `<div class="cal-cell ${cell.hasStar ? 'has-star' : ''} ${cell.isToday ? 'is-today' : ''}">${cell.hasStar ? STAR_SVG : cell.day}</div>`;
+              })
+              .join('')}
+          </div>
+          <div class="badge-shelf" aria-label="Milestones">
+            <div class="badge-shelf-head">
+              <span>Milestones</span>
+              <span>${unlockedSet.size}/${STUDIO_BADGES.length}</span>
+            </div>
+            <div class="badge-pills">
+              ${displayBadges
+                .map((b) => {
+                  const unlocked = unlockedSet.has(b.id);
+                  return `<span class="studio-badge ${unlocked ? `unlocked ${b.pillar}` : ''}" title="${escapeHtml(b.desc)}">${unlocked ? '★ ' : ''}${escapeHtml(b.title)}</span>`;
+                })
+                .join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="progress-drawer-grid">
+        <div class="drawer-cal-panel" aria-label="Monthly sticker calendar">
+          <div class="calendar-header">
+            <h2 class="calendar-title">${escapeHtml(calData.monthName)}</h2>
+            <span class="calendar-count">★ ${calData.starsThisMonth}</span>
+          </div>
+
+          <div class="calendar-grid" aria-label="Days completed this month">
+            ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<div class="cal-dow">${d}</div>`).join('')}
+            ${calData.cells
+              .map((cell) => {
+                if (cell.empty) return '<div class="cal-cell empty"></div>';
+                return `
+                  <div class="cal-cell ${cell.hasStar ? 'has-star' : ''} ${cell.isToday ? 'is-today' : ''}"
+                       title="${cell.key}${cell.hasStar ? ' — Completed!' : ''}">
+                    ${cell.hasStar ? STAR_SVG : cell.day}
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+
+          <div class="badge-shelf" aria-label="Milestones">
+            <div class="badge-shelf-head">
+              <span>Badges</span>
+              <span>${unlockedSet.size}/${STUDIO_BADGES.length}</span>
+            </div>
+            <div class="badge-pills">
+              ${displayBadges
+                .map((b) => {
+                  const unlocked = unlockedSet.has(b.id);
+                  return `<span class="studio-badge ${unlocked ? `unlocked ${b.pillar}` : ''}" title="${escapeHtml(b.desc)}">${unlocked ? '★ ' : ''}${escapeHtml(b.title)}</span>`;
+                })
+                .join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="drawer-shelf-panel" aria-label="Studio Shelf">
+          <div class="shelf-head">
+            <h2 class="shelf-title">${escapeHtml(activeProfile.name)}’s Shelf</h2>
+          </div>
+          <div class="shelf-ledge" role="list" aria-label="Studio keepsakes">
+            ${STUDIO_SHELF_ITEMS.map((item) => {
+              const unlocked = totalStars >= item.starsRequired;
+              return `
+                <div role="listitem"
+                     class="shelf-item ${unlocked ? 'unlocked' : 'locked'}"
+                     title="${escapeHtml(item.title)} (${unlocked ? 'Unlocked!' : `★ ${item.starsRequired}`})">
+                  <div class="shelf-item-art">${item.svg}</div>
+                  <span class="shelf-item-label">${unlocked ? escapeHtml(item.title) : `★ ${item.starsRequired}`}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderGamesGridHtml(filterId) {
+    const list = filterId === 'all' ? GAMES : GAMES.filter((g) => g.meta.pillar === filterId);
+    return list
+      .map((g) => {
+        const sk = isLabView ? getSkillCached(g) : null;
+        const due = getDueCached(g);
+        const cornerBadge =
+          due.box1 > 0
+            ? '<span class="tile-corner is-due" title="Review ready">↺</span>'
+            : isLabView
+              ? `<span class="tile-corner is-lv">${sk.rating.toFixed(1)}</span>`
+              : '';
+        return `
+          <button type="button" class="game-card ${g.meta.pillar}" data-free-game="${escapeHtml(g.meta.id)}">
+            ${cornerBadge}
+            <span class="game-icon-wrap ${g.meta.pillar}">${getGameIcon(g.meta.id, g.meta.pillar)}</span>
+            <span class="game-card-title">${escapeHtml(g.meta.title)}</span>
+          </button>
+        `;
+      })
+      .join('');
+  }
 
   container.innerHTML = `
     <section class="profile-bar" aria-label="Switch player">
@@ -106,8 +247,8 @@ export function renderHome(container, state, activeProfile, activeFilter, handle
           .map((g, idx) => {
             const isDone = doneSet.has(g.meta.id);
             const isNext = !isDailyComplete && idx === nextDailyIdx;
-            const due = getDueReviewCount(activeProfile, g.meta.id, todayKey);
-            const sk = getEffectiveSkill(activeProfile, g.meta.id, g.meta.pillar, todayKey);
+            const due = isDone ? { box1: 0 } : getDueCached(g);
+            const sk = !isDone && isLabView ? getSkillCached(g) : null;
             const cornerTag = isDone
               ? '<span class="mix-corner is-done" aria-label="Done">✓</span>'
               : due.box1 > 0
@@ -171,35 +312,7 @@ export function renderHome(container, state, activeProfile, activeFilter, handle
                  .join('')}
              </div>
              <div class="progress-drawer-body" id="progress-drawer-body" ${progressDrawerOpen ? '' : 'hidden'}>
-               <div class="drawer-cal-panel" aria-label="Monthly calendar and milestones">
-                 <div class="calendar-header">
-                   <h2 class="calendar-title">${escapeHtml(calData.monthName)}</h2>
-                   <span class="calendar-count">★ ${calData.starsThisMonth}</span>
-                 </div>
-                 <div class="calendar-grid">
-                   ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<div class="cal-dow">${d}</div>`).join('')}
-                   ${calData.cells
-                     .map((cell) => {
-                       if (cell.empty) return '<div class="cal-cell empty"></div>';
-                       return `<div class="cal-cell ${cell.hasStar ? 'has-star' : ''} ${cell.isToday ? 'is-today' : ''}">${cell.hasStar ? STAR_SVG : cell.day}</div>`;
-                     })
-                     .join('')}
-                 </div>
-                 <div class="badge-shelf" aria-label="Milestones">
-                   <div class="badge-shelf-head">
-                     <span>Milestones</span>
-                     <span>${unlockedSet.size}/${STUDIO_BADGES.length}</span>
-                   </div>
-                   <div class="badge-pills">
-                     ${displayBadges
-                       .map((b) => {
-                         const unlocked = unlockedSet.has(b.id);
-                         return `<span class="studio-badge ${unlocked ? `unlocked ${b.pillar}` : ''}" title="${escapeHtml(b.desc)}">${unlocked ? '★ ' : ''}${escapeHtml(b.title)}</span>`;
-                       })
-                       .join('')}
-                   </div>
-                 </div>
-               </div>
+               ${progressDrawerOpen ? buildProgressDrawerHtml() : ''}
              </div>
            </section>`
         : `<section class="card progress-summary-card" aria-label="Stars and studio shelf">
@@ -222,63 +335,7 @@ export function renderHome(container, state, activeProfile, activeFilter, handle
              </button>
 
              <div class="progress-drawer-body" id="progress-drawer-body" ${progressDrawerOpen ? '' : 'hidden'}>
-               <div class="progress-drawer-grid">
-                 <div class="drawer-cal-panel" aria-label="Monthly sticker calendar">
-                   <div class="calendar-header">
-                     <h2 class="calendar-title">${escapeHtml(calData.monthName)}</h2>
-                     <span class="calendar-count">★ ${calData.starsThisMonth}</span>
-                   </div>
-
-                   <div class="calendar-grid" aria-label="Days completed this month">
-                     ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<div class="cal-dow">${d}</div>`).join('')}
-                     ${calData.cells
-                       .map((cell) => {
-                         if (cell.empty) return '<div class="cal-cell empty"></div>';
-                         return `
-                           <div class="cal-cell ${cell.hasStar ? 'has-star' : ''} ${cell.isToday ? 'is-today' : ''}"
-                                title="${cell.key}${cell.hasStar ? ' — Completed!' : ''}">
-                             ${cell.hasStar ? STAR_SVG : cell.day}
-                           </div>
-                         `;
-                       })
-                       .join('')}
-                   </div>
-
-                   <div class="badge-shelf" aria-label="Milestones">
-                     <div class="badge-shelf-head">
-                       <span>Badges</span>
-                       <span>${unlockedSet.size}/${STUDIO_BADGES.length}</span>
-                     </div>
-                     <div class="badge-pills">
-                       ${displayBadges
-                         .map((b) => {
-                           const unlocked = unlockedSet.has(b.id);
-                           return `<span class="studio-badge ${unlocked ? `unlocked ${b.pillar}` : ''}" title="${escapeHtml(b.desc)}">${unlocked ? '★ ' : ''}${escapeHtml(b.title)}</span>`;
-                         })
-                         .join('')}
-                     </div>
-                   </div>
-                 </div>
-
-                 <div class="drawer-shelf-panel" aria-label="Studio Shelf">
-                   <div class="shelf-head">
-                     <h2 class="shelf-title">${escapeHtml(activeProfile.name)}’s Shelf</h2>
-                   </div>
-                   <div class="shelf-ledge" role="list" aria-label="Studio keepsakes">
-                     ${STUDIO_SHELF_ITEMS.map((item) => {
-                       const unlocked = totalStars >= item.starsRequired;
-                       return `
-                         <div role="listitem"
-                              class="shelf-item ${unlocked ? 'unlocked' : 'locked'}"
-                              title="${escapeHtml(item.title)} (${unlocked ? 'Unlocked!' : `★ ${item.starsRequired}`})">
-                           <div class="shelf-item-art">${item.svg}</div>
-                           <span class="shelf-item-label">${unlocked ? escapeHtml(item.title) : `★ ${item.starsRequired}`}</span>
-                         </div>
-                       `;
-                     }).join('')}
-                   </div>
-                 </div>
-               </div>
+               ${progressDrawerOpen ? buildProgressDrawerHtml() : ''}
              </div>
            </section>`
     }
@@ -298,31 +355,27 @@ export function renderHome(container, state, activeProfile, activeFilter, handle
         </div>
       </div>
 
-      <div class="games-grid">
-        ${filteredGames
-          .map((g) => {
-            const sk = getEffectiveSkill(activeProfile, g.meta.id, g.meta.pillar, todayKey);
-            const due = getDueReviewCount(activeProfile, g.meta.id, todayKey);
-            const cornerBadge =
-              due.box1 > 0
-                ? '<span class="tile-corner is-due" title="Review ready">↺</span>'
-                : isLabView
-                  ? `<span class="tile-corner is-lv">${sk.rating.toFixed(1)}</span>`
-                  : '';
-            return `
-              <button type="button" class="game-card ${g.meta.pillar}" data-free-game="${escapeHtml(g.meta.id)}">
-                ${cornerBadge}
-                <span class="game-icon-wrap ${g.meta.pillar}">${getGameIcon(g.meta.id, g.meta.pillar)}</span>
-                <span class="game-card-title">${escapeHtml(g.meta.title)}</span>
-              </button>
-            `;
-          })
-          .join('')}
+      <div class="games-grid" id="home-games-grid">
+        ${renderGamesGridHtml(activeFilter)}
       </div>
     </section>
   `;
 
   // Bind events
+  let drawerHydrated = progressDrawerOpen;
+  let currentFilter = activeFilter;
+  const gamesGridEl = container.querySelector('#home-games-grid');
+
+  function bindFreeGameButtons() {
+    if (!gamesGridEl) return;
+    gamesGridEl.querySelectorAll('[data-free-game]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        handlers.onStartGame(btn.dataset.freeGame, { isDailyMix: false, dailyGames });
+      });
+    });
+  }
+  bindFreeGameButtons();
+
   container.querySelectorAll('[data-profile-id]').forEach((btn) => {
     btn.addEventListener('click', () => handlers.onSelectProfile(btn.dataset.profileId));
   });
@@ -337,6 +390,10 @@ export function renderHome(container, state, activeProfile, activeFilter, handle
   if (progressBtn && progressBody) {
     progressBtn.addEventListener('click', () => {
       progressDrawerOpen = !progressDrawerOpen;
+      if (progressDrawerOpen && !drawerHydrated) {
+        progressBody.innerHTML = buildProgressDrawerHtml();
+        drawerHydrated = true;
+      }
       progressBody.hidden = !progressDrawerOpen;
       progressBtn.setAttribute('aria-expanded', String(progressDrawerOpen));
       if (isLabView) {
@@ -376,13 +433,17 @@ export function renderHome(container, state, activeProfile, activeFilter, handle
     });
   });
 
-  container.querySelectorAll('[data-filter]').forEach((btn) => {
-    btn.addEventListener('click', () => handlers.onFilterChange(btn.dataset.filter));
-  });
-
-  container.querySelectorAll('[data-free-game]').forEach((btn) => {
+  const filterButtons = Array.from(container.querySelectorAll('[data-filter]'));
+  filterButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
-      handlers.onStartGame(btn.dataset.freeGame, { isDailyMix: false, dailyGames });
+      const nextFilter = btn.dataset.filter;
+      if (nextFilter !== currentFilter && gamesGridEl) {
+        currentFilter = nextFilter;
+        filterButtons.forEach((b) => b.classList.toggle('active', b.dataset.filter === nextFilter));
+        gamesGridEl.innerHTML = renderGamesGridHtml(nextFilter);
+        bindFreeGameButtons();
+      }
+      handlers.onFilterChange(nextFilter);
     });
   });
 }

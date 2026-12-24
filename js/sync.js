@@ -400,17 +400,12 @@ function mergeRoundHistory(aArr = [], bArr = []) {
     }
   }
   return Array.from(byKey.entries())
-    .sort(([kA], [kB]) => kA.localeCompare(kB))
+    .sort(([kA], [kB]) => (kA < kB ? -1 : kA > kB ? 1 : 0))
     .map(([, row]) => row)
     .slice(-300);
 }
 
-/**
- * Pure, conflict-free, idempotent merge of two profiles sharing the same ID.
- */
-export function mergeProfiles(localRaw, incomingRaw) {
-  const local = hydrateProfile(localRaw);
-  const inc = hydrateProfile(incomingRaw);
+function mergeHydratedProfiles(local, inc) {
   if (!local && !inc) throw new Error('Cannot merge two invalid profiles.');
   if (!local) return { profile: inc, delta: computeSingleProfileDelta(null, inc) };
   if (!inc) return { profile: local, delta: computeSingleProfileDelta(local, local) };
@@ -482,6 +477,15 @@ export function mergeProfiles(localRaw, incomingRaw) {
     profile: merged,
     delta: computeSingleProfileDelta(local, merged),
   };
+}
+
+/**
+ * Pure, conflict-free, idempotent merge of two profiles sharing the same ID.
+ */
+export function mergeProfiles(localRaw, incomingRaw) {
+  const local = hydrateProfile(localRaw);
+  const inc = hydrateProfile(incomingRaw);
+  return mergeHydratedProfiles(local, inc);
 }
 
 function computeSingleProfileDelta(before, after) {
@@ -592,22 +596,21 @@ export function mergeStates(localState, incomingPayload) {
   const incHydrated = hydrateState(incomingPayload);
   if (!incHydrated) throw new Error('Incoming sync data is invalid or empty.');
 
-  const mergedProfiles = base.profiles.map((p) => hydrateProfile(p));
+  const mergedProfiles = base.profiles.slice();
   const indexById = new Map(mergedProfiles.map((p, idx) => [p.id, idx]));
   const profileDeltas = [];
 
   for (const incProf of incHydrated.profiles) {
     if (indexById.has(incProf.id)) {
       const idx = indexById.get(incProf.id);
-      const { profile, delta } = mergeProfiles(mergedProfiles[idx], incProf);
+      const { profile, delta } = mergeHydratedProfiles(mergedProfiles[idx], incProf);
       mergedProfiles[idx] = profile;
       profileDeltas.push(delta);
     } else {
-      const cleanNew = hydrateProfile(incProf);
-      evaluateThresholdBadges(cleanNew);
-      indexById.set(cleanNew.id, mergedProfiles.length);
-      mergedProfiles.push(cleanNew);
-      profileDeltas.push(computeSingleProfileDelta(null, cleanNew));
+      evaluateThresholdBadges(incProf);
+      indexById.set(incProf.id, mergedProfiles.length);
+      mergedProfiles.push(incProf);
+      profileDeltas.push(computeSingleProfileDelta(null, incProf));
     }
   }
 
@@ -667,8 +670,8 @@ export function summarizeMergeDelta(localState, incomingPayload) {
 // COMPACT PACK / UNPACK FOR QR CODES & `#sync=` URL HASH FRAGMENTS
 // =========================================================================
 
-function packProfile(raw, { includeTelemetry = false } = {}) {
-  const p = hydrateProfile(raw);
+function packProfile(raw, { includeTelemetry = false, alreadyHydrated = false } = {}) {
+  const p = alreadyHydrated ? raw : hydrateProfile(raw);
   if (!p) return null;
   const out = {
     i: p.id,
@@ -685,13 +688,14 @@ function packProfile(raw, { includeTelemetry = false } = {}) {
 
   // Compact dailyProgress (keep recent 45 days + any completed day with mix/bonus info)
   const dpOut = {};
-  const dpEntries = Object.entries(p.dailyProgress).sort(([a], [b]) => a.localeCompare(b));
+  const today = getTodayKey();
+  const dpEntries = Object.entries(p.dailyProgress).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   for (const [dayKey, dp] of dpEntries.slice(-45)) {
     const hasUseful =
       (dp.doneGameIds && dp.doneGameIds.length > 0) ||
       dp.completed ||
       (dp.bonusDoneIds && dp.bonusDoneIds.length > 0) ||
-      dayKey === getTodayKey();
+      dayKey === today;
     if (!hasUseful) continue;
     dpOut[dayKey] = [
       dp.doneGameIds || [],
@@ -1002,19 +1006,29 @@ export async function encodeSyncPayload(
   state,
   { scope = 'profile', profileId = null, includeTelemetry = false } = {}
 ) {
-  const cleanState = hydrateState(state);
-  if (!cleanState) throw new Error('No valid profiles to sync.');
-
-  const targetId = profileId || cleanState.activeProfileId;
-  const selectedProfiles =
-    scope === 'profile'
-      ? [cleanState.profiles.find((p) => p.id === targetId) || cleanState.profiles[0]]
-      : cleanState.profiles;
+  let selectedProfiles = [];
+  if (scope === 'profile' && state && Array.isArray(state.profiles) && state.profiles.length > 0) {
+    const targetId = profileId || state.activeProfileId;
+    const rawTarget = state.profiles.find((p) => p && p.id === targetId) || state.profiles[0];
+    const cleanTarget = hydrateProfile(rawTarget);
+    if (cleanTarget) selectedProfiles = [cleanTarget];
+  }
+  if (selectedProfiles.length === 0) {
+    const cleanState = hydrateState(state);
+    if (!cleanState) throw new Error('No valid profiles to sync.');
+    const targetId = profileId || cleanState.activeProfileId;
+    selectedProfiles =
+      scope === 'profile'
+        ? [cleanState.profiles.find((p) => p.id === targetId) || cleanState.profiles[0]]
+        : cleanState.profiles;
+  }
 
   const packed = {
     v: 3,
     s: scope === 'profile' ? 'p' : 'a',
-    p: selectedProfiles.map((pr) => packProfile(pr, { includeTelemetry })).filter(Boolean),
+    p: selectedProfiles
+      .map((pr) => packProfile(pr, { includeTelemetry, alreadyHydrated: true }))
+      .filter(Boolean),
   };
 
   const jsonStr = JSON.stringify(packed);

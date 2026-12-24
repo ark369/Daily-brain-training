@@ -528,13 +528,15 @@ export function encodeQrMatrix(text, ecc = 'L') {
 
   let bestMask = 0;
   let bestScore = Infinity;
-  let bestModules = null;
+  let trial = new Uint8Array(size * size);
+  let bestModules = new Uint8Array(size * size);
 
   for (let mask = 0; mask < 8; mask++) {
-    const trial = new Uint8Array(base);
+    trial.set(base);
     for (let r = 0; r < size; r++) {
+      const rowOff = r * size;
       for (let c = 0; c < size; c++) {
-        const idx = r * size + c;
+        const idx = rowOff + c;
         if (!isFunc[idx] && maskBit(mask, r, c)) {
           trial[idx] ^= 1;
         }
@@ -545,7 +547,9 @@ export function encodeQrMatrix(text, ecc = 'L') {
     if (sc < bestScore) {
       bestScore = sc;
       bestMask = mask;
+      const tmp = bestModules;
       bestModules = trial;
+      trial = tmp;
     }
   }
 

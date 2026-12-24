@@ -974,13 +974,56 @@ export function renderRound(container, round, callbacks) {
     return `<span class="cm-notes-grid cols-${n === 4 ? 2 : 3}" aria-hidden="true">${slots.join('')}</span>`;
   }
 
+  // Build persistent grid cells once so taps/drags never tear down and recreate the entire board DOM
+  const cellButtons = Array.from({ length: n }, () => new Array(n));
+  const cellHtmlCache = Array.from({ length: n }, () => new Array(n).fill(''));
+  const cellStaticClasses = Array.from({ length: n }, () => new Array(n));
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const cgId = cellToCage[r][c];
+      const topBold = r === 0 || cellToCage[r - 1][c] !== cgId;
+      const bottomBold = r === n - 1 || cellToCage[r + 1][c] !== cgId;
+      const leftBold = c === 0 || cellToCage[r][c - 1] !== cgId;
+      const rightBold = c === n - 1 || cellToCage[r][c + 1] !== cgId;
+      const staticCls = [
+        'cm-cell',
+        topBold ? 'b-top' : '',
+        bottomBold ? 'b-bottom' : '',
+        leftBold ? 'b-left' : '',
+        rightBold ? 'b-right' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      cellStaticClasses[r][c] = staticCls;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.r = String(r);
+      btn.dataset.c = String(c);
+      btn.addEventListener('click', () => {
+        if (solved || Date.now() < suppressClickUntil) return;
+        callbacks.playClick();
+        selected = [r, c];
+        draw();
+      });
+      // Allow dragging placed wooden tiles to another square (or off-board to erase!)
+      btn.addEventListener('pointerdown', (e) => {
+        const curVal = values[r][c];
+        if (curVal > 0 && !solved) {
+          startTileDrag(e, { digit: curVal, sourceCell: [r, c], originEl: btn, isNoteDrag: false });
+        }
+      });
+      cellButtons[r][c] = btn;
+      board.appendChild(btn);
+    }
+  }
+
   function draw() {
     const state = evaluateBoardState();
     const snapKey = lastPlacedKey;
     lastPlacedKey = '';
 
     syncTrayUi();
-    board.innerHTML = '';
     for (let r = 0; r < n; r++) {
       for (let c = 0; c < n; c++) {
         const cgId = cellToCage[r][c];
@@ -989,18 +1032,13 @@ export function renderRound(container, round, callbacks) {
         const isSel = selected[0] === r && selected[1] === c && !solved;
         const isPeer = !solved && !isSel && (selected[0] === r || selected[1] === c);
         const isFreebiePulse = round.tier === 1 && cg.cells.length === 1 && values[r][c] === 0 && !solved;
-        const topBold = r === 0 || cellToCage[r - 1][c] !== cgId;
-        const bottomBold = r === n - 1 || cellToCage[r + 1][c] !== cgId;
-        const leftBold = c === 0 || cellToCage[r][c - 1] !== cgId;
-        const rightBold = c === n - 1 || cellToCage[r][c + 1] !== cgId;
         const cellVal = values[r][c];
         const cellNotes = notes[r][c];
         const isJustPlaced = cellVal > 0 && snapKey === `${r},${c}`;
+        const btn = cellButtons[r][c];
 
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = [
-          'cm-cell',
+        const nextClass = [
+          cellStaticClasses[r][c],
           isSel ? 'is-selected' : '',
           isSel && noteMode ? 'is-note-cursor' : '',
           isPeer ? 'is-peer' : '',
@@ -1010,21 +1048,19 @@ export function renderRound(container, round, callbacks) {
           state.dup[r][c] ? 'is-dup' : '',
           cgState.complete && cgState.valid ? 'is-cage-ok' : '',
           cgState.complete && !cgState.valid ? 'is-cage-err' : '',
-          topBold ? 'b-top' : '',
-          bottomBold ? 'b-bottom' : '',
-          leftBold ? 'b-left' : '',
-          rightBold ? 'b-right' : '',
         ]
           .filter(Boolean)
           .join(' ');
-        btn.style.backgroundColor = state.dup[r][c]
+        if (btn.className !== nextClass) btn.className = nextClass;
+
+        const nextBg = state.dup[r][c]
           ? ''
           : cgState.complete && cgState.valid
             ? ''
             : CAGE_TINTS[cgId % CAGE_TINTS.length];
-        btn.dataset.r = String(r);
-        btn.dataset.c = String(c);
-        btn.disabled = solved;
+        if (btn.style.backgroundColor !== nextBg) btn.style.backgroundColor = nextBg;
+        if (btn.disabled !== solved) btn.disabled = solved;
+
         const noteDesc =
           cellVal === 0 && cellNotes.size > 0
             ? `, maybe ${Array.from(cellNotes).sort((a, b) => a - b).join(', ')}`
@@ -1044,23 +1080,11 @@ export function renderRound(container, round, callbacks) {
             : isSel
               ? `<span class="cm-empty-slot${noteMode ? ' is-note-slot' : ''}" aria-hidden="true"></span>`
               : '';
-        btn.innerHTML = clueHtml + bodyHtml;
-
-        btn.addEventListener('click', () => {
-          if (solved || Date.now() < suppressClickUntil) return;
-          callbacks.playClick();
-          selected = [r, c];
-          draw();
-        });
-
-        // Allow dragging placed wooden tiles to another square (or off-board to erase!)
-        if (cellVal > 0 && !solved) {
-          btn.addEventListener('pointerdown', (e) => {
-            startTileDrag(e, { digit: cellVal, sourceCell: [r, c], originEl: btn, isNoteDrag: false });
-          });
+        const nextHtml = clueHtml + bodyHtml;
+        if (cellHtmlCache[r][c] !== nextHtml || isJustPlaced) {
+          btn.innerHTML = nextHtml;
+          cellHtmlCache[r][c] = nextHtml;
         }
-
-        board.appendChild(btn);
       }
     }
   }

@@ -98,7 +98,11 @@ export function applyTheme(themeId) {
   const meta = getThemeMeta(themeId);
   if (typeof document === 'undefined' || !document.documentElement) return meta;
   const root = document.documentElement;
-  if (meta.id === DEFAULT_THEME_ID) {
+  const currentAttr = typeof root.getAttribute === 'function' ? root.getAttribute('data-theme') : root.dataset?.theme || null;
+  const targetAttr = meta.id === DEFAULT_THEME_ID ? null : meta.id;
+  if (currentAttr === targetAttr) return meta;
+
+  if (targetAttr === null) {
     if (root.dataset) delete root.dataset.theme;
     if (typeof root.removeAttribute === 'function') {
       root.removeAttribute('data-theme');

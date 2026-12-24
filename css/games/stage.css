@@ -74,7 +74,10 @@
   border-radius: 50%;
   background: var(--surface-inset);
   border: 2px solid var(--border-soft);
-  transition: all var(--dur-med) var(--ease-spring);
+  transition:
+    background-color var(--dur-med) var(--ease-spring),
+    border-color var(--dur-med) var(--ease-spring),
+    transform var(--dur-med) var(--ease-spring);
 }
 
 .progress-dot.done {

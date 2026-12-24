@@ -839,52 +839,68 @@ function renderTrackRound(container, round, callbacks) {
   board.style.gridTemplateRows = `repeat(${round.size}, minmax(0, 1fr))`;
   stage.appendChild(board);
 
-  function draw() {
-    const tr = traceTrack(grid);
+  const cellButtons = Array.from({ length: round.size }, () => new Array(round.size));
+  const cellStateCache = Array.from({ length: round.size }, () => new Array(round.size).fill(''));
+  for (let r = 0; r < round.size; r++) {
+    for (let c = 0; c < round.size; c++) {
+      const cell = grid[r][c];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.r = String(r);
+      btn.dataset.c = String(c);
+      btn.setAttribute(
+        'aria-label',
+        cell.locked ? `${cell.type} tile` : `Rotate ${cell.type} track at row ${r + 1} col ${c + 1}`
+      );
+      if (!cell.locked) {
+        btn.addEventListener('click', () => {
+          if (solved) return;
+          callbacks.playClick();
+          taps += 1;
+          cell.rot = ((cell.rot || 0) + 1) % 4;
+          const after = traceTrack(grid);
+          if (after.solved) {
+            solved = true;
+            draw(after);
+            const clean = taps <= parTaps + 4;
+            const quality = clean ? 1.0 : Math.max(0.5, 1.0 - (taps - (parTaps + 4)) * 0.06);
+            callbacks.onCorrect(clean, 'Track connected!', {
+              subtype: 'track-route',
+              quality,
+              parMoves: parTaps,
+              actualMoves: taps,
+              teachBack: 'Trace a curvy train path on paper and count how many turns reach the station!',
+            });
+          } else {
+            draw(after);
+          }
+        });
+      }
+      cellButtons[r][c] = btn;
+      board.appendChild(btn);
+    }
+  }
+
+  function draw(precomputedTrace = null) {
+    const tr = precomputedTrace || traceTrack(grid);
     statusBar.hidden = !tr.solved;
     statusBar.innerHTML = tr.solved ? `<span class="tbl-pill solved">✓ Track Connected! All Aboard!</span>` : '';
 
-    board.innerHTML = '';
     for (let r = 0; r < round.size; r++) {
       for (let c = 0; c < round.size; c++) {
         const cell = grid[r][c];
         const isLit = tr.litCells.has(`${r},${c}`);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `tbl-cell ${cell.locked ? 'is-locked' : 'is-rotatable'} ${isLit ? 'is-lit' : ''} type-${cell.type}`;
-        btn.dataset.r = String(r);
-        btn.dataset.c = String(c);
-        btn.disabled = cell.locked || solved;
-        btn.setAttribute(
-          'aria-label',
-          cell.locked ? `${cell.type} tile` : `Rotate ${cell.type} track at row ${r + 1} col ${c + 1}`
-        );
-        btn.innerHTML = renderTrackCellSvg(cell, isLit, solved);
-        if (!cell.locked) {
-          btn.addEventListener('click', () => {
-            if (solved) return;
-            callbacks.playClick();
-            taps += 1;
-            cell.rot = ((cell.rot || 0) + 1) % 4;
-            const after = traceTrack(grid);
-            if (after.solved) {
-              solved = true;
-              draw();
-              const clean = taps <= parTaps + 4;
-              const quality = clean ? 1.0 : Math.max(0.5, 1.0 - (taps - (parTaps + 4)) * 0.06);
-              callbacks.onCorrect(clean, 'Track connected!', {
-                subtype: 'track-route',
-                quality,
-                parMoves: parTaps,
-                actualMoves: taps,
-                teachBack: 'Trace a curvy train path on paper and count how many turns reach the station!',
-              });
-            } else {
-              draw();
-            }
-          });
+        const btn = cellButtons[r][c];
+        const nextClass = `tbl-cell ${cell.locked ? 'is-locked' : 'is-rotatable'} ${isLit ? 'is-lit' : ''} type-${cell.type}`;
+        if (btn.className !== nextClass) btn.className = nextClass;
+        const nextDisabled = cell.locked || solved;
+        if (btn.disabled !== nextDisabled) btn.disabled = nextDisabled;
+
+        const sig = `${cell.rot || 0}|${isLit ? 1 : 0}|${solved ? 1 : 0}`;
+        if (cellStateCache[r][c] !== sig) {
+          btn.innerHTML = renderTrackCellSvg(cell, isLit, solved);
+          cellStateCache[r][c] = sig;
         }
-        board.appendChild(btn);
       }
     }
   }
@@ -1271,52 +1287,68 @@ function renderBeamRound(container, round, callbacks) {
     );
   }
 
-  function draw() {
-    const trace = traceBeam(grid);
+  const cellButtons = Array.from({ length: round.size }, () => new Array(round.size));
+  const cellStateCache = Array.from({ length: round.size }, () => new Array(round.size).fill(''));
+  for (let r = 0; r < round.size; r++) {
+    for (let c = 0; c < round.size; c++) {
+      const cell = grid[r][c];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.r = String(r);
+      btn.dataset.c = String(c);
+      if (!cell.locked) {
+        btn.addEventListener('click', () => {
+          if (solved) return;
+          callbacks.playClick();
+          cell.orient = 1 - cell.orient;
+          flips += 1;
+          if (isPredict) {
+            // Hide prior test beam cleanly as they re-aim in their head
+            beamVisible = false;
+            callbacks.clearFeedback?.();
+            draw();
+            return;
+          }
+          const after = traceBeam(grid);
+          if (after.solved) {
+            completeBeamWin();
+          } else {
+            draw(after);
+          }
+        });
+      }
+      cellButtons[r][c] = btn;
+      board.appendChild(btn);
+    }
+  }
+
+  function draw(precomputedTrace = null) {
+    const trace = precomputedTrace || traceBeam(grid);
     renderGoalStrip(trace);
 
-    board.innerHTML = '';
     for (let r = 0; r < round.size; r++) {
       for (let c = 0; c < round.size; c++) {
         const cell = grid[r][c];
         const key = `${r},${c}`;
         const isHit = beamVisible && (trace.hitTargets.has(key) || trace.hitStars.has(key));
         const isMirrorHit = beamVisible && trace.hitMirrors.has(key);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `tbl-cell ${cell.locked ? 'is-locked' : 'is-rotatable'} ${isHit ? 'is-lit' : ''} ${isMirrorHit ? 'is-beam-active' : ''} type-${cell.type}`;
-        btn.dataset.r = String(r);
-        btn.dataset.c = String(c);
-        btn.disabled = cell.locked || solved;
-        btn.setAttribute(
-          'aria-label',
-          cell.locked
-            ? `${cell.type} at row ${r + 1} col ${c + 1}`
-            : `Flip ${cell.type} at row ${r + 1} col ${c + 1} (${cell.orient === 0 ? 'slash' : 'backslash'})`
-        );
-        btn.innerHTML = renderBeamCellSvg(cell, { isHit, isMirrorHit, solved });
-        if (!cell.locked) {
-          btn.addEventListener('click', () => {
-            if (solved) return;
-            callbacks.playClick();
-            cell.orient = 1 - cell.orient;
-            flips += 1;
-            if (isPredict) {
-              // Hide prior test beam cleanly as they re-aim in their head
-              beamVisible = false;
-              callbacks.clearFeedback?.();
-              draw();
-              return;
-            }
-            const after = traceBeam(grid);
-            if (after.solved) {
-              completeBeamWin();
-            } else {
-              draw();
-            }
-          });
+        const btn = cellButtons[r][c];
+        const nextClass = `tbl-cell ${cell.locked ? 'is-locked' : 'is-rotatable'} ${isHit ? 'is-lit' : ''} ${isMirrorHit ? 'is-beam-active' : ''} type-${cell.type}`;
+        if (btn.className !== nextClass) btn.className = nextClass;
+        const nextDisabled = cell.locked || solved;
+        if (btn.disabled !== nextDisabled) btn.disabled = nextDisabled;
+
+        const sig = `${cell.orient || 0}|${isHit ? 1 : 0}|${isMirrorHit ? 1 : 0}|${solved ? 1 : 0}`;
+        if (cellStateCache[r][c] !== sig) {
+          btn.setAttribute(
+            'aria-label',
+            cell.locked
+              ? `${cell.type} at row ${r + 1} col ${c + 1}`
+              : `Flip ${cell.type} at row ${r + 1} col ${c + 1} (${cell.orient === 0 ? 'slash' : 'backslash'})`
+          );
+          btn.innerHTML = renderBeamCellSvg(cell, { isHit, isMirrorHit, solved });
+          cellStateCache[r][c] = sig;
         }
-        board.appendChild(btn);
       }
     }
     resetBtn.disabled = solved || flips === 0;

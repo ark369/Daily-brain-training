@@ -335,8 +335,11 @@ export function getDueReviewCount(profile, gameId, todayKey = todayLocal()) {
 
   // 1. Subtype conceptual SRS (applies to ALL 16 games)
   const skillRec = profile.gameSkills && profile.gameSkills[gameId];
-  if (skillRec && skillRec.subtypeMastery) {
-    for (const st of Object.values(skillRec.subtypeMastery)) {
+  const subMap = skillRec && skillRec.subtypeMastery;
+  if (subMap) {
+    for (const k in subMap) {
+      if (!Object.prototype.hasOwnProperty.call(subMap, k)) continue;
+      const st = subMap[k];
       if (st && st.dueDay && st.dueDay <= todayKey && st.box <= 3) {
         total += 1;
         if (st.box <= 1) box1 += 1;
@@ -346,7 +349,10 @@ export function getDueReviewCount(profile, gameId, todayKey = todayLocal()) {
 
   // 2. Fact Studio spaced facts (dueDay <= today OR box <= 2)
   if (gameId === 'fact-studio' && profile.factHistory) {
-    for (const rec of Object.values(profile.factHistory)) {
+    const fh = profile.factHistory;
+    for (const k in fh) {
+      if (!Object.prototype.hasOwnProperty.call(fh, k)) continue;
+      const rec = fh[k];
       if (!rec) continue;
       const isDue = rec.dueDay ? rec.dueDay <= todayKey : rec.box <= 2;
       if (isDue) {
@@ -368,9 +374,12 @@ export function getDueReviewCount(profile, gameId, todayKey = todayLocal()) {
             ? 'wg:'
             : null;
   if (wordPrefix && profile.wordHistory) {
-    for (const [key, rec] of Object.entries(profile.wordHistory)) {
-      if (!key.startsWith(wordPrefix) || !rec) continue;
-      if (rec.dueDay && rec.dueDay <= todayKey) {
+    const wh = profile.wordHistory;
+    for (const key in wh) {
+      if (!Object.prototype.hasOwnProperty.call(wh, key)) continue;
+      if (!key.startsWith(wordPrefix)) continue;
+      const rec = wh[key];
+      if (rec && rec.dueDay && rec.dueDay <= todayKey) {
         total += 1;
         if (rec.box <= 1) box1 += 1;
       }
@@ -424,11 +433,27 @@ export function getParentCoachingInsights(profile, games, todayKey = todayLocal(
     };
   });
 
-  const verifiedFacts = Object.values(profile.factHistory || {}).filter(
-    (r) => r && (r.verifiedUntimed || r.box >= 3)
-  ).length;
-  const smoothFacts = Object.values(profile.factHistory || {}).filter((r) => r && r.box >= 3).length;
-  const masteredWords = Object.values(profile.wordHistory || {}).filter((r) => r && r.box >= 3).length;
+  let verifiedFacts = 0;
+  let smoothFacts = 0;
+  const fh = profile.factHistory;
+  if (fh) {
+    for (const k in fh) {
+      if (!Object.prototype.hasOwnProperty.call(fh, k)) continue;
+      const r = fh[k];
+      if (!r) continue;
+      if (r.verifiedUntimed || r.box >= 3) verifiedFacts += 1;
+      if (r.box >= 3) smoothFacts += 1;
+    }
+  }
+  let masteredWords = 0;
+  const wh = profile.wordHistory;
+  if (wh) {
+    for (const k in wh) {
+      if (!Object.prototype.hasOwnProperty.call(wh, k)) continue;
+      const r = wh[k];
+      if (r && r.box >= 3) masteredWords += 1;
+    }
+  }
   const practicedGames = gameLevels.filter((x) => x.plays > 0 || x.roundsLogged > 0);
 
   // Pick up to 3 most relevant calm coaching prompts (prioritizing active working-edge games)
