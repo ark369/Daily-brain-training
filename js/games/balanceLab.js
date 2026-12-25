@@ -8,7 +8,7 @@
  */
 
 import { randInt, pickOne, shuffle, makeNumericChoices, shouldIgnoreKeyEvent } from './utils.js';
-import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+import { getRecentPuzzleSigs, recordRecentPuzzleSigs, getRecentRecencyRank } from '../storage.js';
 
 export const meta = {
   id: 'balance-lab',
@@ -211,9 +211,12 @@ function makeMissingWeightRound(tier) {
     let partB = total - partA;
     // Avoid trivial identity like [6, 5] vs [6, ?] so kids actually compute the sum
     if (partA === known || partB === known) {
-      const alt = known + 1 <= total - minKnown ? known + 1 : known - 1;
-      if (alt >= minKnown && total - alt >= minKnown) {
-        known = alt;
+      const validAlts = [];
+      for (let v = minKnown; v <= total - minKnown; v++) {
+        if (v !== partA && v !== partB) validAlts.push(v);
+      }
+      if (validAlts.length > 0) {
+        known = pickOne(validAlts);
         missing = total - known;
       }
     }
@@ -239,12 +242,13 @@ function makeMissingWeightRound(tier) {
   const fullSide = mysteryOnLeft ? 'right' : 'left';
   const mysterySide = mysteryOnLeft ? 'left' : 'right';
   const fullSumText = fullPan.length === 2 ? `${fullPan[0].value} + ${fullPan[1].value} = ${total}` : `${total}`;
+  const canonicalFull = [...fullPan.map((p) => p.value)].sort((a, b) => a - b).join('+');
 
   return {
     kind: 'numeric',
     subkind: 'missing-addend',
     tier,
-    signature: `miss:${total}:${missing}:${fullPan.map((p) => p.value).join('+')}`,
+    signature: `miss:${total}:${missing}:${canonicalFull}`,
     scales: [{ left, right, tilt }],
     solvedScale: { left: solvedLeft, right: solvedRight, tilt: 0 },
     choices: makeNumericChoices(missing, 4, 1, 4),
@@ -541,39 +545,41 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
   let probeCandidates;
 
   if (tier === 1) {
-    const ops = [
-      () => {
-        const k = randInt(1, 3);
-        return {
-          fn: (x) => x + k,
-          ruleLabel: `+ ${k}`,
-          sig: `fm1:+${k}`,
-          inputs: shuffle([1, 2, 3, 4, 5, 6]).slice(0, 4),
-          probeCandidates: [0, 7, 8, 9, 10],
-          workedRule: `Every number going in gets +${k} added to it.`,
-        };
-      },
-      () => {
-        const k = randInt(1, 2);
-        return {
-          fn: (x) => x - k,
-          ruleLabel: `− ${k}`,
-          sig: `fm1:-${k}`,
-          inputs: shuffle([3, 4, 5, 6, 7, 8]).slice(0, 4),
-          probeCandidates: [2, 9, 10],
-          workedRule: `The machine subtracts ${k} from every input.`,
-        };
-      },
-      () => ({
-        fn: (x) => x * 2,
-        ruleLabel: 'Double (× 2)',
-        sig: 'fm1:x2',
-        inputs: shuffle([1, 2, 3, 4, 5, 6]).slice(0, 4),
-        probeCandidates: [0, 7, 8, 10],
-        workedRule: 'The machine DOUBLES every input (× 2).',
-      }),
-    ];
-    ({ fn, ruleLabel, sig, inputs, probeCandidates, workedRule } = pickOne(ops)());
+    const roll = Math.random();
+    const opFn =
+      roll < 3 / 6
+        ? () => {
+            const k = randInt(1, 3);
+            return {
+              fn: (x) => x + k,
+              ruleLabel: `+ ${k}`,
+              sig: `fm1:+${k}`,
+              inputs: shuffle([1, 2, 3, 4, 5, 6]).slice(0, 4),
+              probeCandidates: [0, 7, 8, 9, 10],
+              workedRule: `Every number going in gets +${k} added to it.`,
+            };
+          }
+        : roll < 5 / 6
+          ? () => {
+              const k = randInt(1, 2);
+              return {
+                fn: (x) => x - k,
+                ruleLabel: `− ${k}`,
+                sig: `fm1:-${k}`,
+                inputs: shuffle([3, 4, 5, 6, 7, 8]).slice(0, 4),
+                probeCandidates: [2, 9, 10],
+                workedRule: `The machine subtracts ${k} from every input.`,
+              };
+            }
+          : () => ({
+              fn: (x) => x * 2,
+              ruleLabel: 'Double (× 2)',
+              sig: 'fm1:x2',
+              inputs: shuffle([1, 2, 3, 4, 5, 6]).slice(0, 4),
+              probeCandidates: [0, 7, 8, 10],
+              workedRule: 'The machine DOUBLES every input (× 2).',
+            });
+    ({ fn, ruleLabel, sig, inputs, probeCandidates, workedRule } = opFn());
   } else if (tier === 2) {
     const ops = [
       () => {
@@ -709,7 +715,11 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
         };
       },
     };
-    const famKey = preferredFamily && families[preferredFamily] ? preferredFamily : pickOne(Object.keys(families));
+    let famKey = preferredFamily && families[preferredFamily] ? preferredFamily : null;
+    if (!famKey) {
+      const r = Math.random();
+      famKey = r < 0.42 ? 'linear' : r < 0.64 ? 'sqPlus' : r < 0.82 ? 'sqMinus' : r < 0.93 ? 'doubleSq' : 'pronic';
+    }
     ({ fn, ruleLabel, sig, inputs, probeCandidates, workedRule } = families[famKey]());
   }
 
@@ -756,18 +766,39 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
   };
 }
 
+function getFmRulePrefix(sig) {
+  if (typeof sig !== 'string' || !sig.startsWith('fm')) return null;
+  const idx = sig.indexOf(':in=');
+  return idx > 0 ? sig.slice(0, idx) : sig;
+}
+
 function generateUniqueRound(makerFn, sessionSigs, recentSigs) {
-  let fallback = null;
+  // Avoid repeating the exact same Function Machine rule in consecutive sessions even with a different testIn
+  const recentFmRules = new Set(
+    recentSigs
+      .filter((s) => typeof s === 'string' && s.startsWith('fm'))
+      .slice(-2)
+      .map(getFmRulePrefix)
+      .filter(Boolean)
+  );
+  let bestFallback = null;
+  let bestRank = Infinity;
   for (let attempt = 0; attempt < 28; attempt++) {
     const candidate = makerFn();
-    if (!sessionSigs.has(candidate.signature)) {
-      fallback = candidate;
-      if (!recentSigs.includes(candidate.signature)) {
-        return candidate;
-      }
+    if (sessionSigs.has(candidate.signature)) continue;
+    const rank = getRecentRecencyRank(recentSigs, candidate.signature);
+    const fmRule = candidate.kind === 'function-machine' ? getFmRulePrefix(candidate.signature) : null;
+    const ruleRecentlyUsed = Boolean(fmRule && recentFmRules.has(fmRule));
+    if (rank === -1 && !ruleRecentlyUsed) {
+      return candidate;
+    }
+    const effRank = (rank === -1 ? -1 : rank) + (ruleRecentlyUsed ? 50 : 0);
+    if (effRank < bestRank) {
+      bestRank = effRank;
+      bestFallback = candidate;
     }
   }
-  return fallback || makerFn();
+  return bestFallback || makerFn();
 }
 
 export function generateSession(tier = 1, profile = null, skill = null) {

@@ -10,7 +10,7 @@
  */
 
 import { pickOne, shuffle } from './utils.js';
-import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+import { getRecentPuzzleSigs, recordRecentPuzzleSigs, getRecentRecencyRank } from '../storage.js';
 
 export const meta = {
   id: 'clue-grid',
@@ -235,7 +235,8 @@ function makeMysteryRound(tier) {
   }
 
   const clueTexts = chosen.map((cl) => buildClueText(cl, chars, items, theme.verb, theme.article));
-  const sig = `cg${tier}:${theme.id}:${chars.join('-')}:${truth.join('')}`;
+  const itemTag = items.map((s) => s.slice(0, 2).toLowerCase()).join('');
+  const sig = `cg${tier}:${theme.id}:${chars.join('-')}:${itemTag}:${truth.join('')}`;
   const solutionSummary = chars.map((c, i) => `${c} → ${items[truth[i]]}`).join(' · ');
 
   return {
@@ -277,22 +278,30 @@ export function generateSession(tier = 1, profile = null, skill = null) {
 
   for (let i = 0; i < roundCount; i++) {
     let chosen = null;
-    let fallback = null;
-    for (let a = 0; a < 18; a++) {
+    let bestFallback = null;
+    let bestFallbackRank = Infinity;
+    for (let a = 0; a < 22; a++) {
       const cand = makeMysteryRound(tier);
       const compoundCount = cand.clues.filter((c) => c.type === 'either' || c.type === 'neither').length;
       const matchesStage =
-        tier < 3 ||
-        (isRescue ? compoundCount <= 1 : subStage >= 3 ? compoundCount >= 1 : true);
-      if (!sessionSigs.has(cand.signature) && !rounds.some((r) => r.themeId === cand.themeId)) {
-        fallback = cand;
-        if (!recentSigs.includes(cand.signature) && matchesStage) {
-          chosen = cand;
-          break;
-        }
+        tier < 3
+          ? true
+          : tier === 3
+            ? (isRescue ? compoundCount <= 1 : subStage >= 3 ? compoundCount >= 1 : true)
+            : (isRescue ? compoundCount <= 2 : true);
+      if (sessionSigs.has(cand.signature) || rounds.some((r) => r.themeId === cand.themeId)) continue;
+      const rank = getRecentRecencyRank(recentSigs, cand.signature);
+      if (rank === -1 && matchesStage) {
+        chosen = cand;
+        break;
+      }
+      const effRank = (rank === -1 ? -1 : rank) + (matchesStage ? 0 : 100);
+      if (effRank < bestFallbackRank) {
+        bestFallbackRank = effRank;
+        bestFallback = cand;
       }
     }
-    const r = chosen || fallback || makeMysteryRound(tier);
+    const r = chosen || bestFallback || makeMysteryRound(tier);
     sessionSigs.add(r.signature);
     rounds.push(r);
   }

@@ -20,6 +20,7 @@ import {
   getTodayKey,
   getRecentPuzzleSigs,
   recordRecentPuzzleSigs,
+  pickFreshFromPool,
 } from '../storage.js';
 
 export const meta = {
@@ -196,24 +197,52 @@ function buildWarmupPool(tier) {
   return pool;
 }
 
+function canonicalFactKey(f) {
+  if (!f || !f.factKey) return '';
+  const m = String(f.factKey).match(/^(\d+)([+x])(\d+)$/);
+  if (!m) return String(f.factKey);
+  const a = Number(m[1]);
+  const b = Number(m[3]);
+  return `${Math.min(a, b)}${m[2]}${Math.max(a, b)}`;
+}
+
+function buildNoBackToBackSprintQueue(dueVerified, otherVerified, count = 60) {
+  const base = [...dueVerified, ...otherVerified];
+  if (base.length === 0) return [];
+  // First pass preserves multi-day overdue verified facts at the front, followed by shuffled other verified facts
+  const queue = [...shuffle(dueVerified), ...shuffle(otherVerified)];
+  while (queue.length < count) {
+    const nextChunk = shuffle(base);
+    const prev = queue[queue.length - 1];
+    if (prev && nextChunk.length > 1) {
+      const prevKey = prev.factKey;
+      const prevCanon = canonicalFactKey(prev);
+      if (nextChunk[0].factKey === prevKey || (nextChunk.length > 2 && canonicalFactKey(nextChunk[0]) === prevCanon)) {
+        const swapIdx = nextChunk.findIndex(
+          (item) => item.factKey !== prevKey && (nextChunk.length <= 2 || canonicalFactKey(item) !== prevCanon)
+        );
+        if (swapIdx > 0) {
+          [nextChunk[0], nextChunk[swapIdx]] = [nextChunk[swapIdx], nextChunk[0]];
+        }
+      }
+    }
+    queue.push(...nextChunk);
+  }
+  return queue.slice(0, count);
+}
+
 function selectWarmupItems(tier, profile) {
   const pool = buildWarmupPool(tier);
   const scopeKey = `fact-warmup:${tier}`;
   const recentList = getRecentPuzzleSigs(profile, scopeKey);
-  const recentSet = new Set(recentList);
 
-  let candidates = pool.filter((item) => !recentSet.has(item.factKey));
-  if (candidates.length < 3) {
-    recentList.length = 0;
-    candidates = pool;
-  }
-
-  const chosen = shuffle(candidates).slice(0, 3);
+  // LRU-aware selection: never wipes recentList all at once, so last session's warm-ups can't immediately repeat
+  const chosen = pickFreshFromPool(pool, (item) => item.factKey, recentList, new Set(), 3);
   recordRecentPuzzleSigs(
     profile,
     scopeKey,
     chosen.map((c) => c.factKey),
-    Math.min(18, Math.max(9, pool.length - 4))
+    Math.min(28, Math.max(9, pool.length - 4))
   );
 
   return chosen.map((p) => ({ ...p, phase: 'warmup' }));
@@ -309,7 +338,7 @@ function buildFactPool(tier, subStage = 1) {
  * IES Rec. 6 Accuracy-Before-Speed Queue Builder:
  * - If sprintEligible (tier >= 2, !calmMode, and >= 10 verified facts in this pool):
  *   draws STRICTLY from verified accurate facts (prioritizing multi-day dueDay retention checks)
- *   interspersed with at most 2 freshly warmed-up facts.
+ *   with zero back-to-back repeats across shuffle boundaries.
  * - Otherwise (Untimed Mastery mode):
  *   prioritizes overdue Box 1-2 tricky facts + unverified pool facts so the child calmly verifies
  *   them untimed and earns them into their verified Sprint Deck!
@@ -318,6 +347,7 @@ function selectFluencyQueue(tier, profile, warmups = [], subStage = 1, count = 6
   const pool = buildFactPool(tier, subStage);
   const byKey = new Map(pool.map((f) => [f.factKey, f]));
   const warmupKeys = new Set(warmups.map((w) => w.factKey));
+  const warmupCanon = new Set(warmups.map(canonicalFactKey));
   const todayKey = getTodayKey();
   const verifiedSet = getVerifiedFactKeys(profile);
 
@@ -327,24 +357,20 @@ function selectFluencyQueue(tier, profile, warmups = [], subStage = 1, count = 6
     !(profile && profile.calmMode) &&
     verifiedInPool.length >= SPRINT_UNLOCK_MIN_VERIFIED;
 
-  const scopeKey = `${profile?.id || 'anon'}:${tier}`;
-  const recent = getRecentSet(recentFluencyMap, scopeKey);
+  const memScopeKey = `${profile?.id || 'anon'}:${tier}`;
+  const recent = getRecentSet(recentFluencyMap, memScopeKey);
+  const persistedScopeKey = `fact-fluency:${tier}`;
+  const persistedRecent = new Set(getRecentPuzzleSigs(profile, persistedScopeKey));
 
   if (sprintEligible) {
-    // STRICT IES REC. 6: Only verified accurate facts (+ at most 2 warm-ups solved right before!) enter timed sprint
+    // STRICT IES REC. 6: Only verified accurate facts enter timed sprint; preserve dueVerified priority at front!
     const dueVerified = getDueFacts(profile, todayKey, 12)
       .filter((d) => verifiedSet.has(d.key) && byKey.has(d.key))
       .map((d) => byKey.get(d.key));
     const dueKeys = new Set(dueVerified.map((x) => x.factKey));
-    const otherVerified = shuffle(verifiedInPool.filter((f) => !dueKeys.has(f.factKey)));
-    const base = [...dueVerified, ...otherVerified];
-    // Repeat verified deck cleanly so a fast solver never runs out during 60 seconds
-    const queue = [];
-    while (queue.length < count && base.length > 0) {
-      queue.push(...shuffle(base));
-    }
+    const otherVerified = verifiedInPool.filter((f) => !dueKeys.has(f.factKey));
     return {
-      queue: queue.slice(0, count),
+      queue: buildNoBackToBackSprintQueue(dueVerified, otherVerified, count),
       useTimedSprint: true,
       verifiedCount: verifiedInPool.length,
     };
@@ -364,15 +390,40 @@ function selectFluencyQueue(tier, profile, warmups = [], subStage = 1, count = 6
     }
   }
 
+  const isRecentFluency = (fk) => recent.has(fk) || persistedRecent.has(fk);
   const unverifiedFresh = shuffle(
     pool.filter(
-      (f) => !usedKeys.has(f.factKey) && !warmupKeys.has(f.factKey) && !verifiedSet.has(f.factKey) && !recent.has(f.factKey)
+      (f) =>
+        !usedKeys.has(f.factKey) &&
+        !warmupKeys.has(f.factKey) &&
+        !warmupCanon.has(canonicalFactKey(f)) &&
+        !verifiedSet.has(f.factKey) &&
+        !isRecentFluency(f.factKey)
     )
   );
+  const unverifiedFreshSet = new Set(unverifiedFresh.map((f) => f.factKey));
+  // Deprioritize commutative twins of warm-ups & recently seen facts behind non-recent facts
   const restFresh = shuffle(
-    pool.filter((f) => !usedKeys.has(f.factKey) && !warmupKeys.has(f.factKey) && !unverifiedFresh.includes(f))
+    pool.filter(
+      (f) =>
+        !usedKeys.has(f.factKey) &&
+        !warmupKeys.has(f.factKey) &&
+        !unverifiedFreshSet.has(f.factKey) &&
+        !warmupCanon.has(canonicalFactKey(f)) &&
+        !isRecentFluency(f.factKey)
+    )
   );
-  const combined = [...unverifiedFresh, ...restFresh];
+  const restFreshSet = new Set(restFresh.map((f) => f.factKey));
+  const tailRest = shuffle(
+    pool.filter(
+      (f) =>
+        !usedKeys.has(f.factKey) &&
+        !warmupKeys.has(f.factKey) &&
+        !unverifiedFreshSet.has(f.factKey) &&
+        !restFreshSet.has(f.factKey)
+    )
+  );
+  const combined = [...unverifiedFresh, ...restFresh, ...tailRest];
   const queue = combined.slice(0, Math.max(0, count - trickyItems.length));
 
   const spacedSlots = [1, 3, 5, 7];
@@ -380,6 +431,15 @@ function selectFluencyQueue(tier, profile, warmups = [], subStage = 1, count = 6
     const pos = Math.min(queue.length, spacedSlots[idx] ?? queue.length);
     queue.splice(pos, 0, item);
   });
+
+  // Persist the front untimed mastery batch so back-to-back or abandoned reloads don't repeat the same facts
+  const masteryLen = tier === 1 ? 6 : 8;
+  recordRecentPuzzleSigs(
+    profile,
+    persistedScopeKey,
+    queue.slice(0, masteryLen).map((f) => f.factKey),
+    24
+  );
 
   return {
     queue,
@@ -629,11 +689,13 @@ export function renderRound(container, round, callbacks) {
           verifiedNow = vInPool.length;
           if (vInPool.length >= SPRINT_UNLOCK_MIN_VERIFIED && !dynamicUseTimedSprint) {
             dynamicUseTimedSprint = true;
-            round.fluencyQueue = [];
-            while (round.fluencyQueue.length < 60) {
-              round.fluencyQueue.push(...shuffle(vInPool));
-            }
-            round.fluencyQueue = round.fluencyQueue.slice(0, 60);
+            const byKey = new Map(pool.map((f) => [f.factKey, f]));
+            const dueVerified = getDueFacts(callbacks.profile, getTodayKey(), 12)
+              .filter((d) => vKeys.has(d.key) && byKey.has(d.key))
+              .map((d) => byKey.get(d.key));
+            const dueKeys = new Set(dueVerified.map((x) => x.factKey));
+            const otherVerified = vInPool.filter((f) => !dueKeys.has(f.factKey));
+            round.fluencyQueue = buildNoBackToBackSprintQueue(dueVerified, otherVerified, 60);
           }
         }
         renderTransition();

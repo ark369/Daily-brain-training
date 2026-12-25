@@ -15,6 +15,7 @@ import {
   recordWordAttempt,
   getRecentPuzzleSigs,
   recordRecentPuzzleSigs,
+  pickFreshFromPool,
   getTodayKey,
   getDueTransferRoots,
   markRootTransferred,
@@ -314,7 +315,7 @@ const TIER2_INFERENCE = [
       'The power in the house had never flickered, because the kitchen microwave clock still showed 6:05.',
       'When Elena opened the back cover, she saw the single AA battery had rusted flat.',
     ],
-    2,
+    1,
     'Which clue rules out a whole-house power outage?',
     'The microwave clock kept running',
     ['The wall clock was wooden', 'It chimed cleanly at noon', 'Dinner started at 6:05'],
@@ -738,6 +739,9 @@ export function generateSession(tier = 1, profile = null, skill = null, todayKey
   const clozeBank = tier === 1 ? TIER1_STORIES : tier === 2 ? TIER2_STORIES : tier === 3 ? TIER3_STORIES : TIER4_STORIES;
   const infBank = tier === 2 ? TIER2_INFERENCE : tier === 3 ? TIER3_INFERENCE : tier === 4 ? TIER4_INFERENCE : [];
   const scopeKey = `story-detective:${tier}`;
+  const infScopeKey = `story-detective-inf:${tier}`;
+  const recentCloze = getRecentPuzzleSigs(profile, scopeKey);
+  const recentInf = getRecentPuzzleSigs(profile, infScopeKey);
   const isRescue = Boolean(skill?.isRescue);
   const transferMatch = pickRootTransferStory(tier, profile, todayKey);
   let chosen = [];
@@ -749,16 +753,16 @@ export function generateSession(tier = 1, profile = null, skill = null, todayKey
     let pickedInf;
     let pickedCloze;
     if (profile) {
-      pickedInf = selectSpacedWords(infBank, profile, infCount, (it) => `sd:${it.id}`, todayKey);
-      pickedCloze = selectSpacedWords(clozeBank, profile, clozeCount, (it) => `sd:${it.id}`, todayKey);
+      pickedInf = selectSpacedWords(infBank, profile, infCount, (it) => `sd:${it.id}`, todayKey, recentInf);
+      pickedCloze = selectSpacedWords(clozeBank, profile, clozeCount, (it) => `sd:${it.id}`, todayKey, recentCloze);
     } else {
-      const recent = getRecentPuzzleSigs(null, scopeKey);
-      const freshInf = infBank.filter((it) => !recent.includes(it.id));
-      const freshCloze = clozeBank.filter((it) => !recent.includes(it.id));
-      pickedInf = shuffle(freshInf.length >= infCount ? freshInf : infBank).slice(0, infCount);
-      pickedCloze = shuffle(freshCloze.length >= clozeCount ? freshCloze : clozeBank).slice(0, clozeCount);
-      recordRecentPuzzleSigs(null, scopeKey, [...pickedInf, ...pickedCloze].map((it) => it.id), 24);
+      pickedInf = pickFreshFromPool(infBank, (it) => it.id, recentInf, new Set(), infCount);
+      pickedCloze = pickFreshFromPool(clozeBank, (it) => it.id, recentCloze, new Set(), clozeCount);
     }
+    // Separate scopes prevent the 10-case inference bank from overflowing a shared 24-slot buffer
+    recordRecentPuzzleSigs(profile, infScopeKey, pickedInf.map((it) => it.id), 8);
+    recordRecentPuzzleSigs(profile, scopeKey, pickedCloze.map((it) => it.id), 22);
+
     if (transferMatch) {
       pickedCloze.unshift({
         ...transferMatch.story,
@@ -776,14 +780,11 @@ export function generateSession(tier = 1, profile = null, skill = null, todayKey
     }
   } else {
     if (profile) {
-      chosen = selectSpacedWords(clozeBank, profile, 5, (it) => `sd:${it.id}`, todayKey);
+      chosen = selectSpacedWords(clozeBank, profile, 5, (it) => `sd:${it.id}`, todayKey, recentCloze);
     } else {
-      const recent = getRecentPuzzleSigs(null, scopeKey);
-      const fresh = clozeBank.filter((it) => !recent.includes(it.id));
-      const pool = fresh.length >= 5 ? fresh : clozeBank;
-      chosen = shuffle(pool).slice(0, 5);
-      recordRecentPuzzleSigs(null, scopeKey, chosen.map((it) => it.id), 20);
+      chosen = pickFreshFromPool(clozeBank, (it) => it.id, recentCloze, new Set(), 5);
     }
+    recordRecentPuzzleSigs(profile, scopeKey, chosen.map((it) => it.id), 20);
   }
 
   return chosen.map((item) => {
@@ -797,6 +798,7 @@ export function generateSession(tier = 1, profile = null, skill = null, todayKey
       tier,
       sessionDay: todayKey,
       wordKey: `sd:${item.id}`,
+      signature: item.id,
       shuffledOptions,
       prompt: isInf
         ? 'Solve the case from the clues!'

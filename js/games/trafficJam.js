@@ -9,7 +9,12 @@
  */
 
 import { randInt, pickOne, shuffle, shouldIgnoreKeyEvent } from './utils.js';
-import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+import {
+  getRecentPuzzleSigs,
+  recordRecentPuzzleSigs,
+  pickFreshFromPool,
+  getRecentRecencyRank,
+} from '../storage.js';
 
 export const meta = {
   id: 'traffic-jam',
@@ -327,6 +332,8 @@ function materializeDeepBoard(entry, tier, mirror = false) {
   const exitRow = vehicles[0].fixed;
   return {
     kind: 'traffic-jam',
+    subkind: `rush-t${tier}`,
+    baseId: entry.id,
     tier,
     size: 6,
     exitRow,
@@ -344,7 +351,13 @@ function materializeDeepBoard(entry, tier, mirror = false) {
  * Tier 1–2: Live procedural Reverse-BFS generator (< 3ms per puzzle!).
  * Tier 3–4: Instant selection from 84 BFS-verified deep 6×6 boards (42 base × 2 vertical mirrors).
  */
-function makeTrafficRound(tier, excludeSigs = new Set(), skill = null) {
+function makeTrafficRound(
+  tier,
+  excludeSigs = new Set(),
+  skill = null,
+  recentSigs = [],
+  excludeBaseIds = new Set()
+) {
   const subStage = skill?.subStage || 1;
   const isRescue = Boolean(skill?.isRescue);
 
@@ -355,24 +368,30 @@ function makeTrafficRound(tier, excludeSigs = new Set(), skill = null) {
       expanded.push({ entry, mirror: false, sig: `tj${tier}:${entry.id}:n` });
       expanded.push({ entry, mirror: true, sig: `tj${tier}:${entry.id}:m` });
     }
-    const fresh = expanded.filter((item) => !excludeSigs.has(item.sig));
-    const pool = fresh.length > 0 ? fresh : expanded;
-    let banded = pool;
+    // Filter by subStage/rescue difficulty band FIRST so a saturated recent buffer never pushes rescue learners into harder bands
+    let banded = expanded;
     if (tier === 3) {
       banded = isRescue || subStage === 1
-        ? pool.filter((item) => item.entry.minMoves <= 8)
+        ? expanded.filter((item) => item.entry.minMoves <= 8)
         : subStage >= 3
-          ? pool.filter((item) => item.entry.minMoves >= 9)
-          : pool;
+          ? expanded.filter((item) => item.entry.minMoves >= 9)
+          : expanded;
     } else if (tier === 4) {
       banded = isRescue || subStage === 1
-        ? pool.filter((item) => item.entry.minMoves <= 12)
+        ? expanded.filter((item) => item.entry.minMoves <= 12)
         : subStage >= 3
-          ? pool.filter((item) => item.entry.minMoves >= 13)
-          : pool;
+          ? expanded.filter((item) => item.entry.minMoves >= 13)
+          : expanded;
     }
-    const chosen = pickOne(banded.length > 0 ? banded : pool);
-    return materializeDeepBoard(chosen.entry, tier, chosen.mirror);
+    const bandPool = banded.length > 0 ? banded : expanded;
+    // Block mirror pairs (:n and :m of the same base board) from appearing in the same session
+    const noMirrorDup = bandPool.filter((item) => !excludeBaseIds.has(item.entry.id));
+    const eligible = noMirrorDup.length > 0 ? noMirrorDup : bandPool;
+    const picked =
+      pickFreshFromPool(eligible, (item) => item.sig, recentSigs, excludeSigs, 1)[0] ||
+      pickFreshFromPool(expanded, (item) => item.sig, recentSigs, excludeSigs, 1)[0] ||
+      pickOne(expanded);
+    return materializeDeepBoard(picked.entry, tier, picked.mirror);
   }
 
   const cfg = {
@@ -566,7 +585,8 @@ function makeTrafficRound(tier, excludeSigs = new Set(), skill = null) {
       const candPos = Array.from(qPos.subarray(cand.off, cand.off + nCars));
       const check = solveTrafficJam(size, vehicles, candPos, 4000, cfg.maxMoves);
       if (check.solvable && check.minMoves >= cfg.minMoves && check.minMoves <= cfg.maxMoves) {
-        const sig = `tj${tier}:${size}:${vehicles.map((v, i) => `${v.dir}${v.len}@${v.fixed},${candPos[i]}`).join('|')}`;
+        const canonicalCars = vehicles.map((v, i) => `${v.dir}${v.len}@${v.fixed},${candPos[i]}`).sort().join('|');
+        const sig = `tj${tier}:${size}:${canonicalCars}`;
         return {
           kind: 'traffic-jam',
           subkind: `rush-t${tier}`,
@@ -634,24 +654,34 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `traffic-jam:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
   const sessionSigs = new Set();
+  const sessionBaseIds = new Set();
   const rounds = [];
 
   for (let i = 0; i < 3; i++) {
-    const exclude = new Set([...recentSigs, ...sessionSigs]);
-    let chosen = null;
-    let fallback = null;
-    for (let a = 0; a < 10; a++) {
-      const cand = makeTrafficRound(tier, exclude, skill);
-      if (!sessionSigs.has(cand.signature)) {
-        fallback = cand;
-        if (!recentSigs.includes(cand.signature)) {
+    let r;
+    if (tier >= 3) {
+      r = makeTrafficRound(tier, sessionSigs, skill, recentSigs, sessionBaseIds);
+    } else {
+      let chosen = null;
+      let bestFallback = null;
+      let bestFallbackRank = Infinity;
+      for (let a = 0; a < 12; a++) {
+        const cand = makeTrafficRound(tier, sessionSigs, skill, recentSigs, sessionBaseIds);
+        if (sessionSigs.has(cand.signature)) continue;
+        const rank = getRecentRecencyRank(recentSigs, cand.signature);
+        if (rank === -1) {
           chosen = cand;
           break;
         }
+        if (rank < bestFallbackRank) {
+          bestFallbackRank = rank;
+          bestFallback = cand;
+        }
       }
+      r = chosen || bestFallback || makeTrafficRound(tier, sessionSigs, skill, recentSigs, sessionBaseIds);
     }
-    const r = chosen || fallback || makeTrafficRound(tier, sessionSigs, skill);
     sessionSigs.add(r.signature);
+    if (r.baseId) sessionBaseIds.add(r.baseId);
     rounds.push(r);
   }
 

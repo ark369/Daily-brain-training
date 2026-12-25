@@ -10,7 +10,14 @@
 import { shuffle } from './utils.js';
 import { speakText } from '../audio.js';
 import { UI_ICONS } from '../avatars.js';
-import { selectSpacedWords, recordWordAttempt, getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+import {
+  selectSpacedWords,
+  recordWordAttempt,
+  getTodayKey,
+  getRecentPuzzleSigs,
+  recordRecentPuzzleSigs,
+  pickFreshFromPool,
+} from '../storage.js';
 
 export const meta = {
   id: 'word-builder',
@@ -385,40 +392,42 @@ const NOVEL_TRANSFER_BANK = [
   mTransfer('tr4-nym', 4, ['nym', 'centric', 'gress', 'cede', 'vent', 'fer', 'voke'], 'nym/centr', 'polycentric', 'Rather than one downtown hub, the sprawling metro area grew into a polycentric network.', 'Having many distinct centers instead of just one', ['Placing the Sun at the center', 'Using a false author name', 'Stepping backward from a goal'], 'Break it down: poly (many) + centr (center)!'),
 ];
 
-function pickMatchingTransferRound(tier, coreItems, profile = null) {
+function pickMatchingTransferRound(tier, coreItems, profile = null, recentSigs = []) {
   const candidates = NOVEL_TRANSFER_BANK.filter((tr) => tr.tier === tier);
   if (candidates.length === 0) return null;
 
   // Prefer a transfer word whose root/affix directly matches one of the items practiced in Rounds 1–4!
+  const normalizeMorpheme = (s) => String(s || '').trim().toLowerCase().replace(/^-|-$/g, '');
   const practicedTokens = new Set();
   for (const it of coreItems) {
-    if (it.answer) practicedTokens.add(String(it.answer).toLowerCase());
+    if (it.answer) practicedTokens.add(normalizeMorpheme(it.answer));
     if (Array.isArray(it.parts)) {
       it.parts.forEach((p) => {
-        if (p !== '?') practicedTokens.add(String(p).toLowerCase());
+        if (p && p !== '?') practicedTokens.add(normalizeMorpheme(p));
       });
     }
   }
 
   const matched = candidates.filter((tr) =>
-    tr.matchKeys.some((k) => {
-      const kl = k.toLowerCase();
-      for (const tok of practicedTokens) {
-        if (tok === kl || tok.includes(kl) || kl.includes(tok)) return true;
-      }
-      return false;
-    })
+    tr.matchKeys.some((k) => practicedTokens.has(normalizeMorpheme(k)))
   );
 
+  const recentSet = new Set(recentSigs);
   if (profile) {
     const wh = profile.wordHistory || {};
-    const unseenMatched = matched.filter((tr) => !wh[`wb:${tr.id}`]);
+    const unseenMatched = matched.filter((tr) => !wh[`wb:${tr.id}`] && !recentSet.has(tr.id));
     if (unseenMatched.length > 0) return shuffle(unseenMatched)[0];
+    // Prefer an unseen transfer item over repeating a recently seen matched transfer item
+    const unseenAny = candidates.filter((tr) => !wh[`wb:${tr.id}`] && !recentSet.has(tr.id));
+    if (unseenAny.length > 0) return shuffle(unseenAny)[0];
     const pool = matched.length > 0 ? matched : candidates;
-    return selectSpacedWords(pool, profile, 1, (tr) => `wb:${tr.id}`)[0] || pool[0];
+    return selectSpacedWords(pool, profile, 1, (tr) => `wb:${tr.id}`, getTodayKey(), recentSigs)[0] || pool[0];
   }
 
-  return shuffle(matched.length > 0 ? matched : candidates)[0];
+  const freshMatched = pickFreshFromPool(matched, (tr) => tr.id, recentSigs, new Set(), 1);
+  if (freshMatched.length > 0 && !recentSet.has(freshMatched[0].id)) return freshMatched[0];
+  const freshAny = pickFreshFromPool(candidates, (tr) => tr.id, recentSigs, new Set(), 1);
+  return freshAny[0] || freshMatched[0] || candidates[0];
 }
 
 function buildPromptForItem(item, tier) {
@@ -519,25 +528,52 @@ export function extractRootFamily(item, tier = item?.tier || 1) {
 export function generateSession(tier = 1, profile = null, skill = null) {
   const bank = tier === 1 ? TIER1_BANK : tier === 2 ? TIER2_BANK : tier === 3 ? TIER3_BANK : TIER4_BANK;
   const scopeKey = `word-builder:${tier}`;
+  const recent = getRecentPuzzleSigs(profile, scopeKey);
   const coreCount = tier >= 2 ? 4 : 5;
+  const todayKey = getTodayKey();
   let chosen;
 
   if (profile) {
-    chosen = selectSpacedWords(bank, profile, coreCount, (it) => `wb:${it.id}`);
+    chosen = selectSpacedWords(bank, profile, coreCount, (it) => `wb:${it.id}`, todayKey, recent);
   } else {
-    const recent = getRecentPuzzleSigs(null, scopeKey);
-    const fresh = bank.filter((it) => !recent.includes(it.id));
-    const pool = fresh.length >= coreCount ? fresh : bank;
-    chosen = shuffle(pool).slice(0, coreCount);
-    recordRecentPuzzleSigs(null, scopeKey, chosen.map((it) => it.id), 25);
+    chosen = pickFreshFromPool(bank, (it) => it.id, recent, new Set(), coreCount);
+  }
+
+  // Prevent same-session target-word collisions on Tier 1 (e.g. CVC "cat" + Rhyme "cat")
+  if (tier === 1) {
+    const getConcept = (it) => String(it.fullWord || it.baseWord || it.id).toLowerCase();
+    const seenConcepts = new Set();
+    const chosenIds = new Set(chosen.map((it) => it.id));
+    for (let i = 0; i < chosen.length; i++) {
+      const c = getConcept(chosen[i]);
+      if (seenConcepts.has(c)) {
+        const alt = pickFreshFromPool(
+          bank.filter((b) => !chosenIds.has(b.id) && !seenConcepts.has(getConcept(b))),
+          (b) => b.id,
+          recent,
+          chosenIds,
+          1
+        )[0];
+        if (alt) {
+          chosenIds.delete(chosen[i].id);
+          chosen[i] = alt;
+          chosenIds.add(alt.id);
+          seenConcepts.add(getConcept(alt));
+          continue;
+        }
+      }
+      seenConcepts.add(c);
+    }
   }
 
   // Tiers 2–4: append 1 Novel Word Transfer Round testing an unseen word built from a root/affix just practiced!
   const items = chosen.slice();
   if (tier >= 2) {
-    const transferItem = pickMatchingTransferRound(tier, chosen, profile);
+    const transferItem = pickMatchingTransferRound(tier, chosen, profile, recent);
     if (transferItem) items.push(transferItem);
   }
+
+  recordRecentPuzzleSigs(profile, scopeKey, items.map((it) => it.id), 25);
 
   return items.map((item) => {
     const shuffledOptions = shuffle(item.options);
@@ -548,6 +584,7 @@ export function generateSession(tier = 1, profile = null, skill = null) {
       ...item,
       tier,
       wordKey,
+      signature: item.id,
       rootFamily,
       subkind: isTransfer ? 'novel-transfer' : item.kind,
       shuffledOptions,

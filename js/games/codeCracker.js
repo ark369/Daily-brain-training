@@ -9,7 +9,7 @@
  */
 
 import { pickOne, shuffle, shouldIgnoreKeyEvent } from './utils.js';
-import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+import { getRecentPuzzleSigs, recordRecentPuzzleSigs, getRecentRecencyRank } from '../storage.js';
 
 export const meta = {
   id: 'code-cracker',
@@ -180,17 +180,21 @@ function makeCodeRound(tier, skill = null) {
   if (!cfg.allowDuplicates) {
     secret = shuffle(paletteIds).slice(0, cfg.slots);
   } else {
-    // Tier 4: ensure ~60% of codes actually use at least 1 repeated icon so duplicates truly matter!
+    // Tier 4: ~65% codes with at least 1 repeated icon (2–3 unique), ~35% all-unique
     const wantDup = Math.random() < 0.65;
-    for (let guard = 0; guard < 20; guard++) {
-      const cand = Array.from({ length: cfg.slots }, () => pickOne(paletteIds));
-      const uniqueCount = new Set(cand).size;
-      if (!wantDup || (uniqueCount >= 2 && uniqueCount <= 3)) {
-        secret = cand;
-        break;
+    if (!wantDup) {
+      secret = shuffle(paletteIds).slice(0, cfg.slots);
+    } else {
+      for (let guard = 0; guard < 20; guard++) {
+        const cand = Array.from({ length: cfg.slots }, () => pickOne(paletteIds));
+        const uniqueCount = new Set(cand).size;
+        if (uniqueCount >= 2 && uniqueCount <= 3) {
+          secret = cand;
+          break;
+        }
       }
+      if (!secret) secret = Array.from({ length: cfg.slots }, () => pickOne(paletteIds));
     }
-    if (!secret) secret = Array.from({ length: cfg.slots }, () => pickOne(paletteIds));
   }
 
   const totalSpace = cfg.allowDuplicates
@@ -250,23 +254,29 @@ export function generateSession(tier = 1, profile = null, skill = null) {
 
   for (let i = 0; i < roundCount; i++) {
     let chosen = null;
-    let fallback = null;
-    for (let a = 0; a < 20; a++) {
+    let bestFallback = null;
+    let bestFallbackRank = Infinity;
+    for (let a = 0; a < 28; a++) {
       const cand = makeCodeRound(tier, skill);
-      if (!sessionSigs.has(cand.signature)) {
-        fallback = cand;
-        if (!recentSigs.includes(cand.signature)) {
-          chosen = cand;
-          break;
-        }
+      if (sessionSigs.has(cand.signature)) continue;
+      const rank = getRecentRecencyRank(recentSigs, cand.signature);
+      if (rank === -1) {
+        chosen = cand;
+        break;
+      }
+      if (rank < bestFallbackRank) {
+        bestFallbackRank = rank;
+        bestFallback = cand;
       }
     }
-    const r = chosen || fallback || makeCodeRound(tier, skill);
+    const r = chosen || bestFallback || makeCodeRound(tier, skill);
     sessionSigs.add(r.signature);
     rounds.push(r);
   }
 
-  recordRecentPuzzleSigs(profile, scopeKey, Array.from(sessionSigs), 28);
+  // Keep T1 buffer strictly smaller than the 24-code T1 space so eviction never stalls
+  const maxLen = Number(tier) === 1 ? 18 : 28;
+  recordRecentPuzzleSigs(profile, scopeKey, Array.from(sessionSigs), maxLen);
   return rounds;
 }
 

@@ -9,7 +9,14 @@
 
 import { shuffle } from './utils.js';
 import { speakText, playCorrect, playSwitch } from '../audio.js';
-import { selectSpacedWords, recordWordAttempt, getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+import {
+  selectSpacedWords,
+  recordWordAttempt,
+  getTodayKey,
+  getRecentPuzzleSigs,
+  recordRecentPuzzleSigs,
+  pickFreshFromPool,
+} from '../storage.js';
 
 export const meta = {
   id: 'word-groups',
@@ -742,28 +749,30 @@ export const ALL_WORD_GROUP_BANKS = {
   4: TIER4_BOARDS,
 };
 
-function pickTwoBoardsForTier(tier, recentSigs, profile = null, skill = null) {
+function pickTwoBoardsForTier(tier, recentSigs, profile = null, skill = null, todayKey = getTodayKey()) {
   const bank = ALL_WORD_GROUP_BANKS[tier] || TIER4_BOARDS;
   const subStage = skill?.subStage || 1;
   const isRescue = Boolean(skill?.isRescue);
+  const recentSet = new Set(recentSigs);
 
   const pickFrom = (subset, excludeId = null) => {
+    const excludeSet = excludeId ? new Set([excludeId]) : new Set();
     const allowed = subset.filter((b) => b.id !== excludeId);
-    const fresh = allowed.filter((b) => !recentSigs.includes(b.id));
+    const fresh = allowed.filter((b) => !recentSet.has(b.id));
     if (profile && allowed.length > 0) {
       const wh = profile.wordHistory || {};
+      // Only resurface Box-1 boards once their +1d spaced dueDay has arrived and they were not just dealt
       const dueOverdue = allowed.filter((b) => {
         const rec = wh[`wg:${b.id}`];
-        return rec && rec.box <= 1;
+        return rec && rec.box <= 1 && rec.dueDay && rec.dueDay <= todayKey && !recentSet.has(b.id);
       });
       if (dueOverdue.length > 0) {
-        return selectSpacedWords(dueOverdue, profile, 1, (b) => `wg:${b.id}`)[0] || dueOverdue[0];
+        return selectSpacedWords(dueOverdue, profile, 1, (b) => `wg:${b.id}`, todayKey, recentSigs)[0] || dueOverdue[0];
       }
       const pool = fresh.length > 0 ? fresh : allowed;
-      return selectSpacedWords(pool, profile, 1, (b) => `wg:${b.id}`)[0] || pool[0];
+      return selectSpacedWords(pool, profile, 1, (b) => `wg:${b.id}`, todayKey, recentSigs)[0] || pool[0];
     }
-    const pool = fresh.length > 0 ? fresh : allowed;
-    return shuffle(pool)[0] || subset[0];
+    return pickFreshFromPool(allowed, (b) => b.id, recentSigs, excludeSet, 1)[0] || subset[0];
   };
 
   if (tier === 1) {
@@ -793,10 +802,10 @@ function pickTwoBoardsForTier(tier, recentSigs, profile = null, skill = null) {
   return [b1, b2];
 }
 
-export function generateSession(tier = 1, profile = null, skill = null) {
+export function generateSession(tier = 1, profile = null, skill = null, todayKey = getTodayKey()) {
   const scopeKey = `word-groups:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
-  const picked = pickTwoBoardsForTier(tier, recentSigs, profile, skill);
+  const picked = pickTwoBoardsForTier(tier, recentSigs, profile, skill, todayKey);
 
   recordRecentPuzzleSigs(
     profile,

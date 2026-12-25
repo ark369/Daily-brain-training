@@ -10,7 +10,7 @@
 
 import { randInt, pickOne } from './utils.js';
 import { speakText } from '../audio.js';
-import { getRecentPuzzleSigs, recordRecentPuzzleSigs, getGameStage } from '../storage.js';
+import { getRecentPuzzleSigs, recordRecentPuzzleSigs, getRecentRecencyRank, getGameStage } from '../storage.js';
 
 export const meta = {
   id: 'number-line',
@@ -418,23 +418,34 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
   const stage = skill?.isRescue ? 1 : (skill?.subStage || getGameStage(profile, meta.id));
   const sessionSigs = new Set();
+  const sessionTargetKeys = new Set();
   const rounds = [];
+
+  const getTargetKey = (r) => `${r.min ?? 0}:${r.max}:${Number(r.target).toFixed(4)}`;
 
   for (let idx = 0; idx < 5; idx++) {
     let chosen = null;
-    let fallback = null;
-    for (let attempt = 0; attempt < 24; attempt++) {
+    let bestFallback = null;
+    let bestFallbackRank = Infinity;
+    for (let attempt = 0; attempt < 30; attempt++) {
       const cand = makeRoundForTier(tier, idx, stage);
-      if (!sessionSigs.has(cand.signature)) {
-        fallback = cand;
-        if (!recentSigs.includes(cand.signature)) {
-          chosen = cand;
-          break;
-        }
+      if (sessionSigs.has(cand.signature)) continue;
+      const tKey = getTargetKey(cand);
+      const valClash = sessionTargetKeys.has(tKey);
+      const rank = getRecentRecencyRank(recentSigs, cand.signature);
+      if (rank === -1 && !valClash) {
+        chosen = cand;
+        break;
+      }
+      const effRank = (rank === -1 ? -1 : rank) + (valClash ? 100 : 0);
+      if (effRank < bestFallbackRank) {
+        bestFallbackRank = effRank;
+        bestFallback = cand;
       }
     }
-    const r = chosen || fallback || makeRoundForTier(tier, idx, stage);
+    const r = chosen || bestFallback || makeRoundForTier(tier, idx, stage);
     sessionSigs.add(r.signature);
+    sessionTargetKeys.add(getTargetKey(r));
     rounds.push(r);
   }
 

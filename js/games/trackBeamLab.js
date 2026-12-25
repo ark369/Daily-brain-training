@@ -8,7 +8,7 @@
  */
 
 import { randInt, pickOne, shuffle } from './utils.js';
-import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+import { getRecentPuzzleSigs, recordRecentPuzzleSigs, getRecentRecencyRank } from '../storage.js';
 
 export const meta = {
   id: 'track-beam-lab',
@@ -649,18 +649,22 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   for (let i = 0; i < count; i++) {
     const maker = tier <= 2 ? () => makeTrackRound(tier) : () => makeBeamRound(tier);
     let chosen = null;
-    let fallback = null;
-    for (let a = 0; a < 20; a++) {
+    let bestFallback = null;
+    let bestFallbackRank = Infinity;
+    for (let a = 0; a < 24; a++) {
       const cand = maker();
-      if (!sessionSigs.has(cand.signature)) {
-        fallback = cand;
-        if (!recentSigs.includes(cand.signature)) {
-          chosen = cand;
-          break;
-        }
+      if (sessionSigs.has(cand.signature)) continue;
+      const rank = getRecentRecencyRank(recentSigs, cand.signature);
+      if (rank === -1) {
+        chosen = cand;
+        break;
+      }
+      if (rank < bestFallbackRank) {
+        bestFallbackRank = rank;
+        bestFallback = cand;
       }
     }
-    const r = { ...(chosen || fallback || maker()) };
+    const r = { ...(chosen || bestFallback || maker()) };
     // Faded scaffolding: Tiers 1–2 & Tier 3 Puzzle 1 (or rescue) stay always-live;
     // Tier 3 Puzzles 2–4 and Tier 4 fade to Predict & Fire so kids mentally trace 45° reflections!
     if (r.kind === 'beam') {

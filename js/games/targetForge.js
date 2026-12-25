@@ -9,7 +9,7 @@
  */
 
 import { randInt, pickOne, shuffle } from './utils.js';
-import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+import { getRecentPuzzleSigs, recordRecentPuzzleSigs, getRecentRecencyRank } from '../storage.js';
 
 export const meta = {
   id: 'target-forge',
@@ -35,10 +35,15 @@ function makeUniqueCards(required, totalCount, minV, maxV) {
   return shuffle(cards);
 }
 
+const BOND_PAIRS = [];
+for (let t = 6; t <= 14; t++) {
+  for (let a = 2; a <= Math.floor(t / 2); a++) {
+    BOND_PAIRS.push([a, t - a, t]);
+  }
+}
+
 function makeBondRound() {
-  const target = randInt(6, 14);
-  const a = randInt(2, Math.floor(target / 2));
-  const b = target - a;
+  const [a, b, target] = pickOne(BOND_PAIRS);
   const cards = makeUniqueCards([a, b], 5, 1, Math.max(9, target - 1));
   return {
     kind: 'two-card',
@@ -92,9 +97,15 @@ function makeAddSubRound() {
   };
 }
 
+const FACTOR_PAIRS = [];
+for (let a = 4; a <= 9; a++) {
+  for (let b = Math.max(5, a); b <= 9; b++) {
+    FACTOR_PAIRS.push([a, b]);
+  }
+}
+
 function makeFactorRound() {
-  const a = randInt(4, 9);
-  const b = randInt(5, 9);
+  const [a, b] = pickOne(FACTOR_PAIRS);
   const target = a * b;
   const cards = makeUniqueCards([a, b], 5, 3, 12);
   return {
@@ -104,7 +115,7 @@ function makeFactorRound() {
     target,
     cards,
     sampleSolution: `${a} × ${b} = ${target}`,
-    signature: `tf3:fac:${target}:${Math.min(a, b)}x${Math.max(a, b)}`,
+    signature: `tf3:fac:${target}:${a}x${b}`,
     prompt: `Multiply 2 cards to make ${target}!`,
     speakPrompt: `Factor forge! Pick two cards that multiply together to equal ${target}.`,
     strategyTip: `Test the cards one by one: which card divides evenly into ${target}?`,
@@ -124,7 +135,8 @@ function makeThreeCardRound(tier, preferredPattern = null) {
       let c = randInt(minC, 11);
       if (c === b || c === a) c = c < 11 ? c + 1 : minC;
       const target = q * c;
-      const largeDistractor = Math.max(18, a + pickOne([-6, 6, 8, -4]));
+      let largeDistractor = Math.max(18, a + pickOne([-6, 6, 8, -4]));
+      if (largeDistractor === a || largeDistractor === b || largeDistractor === c) largeDistractor += 3;
       const cards = makeUniqueCards([a, b, c, largeDistractor], 5, 3, 14);
       return {
         kind: 'three-card',
@@ -146,7 +158,10 @@ function makeThreeCardRound(tier, preferredPattern = null) {
       const a = b * q;
       const c = randInt(Math.max(20, 28 - q), 36);
       const target = q + c;
-      const midDistractor = randInt(16, 48);
+      let midDistractor = randInt(16, 48);
+      while (midDistractor === a || midDistractor === b || midDistractor === c) {
+        midDistractor = midDistractor < 48 ? midDistractor + 1 : 16;
+      }
       const cards = makeUniqueCards([a, b, c, midDistractor], 5, 3, 13);
       return {
         kind: 'three-card',
@@ -325,6 +340,7 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `target-forge:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
   const sessionSigs = new Set();
+  const sessionTargets = new Set();
   const subStage = skill?.subStage || 1;
   const isRescue = Boolean(skill?.isRescue);
 
@@ -346,20 +362,28 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   };
 
   let taggedSecondWay = false;
-  const rounds = (blueprints[tier] || blueprints[4]).map((fn, idx) => {
-    let fallback = null;
-    for (let a = 0; a < 24; a++) {
+  const rounds = (blueprints[tier] || blueprints[4]).map((fn) => {
+    let bestFallback = null;
+    let bestFallbackRank = Infinity;
+    for (let a = 0; a < 32; a++) {
       const cand = fn();
-      if (!sessionSigs.has(cand.signature)) {
-        fallback = cand;
-        if (!recentSigs.includes(cand.signature)) {
-          sessionSigs.add(cand.signature);
-          return cand;
-        }
+      if (sessionSigs.has(cand.signature)) continue;
+      const targetClash = sessionTargets.has(cand.target);
+      const rank = getRecentRecencyRank(recentSigs, cand.signature);
+      if (rank === -1 && !targetClash) {
+        sessionSigs.add(cand.signature);
+        sessionTargets.add(cand.target);
+        return cand;
+      }
+      const effRank = (rank === -1 ? -1 : rank) + (targetClash ? 100 : 0);
+      if (effRank < bestFallbackRank) {
+        bestFallbackRank = effRank;
+        bestFallback = cand;
       }
     }
-    const chosen = fallback || fn();
+    const chosen = bestFallback || fn();
     sessionSigs.add(chosen.signature);
+    sessionTargets.add(chosen.target);
     return chosen;
   }).map((r, idx) => {
     // On Tiers 2–4 (when not in rescue), tag 1 multi-solution puzzle as a "Forge a 2nd Way!" bonus challenge!

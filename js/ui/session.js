@@ -465,15 +465,37 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     if (extraIsomorphicAdded >= 1) return;
     extraIsomorphicAdded += 1;
     try {
+      const currentRound = rounds[roundIdx];
+      const currentSubkind = currentRound?.subkind || currentRound?.kind || null;
       const freshSkill = getEffectiveSkill(profile, gameMod.meta.id, gameMod.meta.pillar, todayKey);
+      // Snapshot recentPuzzles before probing so unplayed candidates from freshBatch don't evict real history
+      const prevRecent = profile?.recentPuzzles
+        ? Object.fromEntries(
+            Object.entries(profile.recentPuzzles).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v])
+          )
+        : null;
       const freshBatch = gameMod.generateSession(freshSkill.tier, profile, {
         ...freshSkill,
         isRescue: true,
       });
-      const existingSigs = new Set(rounds.map((r) => r.signature).filter(Boolean));
+      if (prevRecent && profile) {
+        profile.recentPuzzles = prevRecent;
+      }
+      const getRoundKey = (r) => r?.signature || r?.wordKey || r?.id || null;
+      const currentKey = getRoundKey(currentRound);
+      const existingKeys = new Set(rounds.map(getRoundKey).filter(Boolean));
+      const validBatch = freshBatch.filter((r) => r && r.kind !== 'fact-studio-flow');
+      const nonDupes = validBatch.filter((r) => {
+        const k = getRoundKey(r);
+        return !k || !existingKeys.has(k);
+      });
       const candidate =
-        freshBatch.find((r) => !r.signature || !existingSigs.has(r.signature)) || freshBatch[0];
-      if (candidate && candidate.kind !== 'fact-studio-flow') {
+        (currentSubkind && nonDupes.find((r) => (r.subkind || r.kind) === currentSubkind)) ||
+        nonDupes[0] ||
+        validBatch.find((r) => getRoundKey(r) !== currentKey) ||
+        validBatch[0] ||
+        null;
+      if (candidate) {
         rounds.push({ ...candidate, isIsomorphicFollowUp: true });
       }
     } catch {

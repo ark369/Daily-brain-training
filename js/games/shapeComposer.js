@@ -8,7 +8,12 @@
  */
 
 import { randInt, pickOne, shuffle, shouldIgnoreKeyEvent } from './utils.js';
-import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+import {
+  getRecentPuzzleSigs,
+  recordRecentPuzzleSigs,
+  getRecentRecencyRank,
+  compactHashSig,
+} from '../storage.js';
 
 export const meta = {
   id: 'shape-composer',
@@ -281,7 +286,8 @@ function makeTileFitRound(tier) {
       const trimmed = targetCells.map(([r, c]) => [r - minR, c - minC]);
       const boardRows = Math.max(...trimmed.map(([r]) => r)) + 1;
       const boardCols = Math.max(...trimmed.map(([, c]) => c)) + 1;
-      const sig = `fit:${boardRows}x${boardCols}:${trimmed.map(([r, c]) => `${r}${c}`).sort().join('-')}`;
+      const rawSig = `fit:${boardRows}x${boardCols}:${trimmed.map(([r, c]) => `${r}${c}`).sort().join('-')}`;
+      const sig = rawSig.length <= 56 ? rawSig : compactHashSig(`fit${boardRows}x${boardCols}`, rawSig);
 
       return {
         kind: 'tile-fit',
@@ -324,8 +330,14 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `shape-composer:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
   const sessionSigs = new Set();
+  const sessionNetNames = new Set();
   const subStage = skill?.subStage || 1;
   const isRescue = Boolean(skill?.isRescue);
+
+  const getNetName = (sig) =>
+    typeof sig === 'string' && (sig.startsWith('netv:') || sig.startsWith('neto:'))
+      ? sig.split(':')[1]
+      : null;
 
   const blueprints = {
     1: [
@@ -354,24 +366,34 @@ export function generateSession(tier = 1, profile = null, skill = null) {
       () => makeCubeNetValidRound(4),
       () => makeTileFitRound(4),
       () => makeCubeNetOppositeRound(4),
-      () => (subStage >= 2 ? makeCubeNetValidRound(4) : makeTileFitRound(4)),
+      () => (subStage >= 2 && !isRescue ? makeCubeNetValidRound(4) : makeTileFitRound(4)),
     ],
   };
 
   const rounds = (blueprints[tier] || blueprints[4]).map((fn) => {
-    let fallback = null;
-    for (let a = 0; a < 22; a++) {
+    let bestFallback = null;
+    let bestFallbackRank = Infinity;
+    for (let a = 0; a < 28; a++) {
       const cand = fn();
-      if (!sessionSigs.has(cand.signature)) {
-        fallback = cand;
-        if (!recentSigs.includes(cand.signature)) {
-          sessionSigs.add(cand.signature);
-          return cand;
-        }
+      if (sessionSigs.has(cand.signature)) continue;
+      const netName = getNetName(cand.signature);
+      const netClash = Boolean(netName && sessionNetNames.has(netName));
+      const rank = getRecentRecencyRank(recentSigs, cand.signature);
+      if (rank === -1 && !netClash) {
+        sessionSigs.add(cand.signature);
+        if (netName) sessionNetNames.add(netName);
+        return cand;
+      }
+      const effRank = (rank === -1 ? -1 : rank) + (netClash ? 100 : 0);
+      if (effRank < bestFallbackRank) {
+        bestFallbackRank = effRank;
+        bestFallback = cand;
       }
     }
-    const chosen = fallback || fn();
+    const chosen = bestFallback || fn();
     sessionSigs.add(chosen.signature);
+    const netName = getNetName(chosen.signature);
+    if (netName) sessionNetNames.add(netName);
     return chosen;
   });
 

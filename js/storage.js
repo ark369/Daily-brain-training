@@ -998,8 +998,25 @@ export function recordWordAttempt(
  * 2. Brand-new unseen items (shuffled)
  * 3. Remaining due / oldest-seen items so back-to-back replays never repeat recent cards
  */
-export function selectSpacedWords(bank, profile, count, keyFn, todayKey = getTodayKey()) {
+export function selectSpacedWords(
+  bank,
+  profile,
+  count,
+  keyFn,
+  todayKey = getTodayKey(),
+  recentSigs = null
+) {
   const history = (profile && profile.wordHistory) || {};
+  const recentArr = Array.isArray(recentSigs) ? recentSigs : [];
+  const recentRankMap = new Map();
+  for (let i = 0; i < recentArr.length; i++) {
+    recentRankMap.set(recentArr[i], i);
+  }
+  const getRecencyRank = (item, key) => {
+    if (recentRankMap.has(key)) return recentRankMap.get(key);
+    if (item && item.id && recentRankMap.has(item.id)) return recentRankMap.get(item.id);
+    return -1;
+  };
   const shuffleLocal = (arr) => {
     const c = [...arr];
     for (let i = c.length - 1; i > 0; i--) {
@@ -1010,27 +1027,39 @@ export function selectSpacedWords(bank, profile, count, keyFn, todayKey = getTod
   };
 
   const overdueMissed = [];
-  const unseen = [];
+  const unseenFresh = [];
+  const unseenRecent = [];
   const dueReview = [];
   const futureMastered = [];
 
   for (const item of bank) {
     const k = keyFn(item);
     const rec = history[k];
+    const rRank = getRecencyRank(item, k);
     if (!rec) {
-      unseen.push(item);
+      if (rRank === -1) unseenFresh.push(item);
+      else unseenRecent.push({ item, rRank });
     } else if (rec.box <= 1 && rec.dueDay <= todayKey) {
-      overdueMissed.push({ item, rec });
+      overdueMissed.push({ item, rec, rRank });
     } else if (rec.dueDay <= todayKey) {
-      dueReview.push({ item, rec });
+      dueReview.push({ item, rec, rRank });
     } else {
-      futureMastered.push({ item, rec });
+      futureMastered.push({ item, rec, rRank });
     }
   }
 
-  overdueMissed.sort((a, b) => (a.rec.lastSeenAt || 0) - (b.rec.lastSeenAt || 0));
-  dueReview.sort((a, b) => (a.rec.lastSeenAt || 0) - (b.rec.lastSeenAt || 0));
-  futureMastered.sort((a, b) => (a.rec.lastSeenAt || 0) - (b.rec.lastSeenAt || 0));
+  // Within each bucket, prefer items not recently dealt (rRank === -1) and oldest seen first
+  const byOldest = (a, b) => {
+    const aRecent = a.rRank !== -1 ? 1 : 0;
+    const bRecent = b.rRank !== -1 ? 1 : 0;
+    if (aRecent !== bRecent) return aRecent - bRecent;
+    if (a.rRank !== b.rRank) return a.rRank - b.rRank;
+    return (a.rec.lastSeenAt || 0) - (b.rec.lastSeenAt || 0);
+  };
+  overdueMissed.sort(byOldest);
+  dueReview.sort(byOldest);
+  futureMastered.sort(byOldest);
+  unseenRecent.sort((a, b) => a.rRank - b.rRank);
 
   const picked = [];
   const used = new Set();
@@ -1044,10 +1073,12 @@ export function selectSpacedWords(bank, profile, count, keyFn, todayKey = getTod
 
   // Up to 2 missed/due items first for true spaced retrieval
   overdueMissed.slice(0, 2).forEach((x) => addItem(x.item));
-  // Fill mostly with brand-new unseen items
-  shuffleLocal(unseen).forEach(addItem);
+  // Fill mostly with brand-new unseen items not dealt in recent/abandoned sessions
+  shuffleLocal(unseenFresh).forEach(addItem);
   // Then other due items
   dueReview.forEach((x) => addItem(x.item));
+  // Then unseen items from older abandoned sessions (oldest first)
+  unseenRecent.forEach((x) => addItem(x.item));
   // Then any remaining missed items
   overdueMissed.slice(2).forEach((x) => addItem(x.item));
   // Finally oldest mastered items (least recently seen first)
@@ -1073,14 +1104,89 @@ export function getRecentPuzzleSigs(profile, scopeKey) {
 
 export function recordRecentPuzzleSigs(profile, scopeKey, sigs, maxLen = 30) {
   const list = getRecentPuzzleSigs(profile, scopeKey);
+  const cap = Math.min(30, Math.max(1, Number(maxLen) || 30));
   for (const s of sigs) {
-    const idx = list.indexOf(s);
+    if (typeof s !== 'string' || !s) continue;
+    const trimmed = s.length <= 64 ? s : s.slice(0, 64);
+    const idx = list.indexOf(trimmed);
     if (idx !== -1) list.splice(idx, 1);
-    list.push(s);
+    list.push(trimmed);
   }
-  if (list.length > maxLen) {
-    list.splice(0, list.length - maxLen);
+  if (list.length > cap) {
+    list.splice(0, list.length - cap);
   }
+}
+
+/**
+ * Returns -1 when `sig` is completely fresh (not in `recentList`),
+ * otherwise its LRU rank (0 = oldest / least recently seen, higher = more recent).
+ */
+export function getRecentRecencyRank(recentList, sig) {
+  if (!Array.isArray(recentList) || !sig) return -1;
+  return recentList.indexOf(sig);
+}
+
+/**
+ * Selects up to `count` distinct items from `pool`, strictly avoiding `excludeSigs`,
+ * prioritizing items absent from `recentList` (shuffled), and when a small pool is
+ * saturated, falling back to the LEAST-recently-seen items (never immediately repeating
+ * the previous session).
+ */
+export function pickFreshFromPool(pool, sigFn, recentList = [], excludeSigs = new Set(), count = 1) {
+  const rankMap = new Map();
+  if (Array.isArray(recentList)) {
+    for (let i = 0; i < recentList.length; i++) {
+      rankMap.set(recentList[i], i);
+    }
+  }
+  const unseen = [];
+  const seen = [];
+  const seenLocal = new Set();
+  for (const item of pool) {
+    const sig = sigFn(item);
+    if (!sig || excludeSigs.has(sig) || seenLocal.has(sig)) continue;
+    seenLocal.add(sig);
+    const rank = rankMap.has(sig) ? rankMap.get(sig) : -1;
+    if (rank === -1) unseen.push(item);
+    else seen.push({ item, rank });
+  }
+  // Fisher-Yates shuffle unseen
+  for (let i = unseen.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [unseen[i], unseen[j]] = [unseen[j], unseen[i]];
+  }
+  // Sort seen strictly oldest-first (lowest index in recentList first)
+  seen.sort((a, b) => a.rank - b.rank);
+
+  const out = unseen.slice(0, count);
+  if (out.length < count) {
+    for (const entry of seen) {
+      out.push(entry.item);
+      if (out.length >= count) break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Deterministic compact signature hash (<= 32 chars) so large puzzle states
+ * (e.g. 5x5 Cage Math boards or 20-cell Shape Composer silhouettes) always stay
+ * well under the 64-char storage cap and survive page reloads intact.
+ */
+export function compactHashSig(prefix, raw) {
+  const str = String(raw);
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + (i & 0xff);
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const p1 = (h1 >>> 0).toString(36);
+  const p2 = (h2 >>> 0).toString(36);
+  return `${prefix}:${p1}${p2}`.slice(0, 64);
 }
 
 export function getGameStage(profile, gameId) {

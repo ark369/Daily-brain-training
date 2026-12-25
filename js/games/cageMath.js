@@ -10,7 +10,12 @@
  */
 
 import { randInt, pickOne, shuffle, shouldIgnoreKeyEvent } from './utils.js';
-import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+import {
+  getRecentPuzzleSigs,
+  recordRecentPuzzleSigs,
+  getRecentRecencyRank,
+  compactHashSig,
+} from '../storage.js';
 
 export const meta = {
   id: 'cage-math',
@@ -305,10 +310,11 @@ function makeCageRound(tier, forcedSize = null) {
     // Exact uniqueness check (strictly 1 valid solution!)
     if (countCageSolutions(cfg.size, cages, 2) !== 1) continue;
 
-    const sig = `cm${tier}:${cfg.size}:${cages
+    const rawSig = `cm${tier}:${cfg.size}:${cages
       .map((c) => `${c.cells.map(([r, col]) => `${r}${col}`).join('')}=${c.label}`)
       .sort()
       .join('|')}`;
+    const sig = rawSig.length <= 56 ? rawSig : compactHashSig(`cm${tier}x${cfg.size}`, rawSig);
     return {
       kind: 'cage-math',
       tier,
@@ -318,14 +324,14 @@ function makeCageRound(tier, forcedSize = null) {
       opsUsed: Object.keys(opCounts).filter(Boolean),
       signature: sig,
       prompt:
-        tier === 1
+        cfg.size === 3
           ? 'Fill 1–3 in each row & column!'
           : `Fill 1–${cfg.size} to match each cage!`,
       speakPrompt: `Fill each row and column with numbers one through ${cfg.size} without repeats, so every bold math cage equals its clue!`,
       strategyTip:
-        tier === 1
+        cfg.size === 3
           ? 'Drop the single-box freebie numbers in FIRST! Then each row and column only needs the missing number from 1, 2, 3.'
-          : tier === 2
+          : tier <= 2
             ? 'Start with any single-box freebies, then check 2-box cages with high sums or big differences!'
             : 'Start with freebies and × or ÷ cages, and switch to Maybe notes to jot possibilities in tricky squares!',
     };
@@ -375,10 +381,10 @@ function makeCageRound(tier, forcedSize = null) {
     size: fbSol.length,
     solution: fbSol,
     cages: fbCages,
-    opsUsed: ['+'],
+    opsUsed: Array.from(new Set(fbCages.map((c) => c.op).filter(Boolean))),
     signature: `cm-fb-${tier}-${cfg.size}`,
     prompt:
-      tier === 1
+      fbSol.length === 3
         ? 'Fill 1–3 in each row & column!'
         : `Fill 1–${fbSol.length} to match each cage!`,
     speakPrompt: `Fill each row and column with numbers one through ${fbSol.length} without repeats!`,
@@ -403,18 +409,22 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   const sizes = sizesByTier[tier] || sizesByTier[4];
   const rounds = sizes.map((sz) => {
     let chosen = null;
-    let fallback = null;
+    let bestFallback = null;
+    let bestFallbackRank = Infinity;
     for (let a = 0; a < 16; a++) {
       const cand = makeCageRound(tier, sz);
-      if (!sessionSigs.has(cand.signature)) {
-        fallback = cand;
-        if (!recentSigs.includes(cand.signature)) {
-          chosen = cand;
-          break;
-        }
+      if (sessionSigs.has(cand.signature)) continue;
+      const rank = getRecentRecencyRank(recentSigs, cand.signature);
+      if (rank === -1) {
+        chosen = cand;
+        break;
+      }
+      if (rank < bestFallbackRank) {
+        bestFallbackRank = rank;
+        bestFallback = cand;
       }
     }
-    const r = chosen || fallback || makeCageRound(tier, sz);
+    const r = chosen || bestFallback || makeCageRound(tier, sz);
     sessionSigs.add(r.signature);
     return r;
   });

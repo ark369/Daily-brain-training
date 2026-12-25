@@ -7,7 +7,7 @@
  */
 
 import { randInt, shuffle, makeNumericChoices } from './utils.js';
-import { getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+import { getRecentPuzzleSigs, recordRecentPuzzleSigs, getRecentRecencyRank } from '../storage.js';
 
 export const meta = {
   id: 'cube-architect',
@@ -306,41 +306,62 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   const scopeKey = `cube-architect:${tier}`;
   const recentSigs = getRecentPuzzleSigs(profile, scopeKey);
   const sessionSigs = new Set();
+  const sessionGridSigs = new Set();
+  const sessionFootprints = new Set();
   const rounds = [];
   const totalRounds = 5;
   const subStage = skill?.subStage || 1;
   const isRescue = Boolean(skill?.isRescue);
 
   const gridSig = (g) => g.map((r) => r.join('')).join('/');
+  const footprintSig = (g) => g.map((r) => r.map((v) => (v > 0 ? '1' : '0')).join('')).join('/');
 
   for (let i = 0; i < totalRounds; i++) {
     const isBuild = i === 4 || (subStage >= 3 && !isRescue && i === 2);
     const isTopView = !isBuild && tier >= 3 && (i === 1 || i === 3);
-    let struct = null;
-    let fallback = null;
-    for (let a = 0; a < 20; a++) {
+    const prefix = isBuild ? 'bld' : isTopView ? 'tv' : 'cnt';
+    let chosen = null;
+    let bestFallback = null;
+    let bestFallbackRank = Infinity;
+    for (let a = 0; a < 28; a++) {
       const cand = isBuild ? generateBuildStructure(tier) : generateStructure(tier);
-      const prefix = isBuild ? 'bld' : isTopView ? 'tv' : 'cnt';
-      const sig = `${prefix}:${gridSig(cand.grid)}`;
-      if (!sessionSigs.has(sig)) {
-        fallback = { cand, sig };
-        if (!recentSigs.includes(sig)) {
-          struct = cand;
-          sessionSigs.add(sig);
-          break;
-        }
+      const rawGrid = gridSig(cand.grid);
+      const fp = footprintSig(cand.grid);
+      const sig = `${prefix}:${rawGrid}`;
+      if (sessionSigs.has(sig) || sessionGridSigs.has(rawGrid)) continue;
+      if (isTopView && sessionFootprints.has(fp)) continue;
+      const rank = getRecentRecencyRank(recentSigs, sig);
+      if (rank === -1) {
+        chosen = { cand, sig, rawGrid, fp };
+        break;
+      }
+      if (rank < bestFallbackRank) {
+        bestFallbackRank = rank;
+        bestFallback = { cand, sig, rawGrid, fp };
       }
     }
-    if (!struct) {
-      struct = fallback ? fallback.cand : isBuild ? generateBuildStructure(tier) : generateStructure(tier);
-      if (fallback) sessionSigs.add(fallback.sig);
+    if (!chosen) {
+      if (bestFallback) {
+        chosen = bestFallback;
+      } else {
+        const cand = isBuild ? generateBuildStructure(tier) : generateStructure(tier);
+        const rawGrid = gridSig(cand.grid);
+        chosen = { cand, sig: `${prefix}:${rawGrid}`, rawGrid, fp: footprintSig(cand.grid) };
+      }
     }
+
+    const struct = chosen.cand;
+    const roundSig = chosen.sig;
+    sessionSigs.add(roundSig);
+    sessionGridSigs.add(chosen.rawGrid);
+    if (isTopView) sessionFootprints.add(chosen.fp);
 
     const layers = layerCounts(struct.grid);
 
     if (isBuild) {
       rounds.push({
         kind: 'build',
+        signature: roundSig,
         grid: struct.grid,
         total: struct.total,
         maxH: struct.maxH,
@@ -357,6 +378,7 @@ export function generateSession(tier = 1, profile = null, skill = null) {
       const correctIdx = options.findIndex((o) => o.isCorrect);
       rounds.push({
         kind: 'topview',
+        signature: roundSig,
         grid: struct.grid,
         total: struct.total,
         maxH: struct.maxH,
@@ -373,6 +395,7 @@ export function generateSession(tier = 1, profile = null, skill = null) {
       const layerBreakdown = layers.map((cnt, idx) => `Layer ${idx + 1}: ${cnt}`).join(' · ');
       rounds.push({
         kind: 'count',
+        signature: roundSig,
         grid: struct.grid,
         total: struct.total,
         maxH: struct.maxH,

@@ -8,7 +8,14 @@
 import { shuffle } from './utils.js';
 import { speakText } from '../audio.js';
 import { UI_ICONS } from '../avatars.js';
-import { selectSpacedWords, recordWordAttempt, getRecentPuzzleSigs, recordRecentPuzzleSigs } from '../storage.js';
+import {
+  selectSpacedWords,
+  recordWordAttempt,
+  getTodayKey,
+  getRecentPuzzleSigs,
+  recordRecentPuzzleSigs,
+  pickFreshFromPool,
+} from '../storage.js';
 
 export const meta = {
   id: 'word-connections',
@@ -353,30 +360,60 @@ function buildSpeakText(item, shuffledOptions) {
 export function generateSession(tier = 1, profile = null, skill = null) {
   const bank = tier === 1 ? TIER1_ITEMS : tier === 2 ? TIER2_ITEMS : tier === 3 ? TIER3_ITEMS : TIER4_ITEMS;
   const scopeKey = `word-connections:${tier}`;
+  const recent = getRecentPuzzleSigs(profile, scopeKey);
+  const todayKey = getTodayKey();
   let chosen;
 
   if (profile) {
-    chosen = selectSpacedWords(bank, profile, 5, (it) => `wc:${it.id}`);
+    chosen = selectSpacedWords(bank, profile, 5, (it) => `wc:${it.id}`, todayKey, recent);
   } else {
-    const recent = getRecentPuzzleSigs(null, scopeKey);
-    const fresh = bank.filter((it) => !recent.includes(it.id));
-    const pool = fresh.length >= 5 ? fresh : bank;
-    chosen = shuffle(pool).slice(0, 5);
-    recordRecentPuzzleSigs(null, scopeKey, chosen.map((it) => it.id), 25);
+    chosen = pickFreshFromPool(bank, (it) => it.id, recent, new Set(), 5);
   }
 
   // On Tiers 2-4 with higher subStage, ensure at least 1 active-construction Shades Ladder when available
   if (tier >= 2 && skill && skill.subStage >= 2 && !chosen.some((it) => it.kind === 'ladder')) {
     const ladders = bank.filter((it) => it.kind === 'ladder');
     if (ladders.length > 0) {
+      const chosenIds = new Set(chosen.map((it) => it.id));
       const pickLadder = profile
-        ? selectSpacedWords(ladders, profile, 1, (it) => `wc:${it.id}`)[0]
-        : shuffle(ladders)[0];
-      if (pickLadder && !chosen.some((it) => it.id === pickLadder.id)) {
+        ? selectSpacedWords(ladders, profile, 1, (it) => `wc:${it.id}`, todayKey, recent)[0]
+        : pickFreshFromPool(ladders, (it) => it.id, recent, chosenIds, 1)[0];
+      if (pickLadder && !chosenIds.has(pickLadder.id)) {
         chosen = [...chosen.slice(0, 4), pickLadder];
       }
     }
   }
+
+  // Avoid duplicate answer words within the same session (e.g. "Night" or "Airplane" twice)
+  const seenAnswers = new Set();
+  const chosenIds = new Set(chosen.map((it) => it.id));
+  for (let i = 0; i < chosen.length; i++) {
+    const ans = chosen[i].answer ? String(chosen[i].answer).toLowerCase() : null;
+    if (ans && seenAnswers.has(ans)) {
+      const alt = pickFreshFromPool(
+        bank.filter(
+          (b) =>
+            !chosenIds.has(b.id) &&
+            (!b.answer || !seenAnswers.has(String(b.answer).toLowerCase())) &&
+            (chosen[i].kind !== 'ladder' || b.kind === 'ladder')
+        ),
+        (b) => b.id,
+        recent,
+        chosenIds,
+        1
+      )[0];
+      if (alt) {
+        chosenIds.delete(chosen[i].id);
+        chosen[i] = alt;
+        chosenIds.add(alt.id);
+        if (alt.answer) seenAnswers.add(String(alt.answer).toLowerCase());
+        continue;
+      }
+    }
+    if (ans) seenAnswers.add(ans);
+  }
+
+  recordRecentPuzzleSigs(profile, scopeKey, chosen.map((it) => it.id), 25);
 
   return chosen.map((item) => {
     const wordKey = `wc:${item.id}`;
@@ -395,6 +432,7 @@ export function generateSession(tier = 1, profile = null, skill = null) {
         ...item,
         tier,
         wordKey,
+        signature: item.id,
         shuffledWords,
         speakPrompt: buildSpeakText(item, shuffledWords),
         strategyTip: `Find the mildest word and the most extreme word first — then the middle word locks right in!`,
@@ -420,6 +458,7 @@ export function generateSession(tier = 1, profile = null, skill = null) {
       ...item,
       tier,
       wordKey,
+      signature: item.id,
       shuffledOptions,
       speakPrompt: buildSpeakText(item, shuffledOptions),
       strategyTip: nonSpoilerTip,

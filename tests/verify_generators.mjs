@@ -1374,4 +1374,183 @@ check('Cross-game root transfer resurfaces Word Builder roots inside unseen Stor
   assert.equal(sDay11.filter((r) => r.isRootTransfer).length, 0, 'Must not spam transfer root after completion');
 });
 
+// 23. Universal <=64-char round signatures & zero back-to-back repeats across ALL 16 games × 4 tiers
+check('All 16 games emit <=64-char signatures, have zero intra-session duplicates, and avoid back-to-back repeats even on abandoned sessions', () => {
+  const profile = { id: 'guard-kid', calmMode: false, factHistory: {}, wordHistory: {}, gameStats: {}, recentPuzzles: {} };
+  for (const mod of GAMES) {
+    for (let tier = 1; tier <= 4; tier++) {
+      const s1 = mod.generateSession(tier, profile);
+      const s2 = mod.generateSession(tier, profile);
+      if (mod.meta.id === 'fact-studio') {
+        const w1 = new Set(s1[0].warmups.map((w) => w.factKey));
+        const wOverlap = s2[0].warmups.filter((w) => w1.has(w.factKey)).length;
+        assert.equal(wOverlap, 0, `fact-studio T${tier} repeated warm-up immediately`);
+        continue;
+      }
+      for (const batch of [s1, s2]) {
+        const batchSigs = new Set();
+        for (const r of batch) {
+          assert.ok(
+            typeof r.signature === 'string' && r.signature.length > 0 && r.signature.length <= 64,
+            `${mod.meta.id} T${tier} round missing or >64-char signature: ${String(r.signature)}`
+          );
+          assert.ok(!batchSigs.has(r.signature), `${mod.meta.id} T${tier} duplicated signature ${r.signature} inside one session`);
+          batchSigs.add(r.signature);
+        }
+      }
+      const sig1 = new Set(s1.map((r) => r.signature));
+      const overlap = s2.filter((r) => sig1.has(r.signature)).length;
+      assert.equal(overlap, 0, `${mod.meta.id} T${tier} repeated a puzzle immediately on back-to-back play`);
+    }
+  }
+});
+
+// 24. Saturated small-pool LRU stability, Traffic Jam rescue/mirror guards, Word Groups same-day guard, and Fact Studio sprint boundary guard
+check('Small-pool LRU cycling prevents back-to-back repeats after exhaustion and protects Traffic Jam rescue, Word Groups Box-1, and Fact Studio Sprint', () => {
+  const profile = { id: 'lru-kid', calmMode: false, factHistory: {}, wordHistory: {}, gameStats: {}, recentPuzzles: {} };
+  const ccMod = GAMES.find((g) => g.meta.id === 'code-cracker');
+  const tjMod = GAMES.find((g) => g.meta.id === 'traffic-jam');
+  const wgMod = GAMES.find((g) => g.meta.id === 'word-groups');
+  const fsMod = GAMES.find((g) => g.meta.id === 'fact-studio');
+
+  // Code Cracker T1 (space = 24): run 16 sessions (32 rounds > 24 space) -> zero immediate back-to-back repeats
+  let prevCc = new Set();
+  for (let s = 0; s < 16; s++) {
+    const cur = ccMod.generateSession(1, profile);
+    const curSigs = new Set(cur.map((r) => r.signature));
+    for (const sig of curSigs) {
+      assert.ok(!prevCc.has(sig), `Code Cracker T1 repeated ${sig} back-to-back on session ${s + 1}`);
+    }
+    prevCc = curSigs;
+  }
+
+  // Traffic Jam T4 Rescue (band = 20 <=12 moves): 12 sessions -> never escapes into >12 moves, never pairs mirrors, never repeats back-to-back
+  let prevTj = new Set();
+  for (let s = 0; s < 12; s++) {
+    const cur = tjMod.generateSession(4, profile, { tier: 4, subStage: 1, isRescue: true });
+    const baseIds = new Set(cur.map((r) => r.baseId));
+    assert.equal(baseIds.size, cur.length, 'Traffic Jam T4 Rescue must not pair :n and :m mirrors in same session');
+    const curSigs = new Set(cur.map((r) => r.signature));
+    for (const r of cur) {
+      assert.ok(r.minMoves <= 12, `Traffic Jam T4 Rescue escaped band with ${r.minMoves} moves on session ${s + 1}`);
+      assert.ok(!prevTj.has(r.signature), `Traffic Jam T4 Rescue repeated ${r.signature} back-to-back on session ${s + 1}`);
+    }
+    prevTj = curSigs;
+  }
+
+  // Traffic Jam T3 subStage 3 (band = 12 >=9 moves): 8 sessions -> stays in band & zero back-to-back repeats
+  let prevTj3 = new Set();
+  for (let s = 0; s < 8; s++) {
+    const cur = tjMod.generateSession(3, profile, { tier: 3, subStage: 3, isRescue: false });
+    const curSigs = new Set(cur.map((r) => r.signature));
+    for (const r of cur) {
+      assert.ok(r.minMoves >= 9, `Traffic Jam T3 subStage 3 dropped out of band (${r.minMoves} moves)`);
+      assert.ok(!prevTj3.has(r.signature), `Traffic Jam T3 subStage 3 repeated ${r.signature} back-to-back`);
+    }
+    prevTj3 = curSigs;
+  }
+
+  // Word Groups same-day Box-1 trap: missing a board today (dueDay = tomorrow) must NOT immediately re-serve it today
+  const wgKid = { id: 'wg-kid', wordHistory: {}, recentPuzzles: {} };
+  const wg1 = wgMod.generateSession(2, wgKid, null, '2026-12-10');
+  recordWordAttempt(wgKid, wg1[0].wordKey, false, '2026-12-10', { constructed: true });
+  const wg2 = wgMod.generateSession(2, wgKid, null, '2026-12-10');
+  assert.ok(
+    !wg2.some((b) => b.signature === wg1[0].signature),
+    'Word Groups must not immediately re-serve a same-day Box-1 board before its dueDay'
+  );
+
+  // Fact Studio T1 warmups (pool = 19): 10 sessions -> zero back-to-back warmup repeats even past exhaustion
+  let prevWarm = new Set();
+  for (let s = 0; s < 10; s++) {
+    const cur = fsMod.generateSession(1, profile)[0].warmups;
+    const curKeys = new Set(cur.map((w) => w.factKey));
+    for (const k of curKeys) {
+      assert.ok(!prevWarm.has(k), `Fact Studio T1 warmup repeated ${k} back-to-back on session ${s + 1}`);
+    }
+    prevWarm = curKeys;
+  }
+
+  // Fact Studio Sprint: 10 verified facts -> zero back-to-back identical factKeys across all 60 sprint slots
+  const sprintKid = { id: 'sprint-kid', calmMode: false, factHistory: {}, recentPuzzles: {} };
+  const seedFacts = fsMod.generateSession(3, sprintKid)[0].fluencyQueue.slice(0, 10);
+  for (let i = 0; i < seedFacts.length; i++) {
+    const day = i < 2 ? '2026-11-01' : '2026-12-20';
+    recordFactAttempt(sprintKid, seedFacts[i].factKey, true, 2000, day, { isUntimed: true });
+  }
+  const sprintSession = fsMod.generateSession(3, sprintKid)[0];
+  assert.equal(sprintSession.useTimedSprint, true);
+  for (let i = 1; i < sprintSession.fluencyQueue.length; i++) {
+    assert.notEqual(
+      sprintSession.fluencyQueue[i].factKey,
+      sprintSession.fluencyQueue[i - 1].factKey,
+      `Fact Studio Sprint repeated ${sprintSession.fluencyQueue[i].factKey} back-to-back at index ${i}`
+    );
+  }
+});
+
+// 25. Intra-session near-duplicate guards & adaptive orphaned/transfer key filtering
+check('Intra-session near-duplicate guards prevent same-value, same-target, same-net, same-footprint, and orphaned due-review leaks', () => {
+  const nlMod = GAMES.find((g) => g.meta.id === 'number-line');
+  const tfMod = GAMES.find((g) => g.meta.id === 'target-forge');
+  const ssMod = GAMES.find((g) => g.meta.id === 'shape-shifter');
+  const scMod = GAMES.find((g) => g.meta.id === 'shape-composer');
+  const caMod = GAMES.find((g) => g.meta.id === 'cube-architect');
+  const cgMod = GAMES.find((g) => g.meta.id === 'clue-grid');
+
+  for (let run = 0; run < 20; run++) {
+    // Number Line T3 & T4: no duplicate mathematical target on the same line
+    for (const t of [3, 4]) {
+      const rounds = nlMod.generateSession(t, null);
+      const tKeys = rounds.map((r) => `${r.min ?? 0}:${r.max}:${Number(r.target).toFixed(4)}`);
+      assert.equal(new Set(tKeys).size, rounds.length, `Number Line T${t} repeated identical numeric target in one session`);
+    }
+    // Target Forge T1–T4: no duplicate target number in one session
+    for (let t = 1; t <= 4; t++) {
+      const rounds = tfMod.generateSession(t, null);
+      const targets = rounds.map((r) => r.target);
+      assert.equal(new Set(targets).size, rounds.length, `Target Forge T${t} repeated target number in one session`);
+    }
+    // Shape Shifter: no duplicate rotate shapeName in one session
+    for (let t = 1; t <= 4; t++) {
+      const rots = ssMod.generateSession(t, null).filter((r) => r.kind === 'rotate');
+      assert.equal(new Set(rots.map((r) => r.shapeName)).size, rots.length, `Shape Shifter T${t} repeated base rotate shape`);
+    }
+    // Shape Composer T3–T4: no duplicate cube net name across netv & neto
+    for (const t of [3, 4]) {
+      const nets = scMod
+        .generateSession(t, null)
+        .filter((r) => r.signature.startsWith('netv:') || r.signature.startsWith('neto:'))
+        .map((r) => r.signature.split(':')[1]);
+      assert.equal(new Set(nets).size, nets.length, `Shape Composer T${t} repeated cube net across rounds`);
+    }
+    // Cube Architect T3–T4: no duplicate topview binary footprint in one session
+    for (const t of [3, 4]) {
+      const tvs = caMod
+        .generateSession(t, null)
+        .filter((r) => r.kind === 'topview')
+        .map((r) => r.grid.map((row) => row.map((v) => (v > 0 ? '1' : '0')).join('')).join('/'));
+      assert.equal(new Set(tvs).size, tvs.length, `Cube Architect T${t} repeated identical top-view footprint`);
+    }
+  }
+
+  // Clue Grid T4 Rescue respects recentSigs cleanly across back-to-back plays
+  const cgKid = { id: 'cg-rescue', recentPuzzles: {} };
+  const cg1 = cgMod.generateSession(4, cgKid, { tier: 4, subStage: 1, isRescue: true });
+  const cg2 = cgMod.generateSession(4, cgKid, { tier: 4, subStage: 1, isRescue: true });
+  const cgSigs1 = new Set(cg1.map((r) => r.signature));
+  assert.equal(cg2.filter((r) => cgSigs1.has(r.signature)).length, 0, 'Clue Grid T4 Rescue must not repeat immediately');
+
+  // Adaptive getDueReviewCount skips one-shot sd:sd-rt* transfer keys and prior-tier orphaned keys
+  const st = loadState();
+  const promotedKid = st.profiles[2]; // Tier 3 Challenger
+  promotedKid.wordHistory = {
+    'sd:sd-rt3-tele': { box: 1, attempts: 1, misses: 1, lastSeenDay: '2026-12-01', dueDay: '2026-12-02' },
+    'sd:s1-01': { box: 1, attempts: 1, misses: 1, lastSeenDay: '2026-12-01', dueDay: '2026-12-02' },
+    'sd:s3-01': { box: 1, attempts: 1, misses: 1, lastSeenDay: '2026-12-01', dueDay: '2026-12-02' },
+  };
+  const dueSd = getDueReviewCount(promotedKid, 'story-detective', '2026-12-10');
+  assert.equal(dueSd.total, 1, 'getDueReviewCount must ignore one-shot sd-rt* and prior-tier orphaned keys');
+});
+
 console.log(`ALL ${passed} GENERATOR & LOGIC VERIFICATION CHECKS PASSED!`);

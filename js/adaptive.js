@@ -374,10 +374,16 @@ export function getDueReviewCount(profile, gameId, todayKey = todayLocal()) {
             ? 'wg:'
             : null;
   if (wordPrefix && profile.wordHistory) {
+    const activeTier = getEffectiveSkill(profile, gameId, null, todayKey).tier;
     const wh = profile.wordHistory;
     for (const key in wh) {
       if (!Object.prototype.hasOwnProperty.call(wh, key)) continue;
       if (!key.startsWith(wordPrefix)) continue;
+      // One-shot cross-game root transfer stories are never re-selected into Story Detective's regular bank
+      if (key.startsWith('sd:sd-rt')) continue;
+      // Ignore tier-orphaned items from previous tiers after promotion so they don't permanently pin Daily Mix
+      const tierMatch = key.match(/^(?:wb:(?:t|tr)|wc:wc|sd:s|wg:wg)([1-4])-/);
+      if (tierMatch && Number(tierMatch[1]) !== activeTier) continue;
       const rec = wh[key];
       if (rec && rec.dueDay && rec.dueDay <= todayKey) {
         total += 1;

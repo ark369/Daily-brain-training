@@ -10,7 +10,7 @@
  */
 
 import { randInt, pickOne, shuffle } from './utils.js';
-import { getRecentPuzzleSigs, recordRecentPuzzleSigs, getGameStage } from '../storage.js';
+import { getRecentPuzzleSigs, recordRecentPuzzleSigs, getRecentRecencyRank, getGameStage } from '../storage.js';
 
 export const meta = {
   id: 'shape-shifter',
@@ -226,7 +226,8 @@ function generateRotateRound(tier, preferredShape = null) {
     }
   }
 
-  const sig = `rot:${base.name}:${isFlippedImpostor ? 'flip' : turnsNeededCW}:${startOffset}`;
+  const canonicalStart = hasFourUniqueOrientations(base.cells) ? startOffset : startOffset % 2;
+  const sig = `rot:${base.name}:${isFlippedImpostor ? 'flip' : turnsNeededCW}:${canonicalStart}`;
 
   return {
     kind: 'rotate',
@@ -260,8 +261,9 @@ export function generateSession(tier = 1, profile = null, skill = null) {
   const sessionSigs = new Set();
 
   const eligibleShapes = shuffle(getEligibleShapesForTier(tier, tier >= 2));
-  let shapeIdx = 0;
-  const nextShape = () => eligibleShapes[shapeIdx++ % eligibleShapes.length];
+  const rotShape0 = eligibleShapes[0];
+  const rotShape1 = eligibleShapes[1 % eligibleShapes.length];
+  const rotShape2 = eligibleShapes[2 % eligibleShapes.length];
 
   const mirrorAxis1 = tier >= 4 && !skill?.isRescue ? 'diagonal' : 'vertical';
   const mirrorAxis2 =
@@ -277,25 +279,29 @@ export function generateSession(tier = 1, profile = null, skill = null) {
 
   const makers = [
     () => generateMirrorRound(tier, mirrorAxis1),
-    () => generateRotateRound(tier, nextShape()),
+    () => generateRotateRound(tier, rotShape0),
     () => generateMirrorRound(tier, mirrorAxis2),
-    () => generateRotateRound(tier, nextShape()),
-    () => (tier >= 2 ? generateRotateRound(tier, nextShape()) : generateMirrorRound(tier, 'vertical')),
+    () => generateRotateRound(tier, rotShape1),
+    () => (tier >= 2 ? generateRotateRound(tier, rotShape2) : generateMirrorRound(tier, 'vertical')),
   ];
 
   const rounds = makers.map((fn) => {
-    let fallback = null;
-    for (let a = 0; a < 20; a++) {
+    let bestFallback = null;
+    let bestFallbackRank = Infinity;
+    for (let a = 0; a < 24; a++) {
       const cand = fn();
-      if (!sessionSigs.has(cand.signature)) {
-        fallback = cand;
-        if (!recentSigs.includes(cand.signature)) {
-          sessionSigs.add(cand.signature);
-          return cand;
-        }
+      if (sessionSigs.has(cand.signature)) continue;
+      const rank = getRecentRecencyRank(recentSigs, cand.signature);
+      if (rank === -1) {
+        sessionSigs.add(cand.signature);
+        return cand;
+      }
+      if (rank < bestFallbackRank) {
+        bestFallbackRank = rank;
+        bestFallback = cand;
       }
     }
-    const chosen = fallback || fn();
+    const chosen = bestFallback || fn();
     sessionSigs.add(chosen.signature);
     return chosen;
   });
