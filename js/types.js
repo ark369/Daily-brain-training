@@ -44,7 +44,7 @@
  * @property {string} [speakPrompt]
  * @property {string} [kind]
  * @property {string} [subkind]
- * @property {string} [signature]
+ * @property {string} [signature] - Required (<= 64 chars) on all standard (non-fact-studio-flow) rounds for reload-safe freshness & follow-up dedup
  * @property {string} [teachBack]
  * @property {WorkedStep[]} [workedSteps]
  * @property {ReflectionBeat} [reflection]

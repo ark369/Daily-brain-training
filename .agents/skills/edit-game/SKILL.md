@@ -36,6 +36,13 @@ Follow this workflow whenever modifying any file under `js/games/` or game style
 - **Honest Scaffolding & No Duplicate Hints**: Only provide `renderWorkedExample` or `round.workedSteps` when they give a genuine puzzle-specific walkthrough (never duplicate `strategyTip`). Do not add a second lightbulb hint button inside a game—board helpers should highlight directly on the board without competing prose banners.
 - **Tailored Reflections Only**: `session.js` only displays a reflection beat when the round/game passes a puzzle-specific `reflection` object. Keep reflection chip labels and replies concise (≤8 words).
 
+## 2c. Repetition Guards & LRU Freshness
+
+- **Reload-Safe Signatures**: Every non-custom-flow round MUST emit a unique non-empty `signature` string `<= 64` chars (use `compactHashSig()` from `js/storage.js` for large boards/silhouettes so `sanitizeRecentPuzzles()` never drops it on reload and `session.js` `appendIsomorphicFollowUp()` never duplicates active rounds).
+- **LRU Freshness Over Binary Resets**: Use `pickFreshFromPool()`, `getRecentRecencyRank()`, or `selectSpacedWords(..., recentSigs)` from `js/storage.js` so saturated sub-pools cycle strictly oldest-first instead of repeating back-to-back or wiping `recentList`.
+- **Dedicated Sub-Bank Scopes & Band-First Filtering**: Isolate smaller sub-banks (such as transfers or inference cases) into their own `recentPuzzles` scope so larger round bursts don't evict them. Always filter by `subStage` / `isRescue` difficulty bands **before** applying recency so a saturated buffer never pushes rescue learners into harder puzzles.
+- **Intra-Session Near-Duplicate Guards**: Guard against perceptually identical rounds within one session (same numeric target/value, mirror `:n`/`:m` pairs, commutative twins, shared cube net or rotate base shape, duplicate answer words).
+
 ## 3. Lifecycle & Global Listener Hygiene
 
 - Register **every** `window` / `document` event listener, `setTimeout` / `setInterval`, and floating drag ghost appended to `document.body` via `callbacks.registerCleanup(fn)`.
@@ -56,12 +63,13 @@ If adding a new game module:
 4. Add a custom SVG icon to `GAME_ICONS` in `js/avatars.js`.
 5. Add its CSS to the corresponding `css/games/<pillar>.css` file and add `./js/games/<camelCase>.js` to `APP_SHELL` in `sw.js`.
 
-## 6. Cache Bust & Verification
+## 6. Cache Bust, Meta Sync & Verification
 
 1. Bump `CACHE_NAME` (`dts-shell-v<N>`) in `sw.js` whenever runtime JS/CSS changed.
 2. Run the full test suite:
    ```bash
    npm test
    ```
-3. Confirm `verify_app_integrity.mjs`, `verify_generators.mjs`, and `verify_ui_smoke.mjs` (which mounts every round sub-mode across all 4 tiers and checks zero leaked listeners) all pass.
+3. Confirm `verify_app_integrity.mjs`, `verify_generators.mjs`, `verify_ui_smoke.mjs`, and `verify_performance.mjs` all pass.
 4. For visual/layout changes, also run the `verify-app` skill to inspect desktop, iPad, and mobile layouts in a live browser.
+5. **Post-Processing Meta-File Sync**: If this edit changed a shared game contract, reusable invariant, CSS section layout, or test coverage, update `AGENTS.md`, `.agents/skills/*` (including `references/css-map.md` if CSS sections moved), and `js/types.js` before finishing.

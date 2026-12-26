@@ -32,14 +32,14 @@ Daily Thinking Studio is a **zero-build, zero-dependency, offline-first static E
 | `js/games/index.js` | Central registry (`PILLARS`, `GAMES`, `getGameById`) — 4 pillars × 4 games = 16 games |
 | `js/games/utils.js` | `randInt`, `pickOne`, `shuffle`, `pickMany`, `makeNumericChoices`, `escapeHtml`, `isModalOpen`, `shouldIgnoreKeyEvent` |
 | `js/games/*.js` | 16 self-contained mini-game modules (see contract below) |
-| `tests/` | `run_all.mjs` (unified runner), `verify_app_integrity.mjs`, `verify_generators.mjs`, `verify_sync_merge.mjs`, `verify_ui_smoke.mjs` |
+| `tests/` | `run_all.mjs` (unified runner), `verify_app_integrity.mjs`, `verify_generators.mjs`, `verify_sync_merge.mjs`, `verify_telemetry.mjs`, `verify_ui_smoke.mjs`, `verify_performance.mjs` |
 
 ## Mini-Game Module Contract
 
 Every module in `js/games/*.js` (except `index.js` and `utils.js`) implements [`GameModule`](js/types.js) and exports:
 
 - `meta`: `{ id, title, pillar, pillarLabel, shortDesc, scienceNote, timed }` (`pillar` ∈ `visualize | compute | analyze | wordcraft`).
-- `generateSession(tier, profile, skill)`: Returns an array of round objects. Every round MUST have non-empty `prompt` and `strategyTip` strings (never containing `"undefined"` or `"NaN"`).
+- `generateSession(tier, profile, skill)`: Returns an array of round objects. Every round MUST have non-empty `prompt` and `strategyTip` strings (never containing `"undefined"` or `"NaN"`), and every standard (non-`fact-studio-flow`) round MUST emit a unique non-empty `signature` string `<= 64` chars (use `compactHashSig()` from `js/storage.js` for large boards so `sanitizeRecentPuzzles()` never drops it on reload and `session.js` `appendIsomorphicFollowUp()` never duplicates active rounds). Use LRU freshness helpers (`pickFreshFromPool` / `getRecentRecencyRank` / `selectSpacedWords(..., recentSigs)`), isolate small sub-banks (e.g. transfers, inference) into dedicated `recentPuzzles` scopes, and apply `subStage`/`isRescue` band filters **before** recency.
 - `renderRound(container, round, callbacks)`: Mounts interactive UI into `container`. Available `callbacks`:
   `profile`, `skill`, `playClick`, `playCorrect`, `playRetry`, `playSwitch`, `speakRule`, `registerCleanup`, `setPrompt`, `onCorrect(wasCleanFirstTry, message, meta)`, `onRetry(message)`, `clearFeedback`, `onCustomComplete(result)`.
 - `renderWorkedExample(container, round)` *(optional)*: Custom step-by-step walkthrough inside the "Show Me How →" drawer. `session.js` ONLY shows "Show Me How →" when a game implements `renderWorkedExample` or supplies `round.workedSteps` — never fall back to repeating `strategyTip`.
@@ -56,6 +56,7 @@ Every module in `js/games/*.js` (except `index.js` and `utils.js`) implements [`
 3. **State & Sync Parity**: Whenever you add or change persisted fields on a profile or root state in `js/storage.js`, also update `hydrateState`, `exportStateJson`/`importStateJson`, and `js/sync.js` (compact codec, `mergeProfiles`, `summarizeMergeDelta`).
 4. **Composable Cleanup & Keyboard Guards**: Register EVERY `window`/`document` listener, `setTimeout`/`setInterval`, and floating drag ghost via `callbacks.registerCleanup(fn)` (composable array in `js/ui/session.js`). Guard global `keydown` handlers with `shouldIgnoreKeyEvent(e)` from `js/games/utils.js`.
 5. **HTML Escaping**: Always wrap dynamic or profile-derived text (e.g., `profile.name`, clues, prompts, user-imported data) with `escapeHtml()` before interpolating into `innerHTML`.
+6. **Agent Meta-File Sync (Post-Processing)**: Before concluding or committing substantive work that introduces or changes architecture, module contracts, cross-file invariants, persisted schema, CSS layout maps, or verification suites, check and update `AGENTS.md`, `.agents/skills/*`, and `js/types.js` so future agent sessions inherit the updated rules automatically.
 
 ## Pedagogical, UX & Cross-Browser Rules
 
