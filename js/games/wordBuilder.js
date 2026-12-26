@@ -372,6 +372,11 @@ const NOVEL_TRANSFER_BANK = [
   mTransfer('tr2-less', 2, ['-less'], '-less', 'effortless', 'After weeks of skating lessons, gliding across the rink looked effortless.', 'Needing almost no effort; smooth and easy', ['Full of hard struggle', 'Done too slowly', 'Done twice in a row'], 'Break it down: effort + -less (without)!'),
   mTransfer('tr2-able', 2, ['-able'], '-able', 'adaptable', 'Raccoons are remarkably adaptable animals that thrive in forests and cities alike.', 'Able to adjust to new places or changes', ['Unable to move anywhere', 'Living only in cold snow', 'Sleeping through winter'], 'Break it down: adapt + -able (able to be)!'),
   mTransfer('tr2-compound', 2, ['sun', 'rain', 'snow', 'star', 'water', 'light', 'book', 'fire', 'foot', 'tree'], 'compound', 'windbreak', 'Farmers planted a dense row of pine trees as a windbreak beside the field.', 'A barrier that slows or blocks strong wind', ['A gust that snaps branches', 'A windy winter storm', 'A broken weather vane'], 'Combine both compound halves: wind + break (something that breaks the wind)!'),
+  mTransfer('tr2-ly', 2, ['-ly'], '-ly', 'swiftly', 'The fox darted swiftly across the snowy trail before anyone could blink.', 'In a fast, quick way', ['In a sleepy, slow way', 'Without any direction', 'Loudly and clumsily'], 'Break it down: swift (fast) + -ly (in that way)!'),
+  mTransfer('tr2-er', 2, ['-er'], '-er', 'listener', 'Sam is a patient listener who lets every teammate finish speaking.', 'A person who listens carefully', ['A sound that echoes loudly', 'A book full of music', 'Someone who never hears'], 'Break it down: listen + -er (a person who does it)!'),
+  mTransfer('tr2-est', 2, ['-est'], '-est', 'steepest', 'The hikers saved their best boots for the steepest cliff on the map.', 'More steep than all the others', ['Flatter than a pancake', 'A little bit bumpy', 'Less tall than the hill'], 'Break it down: steep + -est (the very most)!'),
+  mTransfer('tr2-re2', 2, ['re-'], 're-', 'retrace', 'When Leo lost his mitten, he decided to retrace his footsteps back to the park.', 'Go back over the same path again', ['Race forward to a new town', 'Draw a brand-new map', 'Hide behind a tall tree'], 'Break it down: re- (again/back) + trace (follow a path)!'),
+  mTransfer('tr2-un2', 2, ['un-', '-able'], 'un- / -able', 'unbreakable', 'The explorer packed an unbreakable metal lantern for the rocky cave trip.', 'Too strong to be broken', ['Easy to crack in half', 'Already snapped in two', 'Made of thin glass'], 'Break it down: un- (not) + break + -able (able to be)!'),
 
   // Tier 3 — Grade 4–5 Greek & Latin Roots
   mTransfer('tr3-tele', 3, ['tele', 'scope', 'phone', 'graph'], 'tele-', 'telecommute', 'During the blizzard, Mom was able to telecommute from her desk at home.', 'Work from far away using computers and phones', ['Ride a fast train to town', 'Build a new radio tower', 'Measure a mountain trail'], 'Break it down: tele (far) + commute (travel to work)!'),
@@ -382,6 +387,12 @@ const NOVEL_TRANSFER_BANK = [
   mTransfer('tr3-micro', 3, ['micro', 'photo', 'astro', 'meter'], 'micro-', 'microclimate', 'Inside the sheltered canyon, mist created a cool microclimate unlike the hot desert outside.', 'A tiny local area with its own distinct weather', ['A storm covering a whole continent', 'A giant weather balloon', 'A map of star patterns'], 'Break it down: micro (tiny) + climate!'),
   mTransfer('tr3-audvis', 3, ['aud', 'vis', 'spect', 'dict', 'scrib'], 'aud/vis', 'audiovisual', 'The museum exhibit used an audiovisual display so visitors could both hear and watch history.', 'Combining sound and visual pictures together', ['Written only in tiny footnotes', 'Silent and kept in the dark', 'Carried by hand across rooms'], 'Break it down: aud (hear) + vis (see)!'),
   mTransfer('tr3-num', 3, ['tri', 'bi', 'uni', 'octa', 'penta', 'cent', 'dec', 'semi', 'multi'], 'number root', 'semiannual', 'The neighborhood book swap is a semiannual event held every spring and autumn.', 'Happening twice a year (every half-year)', ['Happening once every ten years', 'Happening every single morning', 'Happening once a century'], 'Break it down: semi (half) + annual (year)!'),
+  mTransfer('tr3-therm', 3, ['thermo', 'meter'], 'therm-', 'thermostat', 'Dad turned up the thermostat so the living room stayed cozy during the frost.', 'A device that keeps room heat steady', ['A ruler that measures snow depth', 'A blanket woven from thick wool', 'A glass jar for hot soup'], 'Break it down: therm (heat) + stat (stay steady)!'),
+  mTransfer('tr3-photo', 3, ['photo', 'astro', 'sol', 'lun'], 'photo-', 'photosphere', 'Through a safe solar filter, astronomers studied the glowing photosphere around the Sun.', 'The bright light-giving outer layer of a star', ['A dark tunnel deep underground', 'A camera lens made of plastic', 'A ring of frozen moon dust'], 'Break it down: photo (light) + sphere (round globe)!'),
+  mTransfer('tr3-tract', 3, ['tract', 'rupt'], 'tract', 'retractable', 'The toy plane had retractable landing wheels that folded neatly back inside the belly.', 'Able to be pulled back in and tucked away', ['Stuck permanently outside in the wind', 'Built to burst apart on landing', 'Too heavy to roll on a runway'], 'Break it down: re- (back) + tract (pull) + -able!'),
+  mTransfer('tr3-scrib', 3, ['scrib', 'graph', 'dict'], 'scrib', 'inscribe', 'The jeweler offered to inscribe Maya’s initials inside the silver locket.', 'Carve or write words onto a surface', ['Erase pencil marks from a page', 'Wrap a gift in shiny paper', 'Read a poem aloud on stage'], 'Break it down: in- (into) + scrib (write)!'),
+  mTransfer('tr3-ped', 3, ['ped', 'man', 'sub'], 'ped', 'quadruped', 'Unlike two-legged birds, a deer is a graceful quadruped built for leaping logs.', 'An animal that walks on four feet', ['A creature that swims with fins', 'A bicycle with four shiny handlebars', 'A bird with four bright tail feathers'], 'Break it down: quadr (four) + ped (foot)!'),
+  mTransfer('tr3-inter', 3, ['inter', 'auto', 'anti', 'multi'], 'inter-', 'interactive', 'The science museum’s interactive wall lit up and played notes whenever kids touched it.', 'Responding back and forth between user and display', ['Locked behind glass so no one can touch', 'Working strictly on its own with no input', 'Repeated silently on a blank poster'], 'Break it down: inter- (between) + active (doing/responding)!'),
 
   // Tier 4 — Grade 6+ Academic Morphology
   mTransfer('tr4-chron', 4, ['chrono', 'etymo', 'meter'], 'chron-', 'anachronism', 'Spotting a wristwatch in a movie set in ancient Rome is a funny anachronism.', 'Something placed in the wrong time period', ['A story told in exact order', 'An instrument that checks air pressure', 'A word borrowed from Greek'], 'Break it down: ana- (against/back) + chron (time)!'),
@@ -390,6 +401,14 @@ const NOVEL_TRANSFER_BANK = [
   mTransfer('tr4-duct', 4, ['duct', 'clude', 'port', 'ject', 'mit'], 'duct', 'viaduct', 'The soaring stone viaduct carried the railway smoothly across the deep valley.', 'A bridged roadway or channel leading across a valley', ['A wall built to shut out floods', 'A device that launches rockets', 'A law sending travelers away'], 'Break it down: via (road/way) + duct (lead)!'),
   mTransfer('tr4-sect', 4, ['sect', 'script', 'rupt', 'pel', 'pend'], 'sect', 'trisect', 'Geometry students tried to trisect the 90-degree angle into three equal 30-degree wedges.', 'Cut or divide into three equal parts', ['Cut cleanly into two halves', 'Write a note after signing', 'Push two magnets apart'], 'Break it down: tri (three) + sect (cut)!'),
   mTransfer('tr4-nym', 4, ['nym', 'centric', 'gress', 'cede', 'vent', 'fer', 'voke'], 'nym/centr', 'polycentric', 'Rather than one downtown hub, the sprawling metro area grew into a polycentric network.', 'Having many distinct centers instead of just one', ['Placing the Sun at the center', 'Using a false author name', 'Stepping backward from a goal'], 'Break it down: poly (many) + centr (center)!'),
+  mTransfer('tr4-vore', 4, ['vore', 'biotic', 'logy'], 'vore', 'herbivorous', 'Giant pandas are largely herbivorous, spending hours each day munching bamboo shoots.', 'Feeding primarily on plants', ['Hunting exclusively at night', 'Living in icy polar oceans', 'Sharing a nest with another species'], 'Break it down: herb (plant) + vor (eat/devour)!'),
+  mTransfer('tr4-cracy', 4, ['cracy', 'auto', 'aristo'], '-cracy', 'technocracy', 'In the sci-fi novel, engineers and scientists ran the city as a strict technocracy.', 'A government led by technical experts', ['A library devoted to ancient history', 'A machine that predicts storms', 'A city ruled by a single monarch'], 'Break it down: techno (skill/science) + -cracy (rule)!'),
+  mTransfer('tr4-mit', 4, ['mit', 'ject', 'fer'], 'mit', 'transmit', 'The deep-space probe waited for clear alignment to transmit its photos back to Earth.', 'Send signals or messages across a distance', ['Store files inside a locked vault', 'Throw away old radio parts', 'Block incoming waves with metal'], 'Break it down: trans- (across) + mit (send)!'),
+  mTransfer('tr4-clude', 4, ['clude', 'port', 'duct'], 'clud/clude', 'conclusive', 'The matching muddy boot print offered conclusive proof that settled the whole mystery.', 'Closing out doubt with decisive proof', ['Leaving every clue wide open', 'Starting a brand-new rumor', 'Refusing to examine any evidence'], 'Break it down: con- (completely) + clus/clude (close/shut)!'),
+  mTransfer('tr4-cede', 4, ['cede', 'gress', 'vent'], 'cede', 'intercede', 'When the two clubs argued over the gym schedule, the coach stepped in to intercede.', 'Step between two sides to help resolve a dispute', ['Walk away without saying a word', 'Cancel both clubs permanently', 'Take credit for someone else’s win'], 'Break it down: inter- (between) + cede (go/step)!'),
+  mTransfer('tr4-pend', 4, ['pend', 'pel', 'rupt'], 'pend', 'impending', 'Dark green clouds and falling pressure warned the coastal town of an impending storm.', 'Hanging overhead and about to happen soon', ['Already finished two weeks earlier', 'Impossible to measure with tools', 'Floating harmlessly far out at sea'], 'Break it down: im- (upon/over) + pend (hang)!'),
+  mTransfer('tr4-dict', 4, ['dict', 'voke', 'script'], 'dict', 'benediction', 'At the end of the graduation ceremony, the elder offered a warm benediction for the class.', 'Spoken good wishes or a blessing', ['A harsh accusation during a trial', 'A silent note sealed in wax', 'A strict rule banning speeches'], 'Break it down: bene (good/well) + dict (speak)!'),
+  mTransfer('tr4-baro', 4, ['baro', 'meter', 'chrono', 'etymo'], 'baro/meter', 'barometric', 'Sailors watch sudden drops in barometric readings because falling air pressure signals a gale.', 'Relating to atmospheric air-pressure measurement', ['Measuring the exact age of old fossils', 'Tracking the speed of ocean currents', 'Counting the syllables in a poem'], 'Break it down: baro (weight/pressure) + meter (measure)!'),
 ];
 
 function pickMatchingTransferRound(tier, coreItems, profile = null, recentSigs = []) {
@@ -528,7 +547,9 @@ export function extractRootFamily(item, tier = item?.tier || 1) {
 export function generateSession(tier = 1, profile = null, skill = null) {
   const bank = tier === 1 ? TIER1_BANK : tier === 2 ? TIER2_BANK : tier === 3 ? TIER3_BANK : TIER4_BANK;
   const scopeKey = `word-builder:${tier}`;
+  const trScopeKey = `word-builder-tr:${tier}`;
   const recent = getRecentPuzzleSigs(profile, scopeKey);
+  const recentTr = getRecentPuzzleSigs(profile, trScopeKey);
   const coreCount = tier >= 2 ? 4 : 5;
   const todayKey = getTodayKey();
   let chosen;
@@ -568,12 +589,16 @@ export function generateSession(tier = 1, profile = null, skill = null) {
 
   // Tiers 2–4: append 1 Novel Word Transfer Round testing an unseen word built from a root/affix just practiced!
   const items = chosen.slice();
+  let transferItem = null;
   if (tier >= 2) {
-    const transferItem = pickMatchingTransferRound(tier, chosen, profile, recent);
+    transferItem = pickMatchingTransferRound(tier, chosen, profile, recentTr);
     if (transferItem) items.push(transferItem);
   }
 
-  recordRecentPuzzleSigs(profile, scopeKey, items.map((it) => it.id), 25);
+  recordRecentPuzzleSigs(profile, scopeKey, chosen.map((it) => it.id), 25);
+  if (transferItem) {
+    recordRecentPuzzleSigs(profile, trScopeKey, [transferItem.id], 12);
+  }
 
   return items.map((item) => {
     const shuffledOptions = shuffle(item.options);

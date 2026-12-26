@@ -160,8 +160,8 @@ await check('isValidDateKey fast integer parser matches calendar edge cases exac
   for (const d of invalid) assert.equal(isValidDateKey(d), false, `Expected invalid date: ${String(d)}`);
 });
 
-// 2. Traffic Jam BFS solver exactness & speed across all 42 deep 6x6 boards
-await check('Traffic Jam flat-typed BFS solver matches all 42 deep bank boards rapidly', () => {
+// 2. Traffic Jam BFS solver exactness & speed across all 56 deep 6x6 boards
+await check('Traffic Jam flat-typed BFS solver matches all 56 deep bank boards rapidly', () => {
   const t0 = performance.now();
   let solvedCount = 0;
   for (const tier of [3, 4]) {
@@ -181,8 +181,8 @@ await check('Traffic Jam flat-typed BFS solver matches all 42 deep bank boards r
     }
   }
   const dt = performance.now() - t0;
-  assert.equal(solvedCount, 42);
-  assert.ok(dt < 800, `42 deep 6x6 BFS solves took too long: ${dt.toFixed(1)}ms`);
+  assert.equal(solvedCount, 56);
+  assert.ok(dt < 1000, `56 deep 6x6 BFS solves took too long: ${dt.toFixed(1)}ms`);
 });
 
 // 3. All 16 games x 4 tiers (including hardest sub-stages) generator latency stress under heavy profile

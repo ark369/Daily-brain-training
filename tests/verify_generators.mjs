@@ -159,9 +159,9 @@ for (const game of GAMES) {
           if (game.meta.id === 'cube-architect') {
             assert.ok(r.total >= 2, 'Total cubes must be >= 2');
             if (r.kind === 'build') {
-              const expectedSize = tier === 1 ? 2 : 3;
+              const expectedSize = 3;
               const expectedMaxH = tier <= 2 ? 2 : tier === 3 ? 3 : 4;
-              const [minTot, maxTot] = tier === 1 ? [3, 6] : tier === 2 ? [5, 10] : tier === 3 ? [8, 14] : [11, 20];
+              const [minTot, maxTot] = tier === 1 ? [3, 7] : tier === 2 ? [5, 10] : tier === 3 ? [8, 14] : [11, 20];
               assert.equal(r.grid.length, expectedSize, `Cube Architect T${tier} build must use ${expectedSize}x${expectedSize} blueprint mat`);
               assert.equal(r.maxAllowedH, expectedMaxH, `Cube Architect T${tier} build maxAllowedH mismatch`);
               assert.ok(r.total >= minTot && r.total <= maxTot, `Build total ${r.total} out of [${minTot}, ${maxTot}] for T${tier}`);
@@ -336,7 +336,7 @@ for (const game of GAMES) {
             assert.ok(Number.isFinite(r.target));
             assert.ok(targetForgeHasSolution(r), `Target Forge round must be solvable (${r.sampleSolution})`);
             if (tier === 1) {
-              assert.ok(r.target >= 6 && r.target <= 14, `T1 Target Forge bond ${r.target} out of [6, 14]`);
+              assert.ok(r.target >= 6 && r.target <= 16, `T1 Target Forge bond ${r.target} out of [6, 16]`);
             }
             if (tier === 2) {
               assert.equal(r.defaultOp, '+', 'Tier 2 Target Forge must default to + (no operator giveaway)');
@@ -720,8 +720,8 @@ check('All CHIRAL_SHAPES are orthogonally connected and strictly chiral', () => 
   }
 });
 
-// 9. Exhaustively drain and audit ALL 490 curated Word Builder, Word Connections & Story Detective items
-check('All 490 curated WordCraft and Story Detective items pass structural, spacing, and anti-spoiler checks', () => {
+// 9. Exhaustively drain and audit ALL curated Word Builder, Word Connections & Story Detective items (592 total)
+check('All curated WordCraft and Story Detective items pass structural, spacing, and anti-spoiler checks', () => {
   const wbMod = GAMES.find((g) => g.meta.id === 'word-builder');
   const wcMod = GAMES.find((g) => g.meta.id === 'word-connections');
   const sdMod = GAMES.find((g) => g.meta.id === 'story-detective');
@@ -729,7 +729,7 @@ check('All 490 curated WordCraft and Story Detective items pass structural, spac
   const drainAll = (mod, tier) => {
     const profile = { id: 'audit', wordHistory: {}, recentPuzzles: {} };
     const byKey = new Map();
-    for (let pass = 0; pass < 30; pass++) {
+    for (let pass = 0; pass < 35; pass++) {
       const rounds = mod.generateSession(tier, profile);
       let added = 0;
       for (const r of rounds) {
@@ -804,10 +804,10 @@ check('All 490 curated WordCraft and Story Detective items pass structural, spac
   }
 
   assert.equal(wbCoreTotal, 182, 'Word Builder bank must have all 182 core items');
-  assert.ok(wbTransferTotal >= 18, `Word Builder must drain >= 18 Novel Word Transfer items, got ${wbTransferTotal}`);
+  assert.equal(wbTransferTotal, 42, `Word Builder must drain all 42 Novel Word Transfer items, got ${wbTransferTotal}`);
   assert.equal(wcTotal, 180, 'Word Connections bank must have all 180 items');
   assert.equal(sdClozeTotal, 128, 'Story Detective bank must have all 128 cloze stories');
-  assert.equal(sdInfTotal, 30, 'Story Detective bank must have all 30 multi-sentence Case-File inference mysteries');
+  assert.equal(sdInfTotal, 60, 'Story Detective bank must have all 60 multi-sentence Case-File inference mysteries');
 });
 
 // 10. Verify Backup JSON export/import, legacy v1 migration, malformed rejection & unique profile IDs
@@ -930,11 +930,15 @@ check('All 128 curated Word Groups boards have unique IDs, zero duplicate words,
   assert.equal(total, 128);
 });
 
-// 14. Exhaustively verify ALL 42×2=84 deep 6×6 Traffic Jam boards + Code Cracker duplicate scoring & space counter
-check('All 84 deep 6x6 Traffic Jam boards match exact BFS optimal depths and Code Cracker handles duplicate pegs accurately', () => {
+// 14. Exhaustively verify ALL 56×2=112 deep 6×6 Traffic Jam boards + Code Cracker duplicate scoring & space counter
+check('All 112 deep 6x6 Traffic Jam boards match exact BFS optimal depths and Code Cracker handles duplicate pegs accurately', () => {
+  assert.ok(DEEP_RUSH_BANKS[3].length >= 30, 'Expected >=30 base T3 deep boards');
+  assert.ok(DEEP_RUSH_BANKS[3].filter((e) => e.minMoves >= 9).length >= 12, 'Expected >=12 T3 subStage-3 base boards (>=9 moves)');
+  assert.ok(DEEP_RUSH_BANKS[4].length >= 26, 'Expected >=26 base T4 deep boards');
+  assert.ok(DEEP_RUSH_BANKS[4].filter((e) => e.minMoves >= 13).length >= 16, 'Expected >=16 T4 subStage-3 base boards (>=13 moves)');
   for (const [tierKey, lo, hi] of [[3, 7, 10], [4, 11, 17]]) {
     const bank = DEEP_RUSH_BANKS[tierKey];
-    assert.ok(bank.length >= 18, `Expected rich Traffic Jam bank for T${tierKey}`);
+    assert.ok(bank.length >= 26, `Expected rich Traffic Jam bank for T${tierKey}`);
     for (const entry of bank) {
       for (const mirror of [false, true]) {
         const cars = mirror
@@ -1551,6 +1555,93 @@ check('Intra-session near-duplicate guards prevent same-value, same-target, same
   };
   const dueSd = getDueReviewCount(promotedKid, 'story-detective', '2026-12-10');
   assert.equal(dueSd.total, 1, 'getDueReviewCount must ignore one-shot sd-rt* and prior-tier orphaned keys');
+});
+
+// 26. Expanded longevity banks & procedural pool depth checks
+check('Expanded content banks and procedural pools sustain multi-week longevity across Story Detective, Word Builder, Code Cracker, Cube Architect, Clue Grid, Target Forge, and Number Line', () => {
+  const sdMod = GAMES.find((g) => g.meta.id === 'story-detective');
+  const wbMod = GAMES.find((g) => g.meta.id === 'word-builder');
+  const ccMod = GAMES.find((g) => g.meta.id === 'code-cracker');
+  const caMod = GAMES.find((g) => g.meta.id === 'cube-architect');
+  const cgMod = GAMES.find((g) => g.meta.id === 'clue-grid');
+  const tfMod = GAMES.find((g) => g.meta.id === 'target-forge');
+  const nlMod = GAMES.find((g) => g.meta.id === 'number-line');
+
+  const kid = { id: 'expanded-longevity', recentPuzzles: {}, wordHistory: {}, factHistory: {}, gameStats: {} };
+
+  // Story Detective T2–T4 Inference: 20 cases/tier -> 8 consecutive sessions (16 cases) must yield 16 unique inference cases!
+  for (const t of [2, 3, 4]) {
+    const infIds = new Set();
+    for (let s = 0; s < 8; s++) {
+      const rounds = sdMod.generateSession(t, kid);
+      for (const r of rounds) {
+        if (r.kind === 'inference') {
+          assert.ok(r.evidenceIdx >= 0 && r.evidenceIdx < r.sentences.length, `Invalid evidenceIdx on ${r.id}`);
+          assert.equal(new Set(r.shuffledOptions).size, 4, `Inference ${r.id} must have 4 unique choices`);
+          assert.ok(r.shuffledOptions.includes(r.answer), `Inference ${r.id} choices missing answer`);
+          infIds.add(r.id);
+        }
+      }
+    }
+    assert.equal(infIds.size, 16, `Story Detective T${t} inference should sustain 8 sessions (16 unique cases), got ${infIds.size}`);
+  }
+
+  // Word Builder T2–T4 Transfer: 14 transfers/tier -> 10 consecutive sessions must yield 10 unique transfer words!
+  for (const t of [2, 3, 4]) {
+    const trIds = new Set();
+    for (let s = 0; s < 10; s++) {
+      const rounds = wbMod.generateSession(t, kid);
+      const tr = rounds.find((r) => r.kind === 'transfer');
+      assert.ok(tr, `Word Builder T${t} session missing transfer round`);
+      assert.equal(new Set(tr.shuffledOptions).size, 4);
+      trIds.add(tr.id);
+    }
+    assert.equal(trIds.size, 10, `Word Builder T${t} transfers should sustain 10 unique sessions, got ${trIds.size}`);
+  }
+
+  // Code Cracker T1 palette rotation breaks the old 24-code ceiling (>30 unique codes over 20 sessions)
+  const ccSigs = new Set();
+  for (let s = 0; s < 20; s++) {
+    for (const r of ccMod.generateSession(1, kid)) ccSigs.add(r.signature);
+  }
+  assert.ok(ccSigs.size > 30, `Code Cracker T1 should exceed 30 unique codes via palette rotation, got ${ccSigs.size}`);
+
+  // Cube Architect T1 build breaks the old 8-grid ceiling (>16 unique build grids over 30 sessions)
+  const caBuilds = new Set();
+  for (let s = 0; s < 30; s++) {
+    for (const r of caMod.generateSession(1, kid)) {
+      if (r.kind === 'build') caBuilds.add(r.signature);
+    }
+  }
+  assert.ok(caBuilds.size >= 16, `Cube Architect T1 build should yield >=16 unique grids, got ${caBuilds.size}`);
+
+  // Clue Grid exposes >= 14 distinct themes across 30 sessions
+  const cgThemes = new Set();
+  for (let s = 0; s < 30; s++) {
+    for (const r of cgMod.generateSession(2, kid)) cgThemes.add(r.themeId);
+  }
+  assert.ok(cgThemes.size >= 14, `Clue Grid should surface >=14 themes across 30 sessions, got ${cgThemes.size}`);
+
+  // Target Forge T3 factor pairs break the old 20-pair ceiling (>= 32 unique factor sigs over 40 sessions)
+  const tfFacs = new Set();
+  for (let s = 0; s < 40; s++) {
+    for (const r of tfMod.generateSession(3, kid)) {
+      if (r.signature.startsWith('tf3:fac:')) tfFacs.add(r.signature);
+    }
+  }
+  assert.ok(tfFacs.size >= 32, `Target Forge T3 factors should yield >=32 unique pairs, got ${tfFacs.size}`);
+
+  // Number Line T4 static pools break the old 14 neg-rational / 22 percent ceilings
+  const nlNeg = new Set();
+  const nlPct = new Set();
+  for (let s = 0; s < 35; s++) {
+    for (const r of nlMod.generateSession(4, kid)) {
+      if (r.signature.startsWith('nl4:nr:')) nlNeg.add(r.signature);
+      if (r.signature.startsWith('nl4:p:')) nlPct.add(r.signature);
+    }
+  }
+  assert.ok(nlNeg.size >= 20, `Number Line T4 neg-rationals should yield >=20 unique items, got ${nlNeg.size}`);
+  assert.ok(nlPct.size >= 28, `Number Line T4 percent conversions should yield >=28 unique items, got ${nlPct.size}`);
 });
 
 console.log(`ALL ${passed} GENERATOR & LOGIC VERIFICATION CHECKS PASSED!`);

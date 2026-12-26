@@ -36,7 +36,7 @@ function makeUniqueCards(required, totalCount, minV, maxV) {
 }
 
 const BOND_PAIRS = [];
-for (let t = 6; t <= 14; t++) {
+for (let t = 6; t <= 16; t++) {
   for (let a = 2; a <= Math.floor(t / 2); a++) {
     BOND_PAIRS.push([a, t - a, t]);
   }
@@ -44,7 +44,7 @@ for (let t = 6; t <= 14; t++) {
 
 function makeBondRound() {
   const [a, b, target] = pickOne(BOND_PAIRS);
-  const cards = makeUniqueCards([a, b], 5, 1, Math.max(9, target - 1));
+  const cards = makeUniqueCards([a, b], 5, 1, Math.max(10, target - 1));
   return {
     kind: 'two-card',
     ops: ['+'],
@@ -98,9 +98,12 @@ function makeAddSubRound() {
 }
 
 const FACTOR_PAIRS = [];
-for (let a = 4; a <= 9; a++) {
-  for (let b = Math.max(5, a); b <= 9; b++) {
-    FACTOR_PAIRS.push([a, b]);
+for (let a = 3; a <= 9; a++) {
+  for (let b = Math.max(5, a); b <= 12; b++) {
+    const prod = a * b;
+    if (prod >= 20 && prod <= 84) {
+      FACTOR_PAIRS.push([a, b]);
+    }
   }
 }
 

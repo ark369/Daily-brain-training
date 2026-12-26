@@ -227,7 +227,7 @@ function layerCounts(grid) {
 /**
  * Generates a strictly monotone stepped 3D tower (grid[r][c] >= grid[r+1][c] and >= grid[r][c+1])
  * so every single column's height and every empty floor cell is 100% unambiguously visible!
- * - Tier 1: friendly 2×2 blueprint mat, max height 2 (3–6 cubes)
+ * - Tier 1: friendly 3×3 blueprint mat, max height 2 (3–7 cubes)
  * - Tier 2: 3×3 blueprint mat, max height 2 (5–10 cubes)
  * - Tier 3: 3×3 blueprint mat, max height 3 (8–14 cubes)
  * - Tier 4: 3×3 blueprint mat, max height 4 (11–20 cubes)
@@ -235,7 +235,7 @@ function layerCounts(grid) {
 function generateBuildStructure(tier) {
   const cfg =
     tier === 1
-      ? { size: 2, maxAllowedH: 2, minTotal: 3, maxTotal: 6, minBase: 2, maxBase: 4, minMaxH: 2, minHeights: 2 }
+      ? { size: 3, maxAllowedH: 2, minTotal: 3, maxTotal: 7, minBase: 2, maxBase: 6, minMaxH: 2, minHeights: 2 }
       : tier === 2
         ? { size: 3, maxAllowedH: 2, minTotal: 5, maxTotal: 10, minBase: 4, maxBase: 7, minMaxH: 2, minHeights: 2 }
         : tier === 3
@@ -285,7 +285,7 @@ function generateBuildStructure(tier) {
 
   const fallback =
     tier === 1
-      ? [[2, 1], [1, 0]]
+      ? [[2, 1, 0], [1, 0, 0], [0, 0, 0]]
       : tier === 2
         ? [[2, 2, 1], [1, 1, 0], [0, 0, 0]]
         : tier === 3

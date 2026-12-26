@@ -31,9 +31,17 @@ const THEMES = [
   { id: 'art', verb: 'painted', article: '', itemLabel: 'Color', items: ['Teal', 'Gold', 'Coral', 'Indigo'] },
   { id: 'sports', verb: 'loves', article: '', itemLabel: 'Sport', items: ['Soccer', 'Tennis', 'Swimming', 'Skating'] },
   { id: 'garden', verb: 'planted', article: 'the ', itemLabel: 'Flower', items: ['Tulip', 'Daisy', 'Sunflower', 'Rose'] },
+  { id: 'rides', verb: 'rode', article: 'the ', itemLabel: 'Vehicle', items: ['Train', 'Sailboat', 'Scooter', 'Balloon'] },
+  { id: 'books', verb: 'checked out', article: 'the ', itemLabel: 'Book', items: ['Mystery', 'Comics', 'Atlas', 'Riddles'] },
+  { id: 'ocean', verb: 'spotted', article: 'the ', itemLabel: 'Sea Creature', items: ['Dolphin', 'Octopus', 'Starfish', 'Whale'] },
+  { id: 'bakery', verb: 'baked', article: 'the ', itemLabel: 'Treat', items: ['Cookie', 'Waffle', 'Pie', 'Donut'] },
+  { id: 'crafts', verb: 'built', article: 'the ', itemLabel: 'Craft', items: ['Kite', 'Robot', 'Origami', 'Castle'] },
+  { id: 'gems', verb: 'found', article: 'the ', itemLabel: 'Treasure', items: ['Ruby', 'Pearl', 'Amber', 'Quartz'] },
+  { id: 'weather', verb: 'sketched', article: 'the ', itemLabel: 'Sky Sight', items: ['Rainbow', 'Comet', 'Cloud', 'Lightning'] },
+  { id: 'hats', verb: 'wore', article: 'the ', itemLabel: 'Hat', items: ['Crown', 'Cap', 'Beanie', 'Beret'] },
 ];
 
-const CHARACTERS = ['Fox', 'Owl', 'Otter', 'Panda', 'Dino', 'Koala', 'Penguin', 'Hedgehog'];
+const CHARACTERS = ['Fox', 'Owl', 'Otter', 'Panda', 'Dino', 'Koala', 'Penguin', 'Hedgehog', 'Bunny', 'Cat'];
 
 const CHAR_EMOJI = {
   Fox: '🦊',
@@ -44,6 +52,8 @@ const CHAR_EMOJI = {
   Koala: '🐨',
   Penguin: '🐧',
   Hedgehog: '🦔',
+  Bunny: '🐰',
+  Cat: '🐱',
 };
 
 const ITEM_EMOJI = {
@@ -79,6 +89,38 @@ const ITEM_EMOJI = {
   Daisy: '🌼',
   Sunflower: '🌻',
   Rose: '🌹',
+  Train: '🚂',
+  Sailboat: '⛵',
+  Scooter: '🛴',
+  Balloon: '🎈',
+  Mystery: '🔍',
+  Comics: '💬',
+  Atlas: '🌍',
+  Riddles: '🧩',
+  Dolphin: '🐬',
+  Octopus: '🐙',
+  Starfish: '⭐',
+  Whale: '🐳',
+  Cookie: '🍪',
+  Waffle: '🧇',
+  Pie: '🥧',
+  Donut: '🍩',
+  Kite: '🪁',
+  Robot: '🤖',
+  Origami: '🦢',
+  Castle: '🏰',
+  Ruby: '♦️',
+  Pearl: '🫧',
+  Amber: '🔶',
+  Quartz: '💎',
+  Rainbow: '🌈',
+  Comet: '☄️',
+  Cloud: '☁️',
+  Lightning: '⚡',
+  Crown: '👑',
+  Cap: '🧢',
+  Beanie: '🧶',
+  Beret: '🎨',
 };
 
 // Generate all permutations of [0..n-1] (3! = 6, 4! = 24 — instant!)

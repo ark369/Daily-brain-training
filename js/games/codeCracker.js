@@ -173,7 +173,10 @@ function makeCodeRound(tier, skill = null) {
     4: { slots: 4, paletteSize: 6, allowDuplicates: true, maxTries: isRescue ? 9 : 8, parTries: 6, feedbackMode: 'summary' },
   }[tier];
 
-  const palette = TOKENS.slice(0, cfg.paletteSize);
+  const palette =
+    cfg.paletteSize < TOKENS.length
+      ? shuffle(TOKENS).slice(0, cfg.paletteSize)
+      : TOKENS.slice(0, cfg.paletteSize);
   const paletteIds = palette.map((t) => t.id);
 
   let secret;
@@ -274,9 +277,7 @@ export function generateSession(tier = 1, profile = null, skill = null) {
     rounds.push(r);
   }
 
-  // Keep T1 buffer strictly smaller than the 24-code T1 space so eviction never stalls
-  const maxLen = Number(tier) === 1 ? 18 : 28;
-  recordRecentPuzzleSigs(profile, scopeKey, Array.from(sessionSigs), maxLen);
+  recordRecentPuzzleSigs(profile, scopeKey, Array.from(sessionSigs), 28);
   return rounds;
 }
 

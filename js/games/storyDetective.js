@@ -352,6 +352,156 @@ const TIER2_INFERENCE = [
     'Look at the two clues right next to the chalk streaks in Sentence 2!',
     'Sentence 2 points to fresh storm puddles that washed the chalk into faint streaks!'
   ),
+  mInference(
+    's2-inf-11',
+    'The Mystery Pawprints',
+    [
+      'Ben woke up to find two strawberry muffins missing from the low kitchen stool.',
+      'A trail of sticky pink crumbs led straight from the stool to the dog’s bed in the laundry room.',
+      'Ben’s little sister was still fast asleep upstairs with clean hands.',
+    ],
+    1,
+    'Who most likely ate the strawberry muffins?',
+    'The family dog',
+    ['Ben’s little sister', 'A bird outside', 'The mail carrier'],
+    'Follow the trail of pink crumbs in Sentence 2 to see where it ends!',
+    'Sentence 2 traces the sticky muffin crumbs directly to the dog’s bed!'
+  ),
+  mInference(
+    's2-inf-12',
+    'The Empty Bird Feeder',
+    [
+      'Grandma filled the hanging bird feeder with sunflower seeds right after lunch.',
+      'Ten minutes later, a plump gray squirrel leaped from the oak branch, clung upside down, and shook seeds onto the grass.',
+      'By sunset, the feeder tube was completely empty and the squirrel’s cheeks were bulging.',
+    ],
+    1,
+    'How did the squirrel reach the hanging feeder?',
+    'By jumping from a nearby oak branch',
+    ['By climbing a wooden ladder', 'By flying with cardboard wings', 'By digging under the porch'],
+    'Re-read Sentence 2 to see exactly where the squirrel leaped from!',
+    'Sentence 2 explains that the squirrel leaped straight from the oak branch onto the feeder!'
+  ),
+  mInference(
+    's2-inf-13',
+    'The Shrinking Snowman',
+    [
+      'Aiden built a tall snowman in the sunny front yard on Saturday morning.',
+      'On Sunday afternoon, a warm southerly breeze raised the temperature to 52°F.',
+      'By dinner, only a carrot, two pebbles, and a wide wet puddle remained on the grass.',
+    ],
+    1,
+    'What caused Aiden’s snowman to disappear?',
+    'Warm weather melted the snow',
+    ['Someone carried it into a truck', 'A dog buried the carrot underground', 'Fresh snow covered it up'],
+    'Check the temperature clue in Sentence 2!',
+    'Sentence 2 shows a warm 52°F breeze melted the snowman into a wet puddle!'
+  ),
+  mInference(
+    's2-inf-14',
+    'The Locked Lunchbox',
+    [
+      'At recess, Chloe reached into her backpack and pulled out a bright red lunchbox covered in dinosaur stickers.',
+      'She always carries a blue lunchbox with a silver star patch on the front.',
+      'Looking inside the red lid, she spotted the name "MATEO" written in black marker.',
+    ],
+    2,
+    'Why did Chloe have the wrong lunchbox?',
+    'She accidentally grabbed Mateo’s lunchbox',
+    ['Her blue lunchbox turned red', 'The cafeteria painted new stickers', 'She left her backpack at home'],
+    'Check the name written inside the lid in Sentence 3!',
+    'Sentence 3 reveals Mateo’s name inside the lid, proving Chloe grabbed his lunchbox by mistake!'
+  ),
+  mInference(
+    's2-inf-15',
+    'The Silent Flashlight',
+    [
+      'Omar clicked his camping flashlight inside the tent, and the bulb stayed dark.',
+      'When he unscrewed the bottom cap, one battery had been inserted backward with its flat side facing the bulb.',
+      'As soon as he flipped that battery around to match the plus sign, a bright beam lit up the tent.',
+    ],
+    1,
+    'Why did the flashlight fail to turn on at first?',
+    'One battery was facing the wrong way',
+    ['The glass lens was cracked', 'The tent roof blocked the light', 'Both batteries were missing'],
+    'Look at what Omar discovered when he opened the cap in Sentence 2!',
+    'Sentence 2 shows one battery was put in backward—flipping it fixed the circuit right away!'
+  ),
+  mInference(
+    's2-inf-16',
+    'The Soggy Comic Book',
+    [
+      'Tessa left her favorite comic book flat on the backyard picnic table before heading inside.',
+      'At 6:00 AM, the automatic lawn sprinklers popped up and sprayed the entire yard for fifteen minutes.',
+      'When Tessa came outside after breakfast, the comic pages were wrinkled and dripping wet.',
+    ],
+    1,
+    'What soaked Tessa’s comic book?',
+    'The morning lawn sprinklers',
+    ['An overturned lemonade cup', 'A leaky kitchen faucet', 'A melting snowman'],
+    'Check what sprayed water across the yard at 6:00 AM in Sentence 2!',
+    'Sentence 2 points directly to the automatic lawn sprinklers spraying the yard!'
+  ),
+  mInference(
+    's2-inf-17',
+    'The Vanishing Ice Pop',
+    [
+      'Noah unwrapped a purple grape ice pop and set it on a plate beside the sunny patio chair.',
+      'He ran inside for ten minutes to find his missing soccer cleats.',
+      'When he returned, only a wooden stick sat inside a sticky purple lake on the plate.',
+    ],
+    0,
+    'Why did the ice pop turn into a puddle so quickly?',
+    'It sat unrefrigerated in the hot sun',
+    ['A raccoon licked the whole plate dry', 'The wooden stick absorbed the juice', 'Noah dropped it into a pool'],
+    'Check WHERE Noah left the frozen treat in Sentence 1!',
+    'Sentence 1 shows Noah left the ice pop out by the sunny patio chair where sunlight melted it!'
+  ),
+  mInference(
+    's2-inf-18',
+    'The Jumbled Puzzles',
+    [
+      'Three puzzle boxes tumbled off the closet shelf and spilled onto the rug together.',
+      'Zoe flipped each piece over and noticed the ocean pieces had blue backs, the jungle pieces had green backs, and the space pieces had black backs.',
+      'Within five minutes, she sorted every piece back into its right box without even looking at the pictures.',
+    ],
+    1,
+    'How did Zoe sort the three mixed puzzles so fast?',
+    'Each puzzle had a different back color',
+    ['She measured every piece with a ruler', 'She glued the edge pieces first', 'The boxes sorted themselves'],
+    'Look at the clever clue Zoe spotted on the backs of the pieces in Sentence 2!',
+    'Sentence 2 explains each puzzle had its own unique back color (blue, green, or black)!'
+  ),
+  mInference(
+    's2-inf-19',
+    'The Muddy Hallway',
+    [
+      'Dad noticed four muddy boot prints leading from the front mat straight to the coat closet.',
+      'Both of Maya’s sneakers on the shoe rack were spotless and bone dry.',
+      'Inside the closet, Leo’s green rain boots were still dripping wet and caked with brown clay.',
+    ],
+    2,
+    'Who tracked mud into the hallway?',
+    'Leo',
+    ['Maya', 'The neighbor’s cat', 'Nobody came inside'],
+    'Check which pair of shoes was still wet and covered in clay in Sentence 3!',
+    'Sentence 3 points to Leo’s wet, clay-caked rain boots as the exact match for the muddy prints!'
+  ),
+  mInference(
+    's2-inf-20',
+    'The Squeaky Door',
+    [
+      'Every time Mom opened the pantry door, the top metal hinge let out a loud squeak.',
+      'She wiped the hinge clean and squeezed two drops of cooking oil onto the dry metal pin.',
+      'After swinging the door back and forth twice, it glided open in total silence.',
+    ],
+    1,
+    'What stopped the pantry door from squeaking?',
+    'Oiling the dry metal hinge pin',
+    ['Painting the wooden door blue', 'Taking the door off the closet', 'Closing the kitchen window'],
+    'Look at what Mom put on the hinge in Sentence 2!',
+    'Sentence 2 shows two drops of oil lubricated the dry metal hinge so it stopped squeaking!'
+  ),
 ];
 
 // Tier 3 Multi-Sentence Case-File Inference & Fair-Test Mysteries (10)
@@ -505,6 +655,156 @@ const TIER3_INFERENCE = [
     ['White paper makes ice', 'Thermometers fail in sunlight', 'Black paper creates wind'],
     'Look at the only difference between the two fair-test setups (Sentence 1) and the result (Sentence 3)!',
     'Sentence 3 proves dark black paper absorbed far more radiant heat from sunlight than reflective white paper!'
+  ),
+  mInference(
+    's3-inf-11',
+    'The Rusty Bike Chain',
+    [
+      'Nora oiled her bicycle chain before riding home through a salty puddle near the ocean pier.',
+      'Her brother’s un-oiled bike rolled through the exact same puddle right behind her.',
+      'Three days later, Nora’s chain still spun smoothly while her brother’s chain was crusted with orange rust.',
+    ],
+    2,
+    'What did the thin coat of oil prevent?',
+    'Salty water contacting the bare metal',
+    ['The tires from rolling in sand', 'The sun from warming the spokes', 'The pedals from turning backward'],
+    'Compare both bikes’ identical puddle ride against their different outcomes in Sentence 3!',
+    'Sentence 3 shows the oiled chain resisted rust, proving oil shielded bare metal from corrosive salt water!'
+  ),
+  mInference(
+    's3-inf-12',
+    'The Sinking Orange',
+    [
+      'In science lab, Tariq dropped an unpeeled orange into a deep water tank and watched it bob near the surface.',
+      'He peeled off the thick, spongy rind and dropped the bare orange segments back into the exact same tank.',
+      'Immediately, the peeled orange sank straight to the glass bottom.',
+    ],
+    1,
+    'Why did the whole orange float before Tariq peeled it?',
+    'Tiny air pockets inside the spongy peel',
+    ['The tank water got colder overnight', 'Orange juice turned heavier in air', 'Peeling added extra seeds inside'],
+    'Look at what Tariq removed in Sentence 2 — how is the rind’s texture described?',
+    'Sentence 2 highlights the thick, spongy rind full of trapped air pockets that gave the unpeeled orange buoyancy!'
+  ),
+  mInference(
+    's3-inf-13',
+    'The Echoing Gym',
+    [
+      'During band rehearsal in the empty gym, every snare drum beat bounced loudly off the bare concrete walls.',
+      'Before the evening concert, parents hung heavy velvet curtains and rolled out rows of padded chairs.',
+      'Once the room filled with curtains, chairs, and listeners, the sharp echo almost vanished.',
+    ],
+    2,
+    'What caused the harsh echo to fade during the concert?',
+    'Soft fabrics and people absorbed sound',
+    ['The drummer played half as fast', 'Concrete walls shrank in the heat', 'The gym doors blew open outside'],
+    'Compare what changed between rehearsal and the concert in Sentences 2 and 3!',
+    'Sentence 3 confirms that soft curtains, padded chairs, and people absorbed sound waves instead of bouncing them back!'
+  ),
+  mInference(
+    's3-inf-14',
+    'The Dewy Pitcher',
+    [
+      'Mina filled a dry metal pitcher with ice water and set it on a coaster on the humid porch.',
+      'Five minutes later, sparkling droplets coated the entire outside of the pitcher even though the rim was completely dry.',
+      'When she poured out the water and checked the metal seams, not a single leak existed.',
+    ],
+    1,
+    'Where did the water droplets on the outside come from?',
+    'Water vapor in the warm humid air',
+    ['Tiny pinholes in the metal seams', 'Ice cubes splashing over the rim', 'Rain falling through the porch roof'],
+    'Check Sentences 2 and 3 — the rim stayed dry and there were no leaks, so what touched the cold outside?',
+    'Sentence 2 shows droplets formed on a dry, leak-free outside wall via condensation of humid air vapor!'
+  ),
+  mInference(
+    's3-inf-15',
+    'The Tilted Compass',
+    [
+      'Jude held a hiking compass steady on a picnic table and saw its red needle point north toward the pines.',
+      'As soon as he laid his heavy steel flashlight right beside the compass rim, the needle swung wildly east.',
+      'When he slid the flashlight two feet away, the needle snapped right back toward the northern pines.',
+    ],
+    1,
+    'Why did the compass needle suddenly point east?',
+    'The steel flashlight pulled the magnet',
+    ['Earth’s magnetic north moved east', 'Wind pushed the needle through glass', 'The pine trees blocked magnetism'],
+    'Watch what moved right next to the compass the exact moment the needle swung in Sentence 2!',
+    'Sentence 2 proves the nearby steel flashlight interfered magnetically with the compass needle!'
+  ),
+  mInference(
+    's3-inf-16',
+    'The Paper Bridge Test',
+    [
+      'Owen balanced a flat sheet of notebook paper across two books, and it collapsed under just three pennies.',
+      'Next, he folded an identical sheet into crisp accordion pleats like a paper fan and spanned the same gap.',
+      'The pleated bridge held forty-two pennies before bending.',
+    ],
+    1,
+    'What made the second bridge fourteen times stronger?',
+    'Folding the paper into rigid ridges',
+    ['Using thicker cardboard instead', 'Placing the two books closer together', 'Swapping pennies for lighter coins'],
+    'Notice the paper and gap stayed identical — what single structural change did Owen make in Sentence 2?',
+    'Sentence 2 shows accordion pleats stiffened the exact same paper so it resisted downward bending!'
+  ),
+  mInference(
+    's3-inf-17',
+    'The Missing Sourdough',
+    [
+      'Chef Lin mixed two identical jars of bread dough with yeast, flour, and water.',
+      'She placed Jar A inside the warm sunny kitchen and Jar B inside the chilly 40°F refrigerator.',
+      'Two hours later, Jar A had puffed to double its height while Jar B had barely budged.',
+    ],
+    2,
+    'What does Chef Lin’s fair test show about yeast?',
+    'Warmth speeds up yeast activity',
+    ['Refrigerators remove flour from dough', 'Yeast needs total darkness to rise', 'Cold air turns dough into stone'],
+    'Compare the only difference in setup (Sentence 2) with the height difference in Sentence 3!',
+    'Sentence 3 proves warm temperatures accelerated the yeast’s gas production while cold slowed it down!'
+  ),
+  mInference(
+    's3-inf-18',
+    'The Saltwater Egg',
+    [
+      'An egg sank straight to the bottom of a tall glass filled with plain tap water.',
+      'Priya stirred six spoonfuls of table salt into the water until it completely dissolved.',
+      'When she lowered the same egg back in, it floated right near the top of the glass.',
+    ],
+    1,
+    'Why did the egg start floating on the second try?',
+    'Dissolved salt made the water denser',
+    ['The egg shell absorbed air bubbles', 'Stirring warmed the glass rim', 'The egg lost half its weight'],
+    'Look at what Priya changed about the water itself in Sentence 2!',
+    'Sentence 2 shows dissolved salt increased the water’s density above the egg’s density, lifting the egg upward!'
+  ),
+  mInference(
+    's3-inf-19',
+    'The Midnight Owl Pellets',
+    [
+      'Park rangers wondered what wild owls hunted near the meadow without disturbing the sleeping birds.',
+      'Beneath the tall pine roosts, they collected regurgitated pellets containing tiny intact rodent skulls and beetle shells.',
+      'No fish scales or berry seeds appeared in any of the forty pellets they examined.',
+    ],
+    1,
+    'Which food source do the pellets confirm the meadow owls ate?',
+    'Small rodents and crunchy beetles',
+    ['River trout and minnows', 'Wild blackberries and acorns', 'Pine needles and tree bark'],
+    'Inspect the exact physical remains found inside the pellets in Sentence 2!',
+    'Sentence 2 provides direct evidence of rodent skulls and beetle shells inside the owls’ pellets!'
+  ),
+  mInference(
+    's3-inf-20',
+    'The Split Rain Gauge',
+    [
+      'Hana set an open glass rain gauge in the middle of the open lawn and a second gauge right under a leafy oak.',
+      'After a brief ten-minute drizzle, the lawn gauge read 4 millimeters while the oak gauge was still bone dry.',
+      'Only after an hour of heavy rain did water finally start dripping into the oak gauge.',
+    ],
+    1,
+    'Why did the oak gauge stay dry during the short drizzle?',
+    'Dense tree leaves intercepted the light rain',
+    ['Rain clouds avoided the oak tree', 'The oak gauge had a sealed lid', 'Warm grass melted extra water'],
+    'Compare the two locations in Sentence 1 with the early drizzle result in Sentence 2!',
+    'Sentence 2 shows the leafy oak canopy caught and held light drizzle before heavier rain finally dripped through!'
   ),
 ];
 
@@ -660,6 +960,156 @@ const TIER4_INFERENCE = [
     'Connect the money-saving goal in Sentence 1 with the chain reaction in Sentences 2 and 3!',
     'Removing shade triggered an urban heat-island feedback loop (Sentence 2), costing more than it saved!'
   ),
+  mInference(
+    's4-inf-11',
+    'The Ice Cream Spike',
+    [
+      'A coastal city noticed that monthly ice cream sales and sunburn clinic visits rose and fell together all year.',
+      'A blog post urged the mayor to ban ice cream trucks in July to stop residents from getting sunburned.',
+      'Weather logs showed that both numbers peaked strictly during hot, cloudless summer weeks.',
+    ],
+    2,
+    'What logical flaw invalidates the blog’s proposal?',
+    'A hidden third variable causes both',
+    ['Sunburn clinics sell ice cream', 'Ice cream lowers body temperature', 'Weather logs miss winter months'],
+    'Look at Sentence 3 — what shared cause drives BOTH ice cream sales and sunburns at the same time?',
+    'Sentence 3 reveals hot sunny weather is the confounding variable causing both trends (correlation ≠ causation)!'
+  ),
+  mInference(
+    's4-inf-12',
+    'The Missing Armor',
+    [
+      'Engineers mapped bullet holes on returning cargo planes and saw heavy damage on the wings and tail, but almost none on the engines.',
+      'One planner suggested adding thick armor only where the most holes appeared on the wings.',
+      'A statistician objected that planes struck in the engines never made it back to the airfield to be counted.',
+    ],
+    2,
+    'Which reasoning error did the statistician catch?',
+    'Survivorship bias in the sample',
+    ['Rounding errors on wing maps', 'Lack of metal for tail armor', 'Engines are already bulletproof'],
+    'Re-read Sentence 3 — which group of planes was completely missing from the airfield data?',
+    'Sentence 3 exposes survivorship bias: only returning planes were observed, hiding where fatal hits occurred!'
+  ),
+  mInference(
+    's4-inf-13',
+    'The Midnight Pollen Test',
+    [
+      'A gardener claimed her new purple fertilizer doubled tomato yields compared to last year’s harvest.',
+      'This summer, however, she also moved the plants from a shaded porch into full sun and installed a drip timer.',
+      'No untreated control plants were grown in the sunny bed for comparison.',
+    ],
+    1,
+    'Why is the gardener’s fertilizer claim unproven?',
+    'Multiple variables changed at once',
+    ['Tomatoes cannot absorb purple dye', 'Drip timers drown tomato roots', 'Last year’s harvest was unmeasured'],
+    'Count how many growing conditions changed simultaneously in Sentence 2!',
+    'Sentence 2 shows sunlight and watering changed alongside the fertilizer, confounding any fair cause-and-effect test!'
+  ),
+  mInference(
+    's4-inf-14',
+    'The Rare-Coin Alarm',
+    [
+      'A museum installed a scanner that catches 99% of counterfeit coins, yet still mislabels 1% of genuine coins as fake.',
+      'Out of 10,000 coins scanned in a week, only 10 were actually counterfeit while 9,990 were real.',
+      'As a result, the alarm flagged 10 true fakes alongside roughly 100 completely genuine coins.',
+    ],
+    2,
+    'Why were most alarm alerts false positives despite 99% accuracy?',
+    'Genuine coins vastly outnumber fakes',
+    ['The scanner broke mid-week', 'Counterfeits weigh less than 1%', 'Staff forgot to calibrate alarms'],
+    'Compare the 10 true fakes against the 100 flagged genuine coins in Sentences 2 and 3!',
+    'Sentence 3 illustrates base-rate neglect: 1% of a huge genuine group (100) swamps 99% of a tiny fake group (10)!'
+  ),
+  mInference(
+    's4-inf-15',
+    'The Faster Highway',
+    [
+      'To end rush-hour gridlock, city planners spent millions adding two extra lanes to the main commuter highway.',
+      'Within a year, thousands of former train riders switched to driving because the wider road looked inviting.',
+      'Soon average commute times were right back to where they started, only with more cars idling.',
+    ],
+    1,
+    'Which feedback pattern explains why congestion returned?',
+    'Added capacity attracted new demand',
+    ['New asphalt slowed down tires', 'Trains stopped running permanently', 'Drivers forgot highway speed limits'],
+    'Look at how commuters changed their behavior in Sentence 2 after the lanes opened!',
+    'Sentence 2 demonstrates induced demand: easier driving pulled riders off trains until congestion re-equilibrated!'
+  ),
+  mInference(
+    's4-inf-16',
+    'The Average Salary Pitch',
+    [
+      'A small robotics shop boasted that its "average employee salary" was $140,000 per year.',
+      'Public filings revealed nine junior technicians earned $45,000 each while the founder paid himself $995,000.',
+      'Half of the staff earned less than a third of the advertised average figure.',
+    ],
+    1,
+    'Why did the mean mislead job applicants?',
+    'One extreme outlier skewed the mean',
+    ['Technicians worked only half-time', 'The shop forgot to count the founder', 'Salaries dropped after filings'],
+    'Compare the nine technicians’ pay against the single outlier in Sentence 2!',
+    'Sentence 2 shows one $995,000 outlier pulled the mean far above the $45,000 median earned by 90% of workers!'
+  ),
+  mInference(
+    's4-inf-17',
+    'The Lucky Streak Myth',
+    [
+      'During a robotics showcase, a fair coin landed on heads six times in a row.',
+      'Half the audience bet heavily on tails for flip seven, insisting tails was "statistically overdue."',
+      'Yet each toss remained an independent 50–50 event with no memory of prior flips.',
+    ],
+    2,
+    'What reasoning mistake did the bettors make?',
+    'Treating independent events as linked',
+    ['Using a weighted double-headed coin', 'Counting only five flips instead of six', 'Ignoring air resistance on coins'],
+    'Focus on what Sentence 3 says about whether a fair coin remembers earlier tosses!',
+    'Sentence 3 exposes the gambler’s fallacy: independent random events never "owe" a balancing outcome!'
+  ),
+  mInference(
+    's4-inf-18',
+    'The Acoustic Ceiling',
+    [
+      'A historic library replaced its soft wool carpets with sleek marble tile to make cleaning effortless.',
+      'Within days, patrons complained that even quiet whispers and chair scrapes echoed painfully across the hall.',
+      'Hard, flat stone reflects sound waves repeatedly instead of absorbing their energy like fabric fibers do.',
+    ],
+    2,
+    'What trade-off did the renovation create?',
+    'Easier cleaning increased sound reverberation',
+    ['Marble tiles shrank the room size', 'Patrons started shouting on purpose', 'Wool carpets created loud echoes'],
+    'Connect the material swap in Sentence 1 to the acoustic physics explained in Sentence 3!',
+    'Sentence 3 explains why replacing sound-absorbing carpet with reflective marble amplified echoes throughout the hall!'
+  ),
+  mInference(
+    's4-inf-19',
+    'The Vanishing Kelp',
+    [
+      'When sea otters disappeared from a rocky cove, purple sea urchin populations exploded across the seafloor.',
+      'The unchecked urchins grazed the towering kelp forest down to bare stone within two seasons.',
+      'Once otters were reintroduced, urchin numbers fell and baby kelp fronds began sprouting again.',
+    ],
+    0,
+    'What ecological role did sea otters play in the cove?',
+    'Keystone predator protecting the kelp',
+    ['Direct fertilizer for kelp roots', 'Competitor chasing away young fish', 'Migrating visitor with no food impact'],
+    'Trace the top-down chain reaction starting from Sentence 1 when otters disappeared!',
+    'Sentence 1 shows otters kept urchins in check—without that keystone predator, urchins wiped out the kelp!'
+  ),
+  mInference(
+    's4-inf-20',
+    'The Quiet Meter',
+    [
+      'A town offered a cash bonus to any neighborhood that cut peak-evening electricity use by 15%.',
+      'Oak Street won the prize, but utility records showed residents had simply shifted laundry and dishwashers to 11:00 PM.',
+      'Total weekly kilowatt-hours barely changed, yet the local power plant avoided blackouts during the 6:00 PM crunch.',
+    ],
+    2,
+    'What was the actual grid benefit of Oak Street’s habit shift?',
+    'Relieving peak-hour strain on the grid',
+    ['Cutting total energy use in half', 'Shutting down appliances all week', 'Eliminating the need for night power'],
+    'Look at the two halves of Sentence 3 — what stayed flat versus what problem was solved?',
+    'Sentence 3 clarifies that load shifting barely lowered total kWh, yet prevented peak-demand blackouts at 6:00 PM!'
+  ),
 ];
 
 // Cross-Game Root Transfer Bank (24 unseen contextual mysteries — 8 per tier across Tiers 2–4).
@@ -759,8 +1209,8 @@ export function generateSession(tier = 1, profile = null, skill = null, todayKey
       pickedInf = pickFreshFromPool(infBank, (it) => it.id, recentInf, new Set(), infCount);
       pickedCloze = pickFreshFromPool(clozeBank, (it) => it.id, recentCloze, new Set(), clozeCount);
     }
-    // Separate scopes prevent the 10-case inference bank from overflowing a shared 24-slot buffer
-    recordRecentPuzzleSigs(profile, infScopeKey, pickedInf.map((it) => it.id), 8);
+    // Separate scopes keep the 20-case inference bank fresh across 8 consecutive sessions
+    recordRecentPuzzleSigs(profile, infScopeKey, pickedInf.map((it) => it.id), 16);
     recordRecentPuzzleSigs(profile, scopeKey, pickedCloze.map((it) => it.id), 22);
 
     if (transferMatch) {

@@ -269,8 +269,8 @@ function makeMissingWeightRound(tier) {
 function makeEqualGroupRound(tier, preferredKind = null) {
   const shapeKind = preferredKind || pickOne(ALL_KINDS);
   const info = WEIGHT_ITEMS[shapeKind];
-  const count = tier === 1 ? 2 : pickOne([2, 3, 4]);
-  const xVal = tier === 1 ? randInt(2, 7) : randInt(2, 9);
+  const count = tier === 1 ? pickOne([2, 2, 3]) : pickOne([2, 3, 4]);
+  const xVal = tier === 1 ? (count === 2 ? randInt(2, 9) : randInt(2, 5)) : randInt(2, 9);
   const total = count * xVal;
 
   const shapePan = Array.from({ length: count }, () => ({ type: 'shape', kind: shapeKind }));
@@ -547,9 +547,9 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
   if (tier === 1) {
     const roll = Math.random();
     const opFn =
-      roll < 3 / 6
+      roll < 4 / 8
         ? () => {
-            const k = randInt(1, 3);
+            const k = randInt(1, 4);
             return {
               fn: (x) => x + k,
               ruleLabel: `+ ${k}`,
@@ -559,15 +559,15 @@ export function makeFunctionMachineRound(tier, preferredFamily = null) {
               workedRule: `Every number going in gets +${k} added to it.`,
             };
           }
-        : roll < 5 / 6
+        : roll < 7 / 8
           ? () => {
-              const k = randInt(1, 2);
+              const k = randInt(1, 3);
               return {
                 fn: (x) => x - k,
                 ruleLabel: `− ${k}`,
                 sig: `fm1:-${k}`,
-                inputs: shuffle([3, 4, 5, 6, 7, 8]).slice(0, 4),
-                probeCandidates: [2, 9, 10],
+                inputs: shuffle([4, 5, 6, 7, 8, 9]).slice(0, 4),
+                probeCandidates: [3, 10, 11],
                 workedRule: `The machine subtracts ${k} from every input.`,
               };
             }
