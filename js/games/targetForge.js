@@ -299,12 +299,43 @@ export function evalOp(a, op, b) {
   return null;
 }
 
+const canonPair = (a, op, b) => (op === '+' || op === '×' ? `${Math.min(a, b)}${op}${Math.max(a, b)}` : `${a}${op}${b}`);
+
+export function canonicalizeExpression(isThree, v0, op1, v1, op2 = null, v2 = null) {
+  if (!isThree) return canonPair(v0, op1, v1);
+
+  const isAdd1 = op1 === '+' || op1 === '−';
+  const isAdd2 = op2 === '+' || op2 === '−';
+  if (isAdd1 && isAdd2) {
+    const pos = [v0];
+    const neg = [];
+    (op1 === '+' ? pos : neg).push(v1);
+    (op2 === '+' ? pos : neg).push(v2);
+    pos.sort((a, b) => a - b);
+    neg.sort((a, b) => a - b);
+    return `add:${pos.join(',')}-${neg.join(',')}`;
+  }
+
+  const isMul1 = op1 === '×' || op1 === '÷';
+  const isMul2 = op2 === '×' || op2 === '÷';
+  if (isMul1 && isMul2) {
+    const num = [v0];
+    const den = [];
+    (op1 === '×' ? num : den).push(v1);
+    (op2 === '×' ? num : den).push(v2);
+    num.sort((a, b) => a - b);
+    den.sort((a, b) => a - b);
+    return `mul:${num.join(',')}/${den.join(',')}`;
+  }
+
+  return `(${canonPair(v0, op1, v1)})${op2}${v2}`;
+}
+
 function countDistinctSolutions(round) {
   const isThree = round.kind === 'three-card';
   const sols = new Set();
   const cards = round.cards;
   const ops = round.ops;
-  const canonPair = (a, op, b) => (op === '+' || op === '×' ? `${Math.min(a, b)}${op}${Math.max(a, b)}` : `${a}${op}${b}`);
 
   if (!isThree) {
     for (let i = 0; i < cards.length; i++) {
@@ -312,7 +343,7 @@ function countDistinctSolutions(round) {
         if (i === j) continue;
         for (const op of ops) {
           if (evalOp(cards[i], op, cards[j]) === round.target) {
-            sols.add(canonPair(cards[i], op, cards[j]));
+            sols.add(canonicalizeExpression(false, cards[i], op, cards[j]));
           }
         }
       }
@@ -328,7 +359,7 @@ function countDistinctSolutions(round) {
             if (mid === null) continue;
             for (const o2 of ops) {
               if (evalOp(mid, o2, cards[k]) === round.target) {
-                sols.add(`(${canonPair(cards[i], o1, cards[j])})${o2}${cards[k]}`);
+                sols.add(canonicalizeExpression(true, cards[i], o1, cards[j], o2, cards[k]));
               }
             }
           }
@@ -412,6 +443,17 @@ const OP_NAMES = {
   '÷': 'divided by',
 };
 
+const OP_GLYPHS = {
+  '+': '<svg class="forge-op-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5.5v13M5.5 12h13" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>',
+  '−': '<svg class="forge-op-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.5 12h13" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>',
+  '×': '<svg class="forge-op-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>',
+  '÷': '<svg class="forge-op-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.5 12h13" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="12" cy="6.4" r="2.05" fill="currentColor"/><circle cx="12" cy="17.6" r="2.05" fill="currentColor"/></svg>',
+};
+
+function renderOpGlyph(op) {
+  return OP_GLYPHS[op] || op;
+}
+
 function evalPreview(a, op, b) {
   if (a === null || b === null) return null;
   const exact = evalOp(a, op, b);
@@ -456,11 +498,14 @@ export function renderRound(container, round, callbacks) {
   }
 
   function canonicalCurrent() {
-    const v0 = round.cards[slots[0]];
-    const v1 = round.cards[slots[1]];
-    const c1 = op1 === '+' || op1 === '×' ? `${Math.min(v0, v1)}${op1}${Math.max(v0, v1)}` : `${v0}${op1}${v1}`;
-    if (!isThree) return c1;
-    return `(${c1})${op2}${round.cards[slots[2]]}`;
+    return canonicalizeExpression(
+      isThree,
+      round.cards[slots[0]],
+      op1,
+      round.cards[slots[1]],
+      op2,
+      isThree ? round.cards[slots[2]] : null
+    );
   }
 
   function nextEmptySlot(startFrom = 0) {
@@ -522,19 +567,19 @@ export function renderRound(container, round, callbacks) {
     };
 
     const opPicker = (which, activeVal) => {
+      const opLabel = OP_NAMES[activeVal] || activeVal;
       if (round.ops.length === 1) {
-        return `<span class="forge-op-fixed">${activeVal}</span>`;
+        return `<span class="forge-op-fixed" role="img" aria-label="${opLabel}">${renderOpGlyph(activeVal)}</span>`;
       }
       const isOpen = !solved && openOp === which;
       const justLanded = !isOpen && currentLanded === which;
       const opCount = round.ops.length;
-      const opLabel = OP_NAMES[activeVal] || activeVal;
       const fanOffsets =
         opCount === 4
-          ? ['74px', '24px', '-24px', '-74px']
+          ? ['81px', '27px', '-27px', '-81px']
           : opCount === 3
-            ? ['52px', '0px', '-52px']
-            : ['26px', '-26px'];
+            ? ['54px', '0px', '-54px']
+            : ['27px', '-27px'];
       return `
         <div class="forge-op-wrap ${isOpen ? 'is-open' : ''}" data-op-which="${which}">
           <button type="button"
@@ -547,7 +592,7 @@ export function renderRound(container, round, callbacks) {
             ${opCount >= 4 ? '<span class="forge-stack-tile layer-4" aria-hidden="true"></span>' : ''}
             ${opCount >= 3 ? '<span class="forge-stack-tile layer-3" aria-hidden="true"></span>' : ''}
             <span class="forge-stack-tile layer-2" aria-hidden="true"></span>
-            <span class="forge-stack-top">${activeVal}</span>
+            <span class="forge-stack-top">${renderOpGlyph(activeVal)}</span>
           </button>
           ${
             isOpen
@@ -562,9 +607,7 @@ export function renderRound(container, round, callbacks) {
                                   aria-selected="${activeVal === op}"
                                   aria-label="${OP_NAMES[op] || op}"
                                   data-op-choice="${op}"
-                                  data-op-which="${which}">
-                            ${op}
-                          </button>`
+                                  data-op-which="${which}">${renderOpGlyph(op)}</button>`
                      )
                      .join('')}
                  </div>`
@@ -741,7 +784,11 @@ export function renderRound(container, round, callbacks) {
           return;
         }
         if (round.requireSecondWay && canon === firstWayCanon) {
-          callbacks.onRetry('Already built that way — try different cards or operators!');
+          callbacks.onRetry(
+            expr === firstWayExpr
+              ? 'Already built that way — try different cards or operators!'
+              : 'Same math in a new order — try different cards or operators!'
+          );
           return;
         }
 

@@ -42,7 +42,7 @@ import {
 import { CHIRAL_SHAPES, cellsSignature, rotateCells90CW, flipCellsHorizontal } from '../js/games/shapeShifter.js';
 import { foldNet3D, VALID_CUBE_NETS, INVALID_CUBE_NETS } from '../js/games/shapeComposer.js';
 import { traceTrack, traceBeam } from '../js/games/trackBeamLab.js';
-import { evalOp } from '../js/games/targetForge.js';
+import { evalOp, canonicalizeExpression } from '../js/games/targetForge.js';
 import { countCageSolutions } from '../js/games/cageMath.js';
 import { countValidAssignments } from '../js/games/clueGrid.js';
 import { solveTrafficJam, DEEP_RUSH_BANKS } from '../js/games/trafficJam.js';
@@ -1307,6 +1307,19 @@ check('Target Forge Tier 4 enforces exact integer division and serves division-c
     }
   }
   assert.equal(sawDivSolution, true, 'Tier 4 Target Forge sessions must include exact-division blueprints');
+
+  // Commutative & associative reorderings must collapse to identical canonical keys
+  assert.equal(canonicalizeExpression(false, 8, '+', 5), canonicalizeExpression(false, 5, '+', 8));
+  assert.equal(canonicalizeExpression(false, 6, '×', 7), canonicalizeExpression(false, 7, '×', 6));
+  assert.equal(canonicalizeExpression(true, 6, '+', 11, '+', 4), canonicalizeExpression(true, 4, '+', 6, '+', 11));
+  assert.equal(canonicalizeExpression(true, 10, '+', 6, '−', 4), canonicalizeExpression(true, 10, '−', 4, '+', 6));
+  assert.equal(canonicalizeExpression(true, 25, '−', 4, '−', 3), canonicalizeExpression(true, 25, '−', 3, '−', 4));
+  assert.equal(canonicalizeExpression(true, 2, '×', 3, '×', 5), canonicalizeExpression(true, 5, '×', 2, '×', 3));
+  assert.equal(canonicalizeExpression(true, 54, '÷', 6, '×', 9), canonicalizeExpression(true, 9, '×', 54, '÷', 6));
+  assert.equal(canonicalizeExpression(true, 24, '÷', 2, '÷', 3), canonicalizeExpression(true, 24, '÷', 3, '÷', 2));
+  // Genuinely distinct expressions must remain distinct
+  assert.notEqual(canonicalizeExpression(true, 5, '×', 4, '+', 6), canonicalizeExpression(true, 5, '×', 6, '−', 4));
+  assert.notEqual(canonicalizeExpression(true, 6, '+', 4, '×', 3), canonicalizeExpression(true, 6, '×', 4, '+', 6));
 });
 
 // 22. Cross-Game Root Transfer (Word Builder -> Story Detective 7-14 days later)
