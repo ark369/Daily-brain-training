@@ -6,7 +6,7 @@
  * - Tiers 3 & 4 also include Orthographic Top-View matching rounds.
  */
 
-import { randInt, shuffle, makeNumericChoices } from './utils.js';
+import { randInt, shuffle, makeNumericChoices, createResetConfirm } from './utils.js';
 import { getRecentPuzzleSigs, recordRecentPuzzleSigs, getRecentRecencyRank } from '../storage.js';
 
 export const meta = {
@@ -602,8 +602,15 @@ function renderBuildRound(container, round, callbacks) {
     return userGrid.flat().reduce((a, b) => a + b, 0);
   }
 
+  const clearConfirm = createResetConfirm({
+    registerCleanup: callbacks.registerCleanup,
+    onChange: () => render(),
+  });
+
   function render() {
     const curTotal = userTotal();
+    if ((solved || curTotal === 0) && clearConfirm.isArmed()) clearConfirm.disarm();
+    const armed = clearConfirm.isArmed();
     wrap.innerHTML = `
       <div class="build-compare">
         <div class="build-panel">
@@ -623,7 +630,11 @@ function renderBuildRound(container, round, callbacks) {
       </div>
 
       <div class="rotate-controls">
-        <button type="button" class="btn btn-secondary" id="btn-build-clear" ${curTotal === 0 || solved ? 'disabled' : ''}>Clear</button>
+        <button type="button"
+                class="btn btn-secondary ${armed ? 'is-confirm-armed' : ''}"
+                id="btn-build-clear"
+                aria-label="${armed ? 'Sure? Clear (tap again to confirm)' : 'Clear'}"
+                ${curTotal === 0 || solved ? 'disabled' : ''}>${armed ? 'Sure? Clear' : 'Clear'}</button>
         <button type="button" class="btn btn-primary" id="btn-build-check" ${solved ? 'disabled' : ''}>Check Build</button>
       </div>
     `;
@@ -641,6 +652,7 @@ function renderBuildRound(container, round, callbacks) {
         btn.innerHTML = h > 0 ? `<span class="build-cell-num">${h}</span>` : '<span class="build-cell-zero">·</span>';
         btn.addEventListener('click', () => {
           if (solved) return;
+          clearConfirm.disarm();
           callbacks.playClick();
           userGrid[r][c] = (userGrid[r][c] + 1) % (maxAllowedH + 1);
           mismatchKeys.delete(`${r},${c}`);
@@ -649,6 +661,7 @@ function renderBuildRound(container, round, callbacks) {
         btn.addEventListener('contextmenu', (e) => {
           e.preventDefault();
           if (solved) return;
+          clearConfirm.disarm();
           callbacks.playClick();
           userGrid[r][c] = userGrid[r][c] > 0 ? userGrid[r][c] - 1 : maxAllowedH;
           mismatchKeys.delete(`${r},${c}`);
@@ -659,15 +672,18 @@ function renderBuildRound(container, round, callbacks) {
     }
 
     wrap.querySelector('#btn-build-clear').addEventListener('click', () => {
-      if (solved) return;
+      if (solved || userTotal() === 0) return;
       callbacks.playClick();
+      if (!clearConfirm.requestConfirm()) return;
       for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) userGrid[r][c] = 0;
       mismatchKeys.clear();
+      callbacks.clearFeedback?.();
       render();
     });
 
     wrap.querySelector('#btn-build-check').addEventListener('click', () => {
       if (solved) return;
+      clearConfirm.disarm();
       if (userTotal() === 0) {
         callbacks.onRetry('Tap squares on the mat to stack blocks first!', { skipCooldown: true });
         return;

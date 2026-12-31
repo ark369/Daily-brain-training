@@ -9,7 +9,7 @@
  * - Tier 4 (Trailblazer): Spicy 4×4 & full 5×5 grids (1–5) with +, −, ×, and ÷ cages!
  */
 
-import { randInt, pickOne, shuffle, shouldIgnoreKeyEvent } from './utils.js';
+import { randInt, pickOne, shuffle, shouldIgnoreKeyEvent, createResetConfirm } from './utils.js';
 import {
   getRecentPuzzleSigs,
   recordRecentPuzzleSigs,
@@ -561,15 +561,40 @@ export function renderRound(container, round, callbacks) {
   const clearBtn = document.createElement('button');
   clearBtn.type = 'button';
   clearBtn.className = 'btn btn-secondary';
+  clearBtn.id = 'cm-clear-btn';
   clearBtn.textContent = 'Clear All';
+
+  function hasBoardWork() {
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (values[r][c] > 0 || notes[r][c].size > 0) return true;
+      }
+    }
+    return false;
+  }
+
+  const clearConfirm = createResetConfirm({
+    registerCleanup: callbacks.registerCleanup,
+    onChange: () => syncClearBtn(),
+  });
+
+  function syncClearBtn() {
+    const canClear = !solved && hasBoardWork();
+    if (!canClear && clearConfirm.isArmed()) clearConfirm.disarm();
+    clearBtn.disabled = !canClear;
+    clearConfirm.syncButton(clearBtn, 'Clear All', 'Sure? Clear');
+  }
+
   clearBtn.addEventListener('click', () => {
-    if (solved) return;
+    if (solved || !hasBoardWork()) return;
     callbacks.playClick();
+    if (!clearConfirm.requestConfirm()) return;
     for (let r = 0; r < n; r++) {
       values[r].fill(0);
       for (let c = 0; c < n; c++) notes[r][c].clear();
     }
     lastPlacedKey = '';
+    callbacks.clearFeedback?.();
     draw();
   });
 
@@ -581,6 +606,7 @@ export function renderRound(container, round, callbacks) {
     if (solved || !notesEnabled) return;
     const val = Boolean(next);
     if (noteMode === val) return;
+    clearConfirm.disarm();
     callbacks.playClick();
     noteMode = val;
     draw();
@@ -613,6 +639,7 @@ export function renderRound(container, round, callbacks) {
       'aria-label',
       noteMode ? 'Clear notes in selected square' : 'Erase selected square'
     );
+    syncClearBtn();
   }
 
   function autoCleanPeerNotes(r, c, d) {
@@ -684,8 +711,9 @@ export function renderRound(container, round, callbacks) {
   function lockSolvedUi() {
     solved = true;
     noteMode = false;
+    clearConfirm.disarm();
     checkBtn.disabled = true;
-    clearBtn.disabled = true;
+    syncClearBtn();
     eraseBtn.disabled = true;
     tileButtons.forEach((b) => {
       b.disabled = true;
@@ -697,6 +725,7 @@ export function renderRound(container, round, callbacks) {
 
   function toggleNoteAt(r, c, d) {
     if (solved || !notesEnabled) return;
+    clearConfirm.disarm();
     callbacks.playClick();
     if (values[r][c] > 0) {
       values[r][c] = 0;
@@ -714,6 +743,7 @@ export function renderRound(container, round, callbacks) {
 
   function eraseSelected() {
     if (solved) return;
+    clearConfirm.disarm();
     const [sr, sc] = selected;
     if (noteMode) {
       if (notes[sr][sc].size > 0 || values[sr][sc] > 0) {
@@ -757,6 +787,7 @@ export function renderRound(container, round, callbacks) {
 
   function placeDigitAt(r, c, d, { advanceSelection = false } = {}) {
     if (solved) return;
+    clearConfirm.disarm();
     callbacks.playClick();
     if (d > 0 && values[r][c] !== d) placementCount += 1;
     values[r][c] = d;
@@ -937,6 +968,7 @@ export function renderRound(container, round, callbacks) {
 
   checkBtn.addEventListener('click', () => {
     if (solved) return;
+    clearConfirm.disarm();
     const state = evaluateBoardState();
     if (state.isSolved) {
       lockSolvedUi();
@@ -1012,6 +1044,7 @@ export function renderRound(container, round, callbacks) {
       btn.dataset.c = String(c);
       btn.addEventListener('click', () => {
         if (solved || Date.now() < suppressClickUntil) return;
+        clearConfirm.disarm();
         callbacks.playClick();
         selected = [r, c];
         draw();

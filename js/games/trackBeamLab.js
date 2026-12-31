@@ -7,7 +7,7 @@
  * - Tier 4 (Trailblazer): 6×6 Beam Splitter Lab — split a laser into TWO beams to light up 2 Crystal Targets simultaneously!
  */
 
-import { randInt, pickOne, shuffle } from './utils.js';
+import { randInt, pickOne, shuffle, createResetConfirm } from './utils.js';
 import { getRecentPuzzleSigs, recordRecentPuzzleSigs, getRecentRecencyRank } from '../storage.js';
 
 export const meta = {
@@ -1258,9 +1258,22 @@ function renderBeamRound(container, round, callbacks) {
     goalStrip.innerHTML = chips.join('');
   }
 
+  const resetConfirm = createResetConfirm({
+    registerCleanup: callbacks.registerCleanup,
+    onChange: () => syncResetBtn(),
+  });
+
+  function syncResetBtn() {
+    const canReset = !solved && flips > 0;
+    if (!canReset && resetConfirm.isArmed()) resetConfirm.disarm();
+    resetBtn.disabled = !canReset;
+    resetConfirm.syncButton(resetBtn, 'Reset', 'Sure? Reset');
+  }
+
   function completeBeamWin() {
     solved = true;
     beamVisible = true;
+    resetConfirm.disarm();
     resetBtn.disabled = true;
     fireBtn.disabled = true;
     draw();
@@ -1303,6 +1316,7 @@ function renderBeamRound(container, round, callbacks) {
       if (!cell.locked) {
         btn.addEventListener('click', () => {
           if (solved) return;
+          resetConfirm.disarm();
           callbacks.playClick();
           cell.orient = 1 - cell.orient;
           flips += 1;
@@ -1355,13 +1369,14 @@ function renderBeamRound(container, round, callbacks) {
         }
       }
     }
-    resetBtn.disabled = solved || flips === 0;
+    syncResetBtn();
     fireBtn.disabled = solved;
     drawOverlay(trace);
   }
 
   fireBtn.addEventListener('click', () => {
     if (solved || !isPredict) return;
+    resetConfirm.disarm();
     fireAttempts += 1;
     beamVisible = true;
     const after = traceBeam(grid);
@@ -1388,6 +1403,7 @@ function renderBeamRound(container, round, callbacks) {
   resetBtn.addEventListener('click', () => {
     if (solved || flips === 0) return;
     callbacks.playClick();
+    if (!resetConfirm.requestConfirm()) return;
     for (let r = 0; r < round.size; r++) {
       for (let c = 0; c < round.size; c++) {
         grid[r][c].orient = round.initialGrid[r][c].orient;
@@ -1395,6 +1411,7 @@ function renderBeamRound(container, round, callbacks) {
     }
     flips = 0;
     if (isPredict) beamVisible = false;
+    callbacks.clearFeedback?.();
     draw();
   });
 

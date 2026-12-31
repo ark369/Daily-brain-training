@@ -328,13 +328,33 @@
   cursor: wait;
 }
 
+/* Two-tap inline confirmation state for destructive board resets/clears */
+.btn.is-confirm-armed {
+  background: var(--gentle-retry-soft);
+  color: var(--compute-dark);
+  border-color: var(--compute);
+  box-shadow: 0 3px 0 hsla(14, 76%, 44%, 0.35), 0 0 0 3px hsla(14, 76%, 54%, 0.16);
+  animation: popIn 180ms var(--ease-spring);
+}
+
+.btn.is-confirm-armed:hover:not(:disabled) {
+  background: var(--compute-soft);
+  color: var(--compute-dark);
+}
+
+.btn.is-confirm-armed:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 hsla(14, 76%, 44%, 0.35);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .retry-cooldown-bar {
     animation: none;
     opacity: 0.35;
   }
 
-  .feedback-banner.retry.is-pace-pulsed {
+  .feedback-banner.retry.is-pace-pulsed,
+  .btn.is-confirm-armed {
     animation: none;
   }
 }

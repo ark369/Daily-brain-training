@@ -8,7 +8,7 @@
  * - Tier 4 (Trailblazer): 6×6 deep lookahead puzzles, 11–16 optimal moves!
  */
 
-import { randInt, pickOne, shuffle, shouldIgnoreKeyEvent } from './utils.js';
+import { randInt, pickOne, shuffle, shouldIgnoreKeyEvent, createResetConfirm } from './utils.js';
 import {
   getRecentPuzzleSigs,
   recordRecentPuzzleSigs,
@@ -1156,12 +1156,25 @@ export function renderRound(container, round, callbacks) {
     });
   }
 
+  resetBtn.id = 'tj-reset-btn';
+  const resetConfirm = createResetConfirm({
+    registerCleanup: callbacks.registerCleanup,
+    onChange: () => syncResetBtn(),
+  });
+
+  function syncResetBtn() {
+    const canReset = !solved && history.length > 0;
+    if (!canReset && resetConfirm.isArmed()) resetConfirm.disarm();
+    resetBtn.disabled = !canReset;
+    resetConfirm.syncButton(resetBtn, 'Reset', 'Sure? Reset');
+  }
+
   function updateHud() {
     statsBar.innerHTML = solved
       ? `<span class="tj-stat-pill">Moves: <strong>${history.length}</strong> · Best: <strong>${round.minMoves}</strong></span>`
       : `<span class="tj-stat-pill">Moves: <strong>${history.length}</strong></span>`;
     undoBtn.disabled = solved || history.length === 0;
-    resetBtn.disabled = solved || history.length === 0;
+    syncResetBtn();
     hintBtn.disabled = solved;
     exitGate.classList.toggle('is-solved', solved);
     exitGate.innerHTML = solved
@@ -1177,6 +1190,7 @@ export function renderRound(container, round, callbacks) {
 
   function commitMove(idx, newP) {
     if (solved || newP === pos[idx]) return;
+    resetConfirm.disarm();
     history.push(pos.slice());
     pos[idx] = newP;
     selectedIdx = idx;
@@ -1224,6 +1238,7 @@ export function renderRound(container, round, callbacks) {
 
   undoBtn.addEventListener('click', () => {
     if (solved || history.length === 0) return;
+    resetConfirm.disarm();
     callbacks.playClick();
     pos = history.pop();
     hintMove = null;
@@ -1233,6 +1248,7 @@ export function renderRound(container, round, callbacks) {
   resetBtn.addEventListener('click', () => {
     if (solved || history.length === 0) return;
     callbacks.playClick();
+    if (!resetConfirm.requestConfirm()) return;
     pos = round.initialPos.slice();
     history.length = 0;
     hintMove = null;
@@ -1241,6 +1257,7 @@ export function renderRound(container, round, callbacks) {
 
   hintBtn.addEventListener('click', () => {
     if (solved) return;
+    resetConfirm.disarm();
     callbacks.playClick();
     const res = solveTrafficJam(n, round.vehicles, pos, 8000);
     if (res.solvable && res.firstMove) {

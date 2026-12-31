@@ -73,3 +73,71 @@ export function shouldIgnoreKeyEvent(event) {
   }
   return isModalOpen();
 }
+
+/**
+ * Two-tap inline confirmation guard for destructive board resets/clears.
+ * First activation arms confirmation (auto-disarms after timeoutMs or on disarm());
+ * second activation confirms and returns true. Automatically registers timer cleanup.
+ *
+ * @param {{ registerCleanup?: (fn: () => void) => void, onChange?: (armed: boolean) => void, timeoutMs?: number }} [opts]
+ */
+export function createResetConfirm(opts = {}) {
+  const { registerCleanup, onChange, timeoutMs = 3500 } = opts;
+  let armed = false;
+  let timer = null;
+
+  function clearTimer() {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  }
+
+  function disarm() {
+    clearTimer();
+    if (!armed) return;
+    armed = false;
+    onChange?.(false);
+  }
+
+  function arm() {
+    clearTimer();
+    armed = true;
+    onChange?.(true);
+    timer = setTimeout(() => {
+      timer = null;
+      if (armed) {
+        armed = false;
+        onChange?.(false);
+      }
+    }, timeoutMs);
+  }
+
+  function requestConfirm() {
+    if (!armed) {
+      arm();
+      return false;
+    }
+    clearTimer();
+    armed = false;
+    onChange?.(false);
+    return true;
+  }
+
+  if (typeof registerCleanup === 'function') {
+    registerCleanup(clearTimer);
+  }
+
+  return {
+    isArmed: () => armed,
+    requestConfirm,
+    disarm,
+    syncButton(btn, idleLabel, confirmLabel) {
+      if (!btn) return;
+      btn.textContent = armed ? confirmLabel : idleLabel;
+      btn.classList.toggle('is-confirm-armed', armed);
+      btn.setAttribute('aria-label', armed ? `${confirmLabel} (tap again to confirm)` : idleLabel);
+    },
+  };
+}
+

@@ -7,7 +7,7 @@
  *   all 11 mathematically valid cube nets + 8 classic invalid impostors + "Which face lands opposite ★?").
  */
 
-import { randInt, pickOne, shuffle, shouldIgnoreKeyEvent } from './utils.js';
+import { randInt, pickOne, shuffle, shouldIgnoreKeyEvent, createResetConfirm } from './utils.js';
 import {
   getRecentPuzzleSigs,
   recordRecentPuzzleSigs,
@@ -1168,8 +1168,16 @@ function renderTileFitRound(container, round, callbacks) {
     if (rotBtn) {
       rotBtn.disabled = solved || selectedId === null;
     }
-    resetBtn.disabled = solved || filledCount === 0;
+    const canReset = !solved && filledCount > 0;
+    if (!canReset && resetConfirm.isArmed()) resetConfirm.disarm();
+    resetBtn.disabled = !canReset;
+    resetConfirm.syncButton(resetBtn, 'Reset', 'Sure? Reset');
   }
+
+  const resetConfirm = createResetConfirm({
+    registerCleanup: callbacks.registerCleanup,
+    onChange: () => syncTray(),
+  });
 
   function syncAll() {
     syncBoard();
@@ -1181,6 +1189,7 @@ function renderTileFitRound(container, round, callbacks) {
     const nowFilled = piecesState.reduce((sum, p) => sum + (p.placedAt ? p.placedAt.length : 0), 0);
     if (nowFilled === round.targetCells.length) {
       solved = true;
+      resetConfirm.disarm();
       selectedId = null;
       hoverAnchor = null;
       hoverPlacedPieceId = null;
@@ -1193,6 +1202,7 @@ function renderTileFitRound(container, round, callbacks) {
   }
 
   function commitPlacement(piece, cells) {
+    resetConfirm.disarm();
     piece.placedAt = cells;
     const nextFree = piecesState.find((p) => !p.placedAt);
     selectedId = nextFree ? nextFree.id : null;
@@ -1210,6 +1220,7 @@ function renderTileFitRound(container, round, callbacks) {
   function rotatePiece(piece, delta = 1) {
     if (solved || !round.allowRotate || !piece) return;
     if (piece.placedAt && !(activeDrag && activeDrag.dragging && activeDrag.piece === piece)) return;
+    resetConfirm.disarm();
     callbacks.playClick();
     callbacks.clearFeedback?.();
     piece.rotSteps += delta;
@@ -1574,9 +1585,10 @@ function renderTileFitRound(container, round, callbacks) {
   }
 
   resetBtn.addEventListener('click', () => {
-    if (solved) return;
+    if (solved || !piecesState.some((p) => p.placedAt !== null)) return;
     if (activeDrag) activeDrag.cleanup();
     callbacks.playClick();
+    if (!resetConfirm.requestConfirm()) return;
     callbacks.clearFeedback?.();
     piecesState.forEach((p) => {
       p.placedAt = null;

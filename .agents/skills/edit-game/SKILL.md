@@ -35,6 +35,7 @@ Follow this workflow whenever modifying any file under `js/games/` or game style
 - **Kid-First Copy Budgets**: Keep `prompt` ≤8 words, visual-win `onCorrect` messages ≤6 words, and `onRetry` / `strategyTip` cues ≤12–15 words of concrete kid speech. Avoid adult jargon (e.g., "whole-number trap", "partial products") and never quote an already-highlighted board clue or restate a visible counter in prose.
 - **Honest Scaffolding & No Duplicate Hints**: Only provide `renderWorkedExample` or `round.workedSteps` when they give a genuine puzzle-specific walkthrough (never duplicate `strategyTip`). Do not add a second lightbulb hint button inside a game—board helpers should highlight directly on the board without competing prose banners.
 - **Tailored Reflections Only**: `session.js` only displays a reflection beat when the round/game passes a puzzle-specific `reflection` object. Keep reflection chip labels and replies concise (≤8 words).
+- **Destructive Board Resets**: Always guard whole-board `Reset` / `Clear All` buttons with `createResetConfirm({ registerCleanup: callbacks.registerCleanup, onChange })` from `./utils.js` (inline two-tap arming with `.is-confirm-armed`, disabled when board is empty, disarmed on board interaction). Never use `window.confirm()`.
 
 ## 2c. Repetition Guards & LRU Freshness
 

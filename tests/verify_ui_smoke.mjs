@@ -866,4 +866,114 @@ await check('Shape Shifter Mirror Painter plays Outward Mirror Wave on solve and
   }
 });
 
+// 13. Regression: Destructive board & skill resets require two-step inline confirmation
+await check('Destructive resets in Cage Math, Clue Grid, and Parent Corner require two-step confirmation', () => {
+  const state = loadState();
+  const profile = state.profiles[1];
+  profile.tier = 2;
+
+  // A) Cage Math: disabled when empty -> 1st click arms without clearing -> board interaction disarms -> 2nd click clears
+  const cmMod = GAMES.find((g) => g.meta.id === 'cage-math');
+  const cmCleanup = runGameSession(
+    mainEl,
+    state,
+    profile,
+    cmMod,
+    {},
+    { onExitHome: () => {}, onStartGame: () => {}, onToggleSound: () => true }
+  );
+  const cmClearBtn = mainEl.querySelector('#cm-clear-btn');
+  const cmTileBtn = mainEl.querySelector('.cm-key[data-digit="1"]');
+  const cmCells = mainEl.querySelectorAll('.cm-cell');
+  assert.ok(cmClearBtn && cmTileBtn && cmCells.length >= 9, 'Expected Cage Math grid, tile pad, and Clear All button');
+  assert.equal(cmClearBtn.disabled, true, 'Cage Math Clear All should start disabled on empty grid');
+
+  cmTileBtn.click();
+  assert.equal(cmClearBtn.disabled, false, 'Cage Math Clear All should enable after placing a tile');
+  assert.equal(mainEl.querySelectorAll('.cm-cell.has-tile').length, 1, 'One cell should display placed tile');
+
+  // First click arms confirmation without wiping placed digit
+  cmClearBtn.click();
+  assert.ok(cmClearBtn.classList.contains('is-confirm-armed'), 'First click must arm Clear All');
+  assert.equal(cmClearBtn.textContent, 'Sure? Clear');
+  assert.equal(mainEl.querySelectorAll('.cm-cell.has-tile').length, 1, 'First click must NOT wipe placed digit');
+
+  // Tapping a board cell disarms without wiping
+  cmCells[1].click();
+  assert.equal(cmClearBtn.classList.contains('is-confirm-armed'), false, 'Interacting with board must disarm Clear All');
+  assert.equal(cmClearBtn.textContent, 'Clear All');
+  assert.equal(mainEl.querySelectorAll('.cm-cell.has-tile').length, 1, 'Board interaction must preserve placed digit');
+
+  // Arm + confirm second tap wipes grid and disables Clear All
+  cmClearBtn.click();
+  assert.ok(cmClearBtn.classList.contains('is-confirm-armed'));
+  cmClearBtn.click();
+  assert.equal(cmClearBtn.classList.contains('is-confirm-armed'), false, 'Confirmed clear must disarm button');
+  assert.equal(cmClearBtn.disabled, true, 'Empty grid after clear must disable Clear All');
+  assert.equal(mainEl.querySelectorAll('.cm-cell.has-tile').length, 0, 'Confirmed clear must wipe placed digits');
+  cmCleanup();
+
+  // B) Clue Grid (Tier 2 logic grid): disabled when empty -> 1st click arms -> 2nd click clears marks
+  const cgMod = GAMES.find((g) => g.meta.id === 'clue-grid');
+  const cgRounds = cgMod.generateSession(2, null);
+  const lgRound = cgRounds.find((r) => r.mode === 'logic-grid') || cgRounds[0];
+  const cgCleanups = [];
+  mainEl.innerHTML = '';
+  cgMod.renderRound(mainEl, lgRound, {
+    profile,
+    skill: null,
+    playClick: () => {},
+    playCorrect: () => {},
+    playRetry: () => {},
+    playSwitch: () => {},
+    speakRule: () => {},
+    registerCleanup: (fn) => { if (typeof fn === 'function') cgCleanups.push(fn); },
+    setPrompt: () => {},
+    onCorrect: () => {},
+    onRetry: () => {},
+    clearFeedback: () => {},
+    onCustomComplete: () => {},
+  });
+  let lgClear = mainEl.querySelector('#btn-lg-clear');
+  assert.ok(lgClear && lgClear.disabled, 'Clue Grid Clear should start disabled when grid is empty');
+  mainEl.querySelector('.lg-cell').click();
+  lgClear = mainEl.querySelector('#btn-lg-clear');
+  assert.equal(lgClear.disabled, false, 'Clue Grid Clear should enable after marking a cell');
+  lgClear.click();
+  lgClear = mainEl.querySelector('#btn-lg-clear');
+  assert.ok(lgClear.classList.contains('is-confirm-armed'), 'First click must arm Clue Grid Clear');
+  assert.equal(mainEl.querySelectorAll('.lg-cell.is-no').length, 1, 'First click must preserve grid marks');
+  lgClear.click();
+  lgClear = mainEl.querySelector('#btn-lg-clear');
+  assert.equal(mainEl.querySelectorAll('.lg-cell.is-no').length, 0, 'Second click must clear grid marks');
+  assert.equal(lgClear.disabled, true, 'Empty grid after clear must disable Clue Grid Clear');
+  for (const fn of cgCleanups) fn();
+
+  // C) Parent Corner: Reset All to Starting Tier requires Cancel / Confirm Reset All
+  setGameSkillOverride(profile, 'cage-math', 3.8, 'compute');
+  state.activeProfileId = profile.id;
+  modalRoot.innerHTML = '';
+  openParentModal(modalRoot, state, { onStateUpdated: () => {}, onToast: () => {} });
+  const progressTab = modalRoot.querySelector('[data-ptab="progress"]');
+  assert.ok(progressTab, 'Expected Progress tab in Parent Corner');
+  progressTab.click();
+
+  const firstResetBtn = modalRoot.querySelector('#btn-reset-all-skills');
+  assert.ok(firstResetBtn, 'Expected Reset All to Starting Tier button');
+  firstResetBtn.click();
+  assert.ok(modalRoot.querySelector('#btn-cancel-reset-skills'), 'First click must show Cancel button');
+  assert.equal(profile.gameSkills['cage-math'].rating, 3.8, 'First click must NOT reset skills yet');
+
+  modalRoot.querySelector('#btn-cancel-reset-skills').click();
+  assert.equal(modalRoot.querySelector('#btn-cancel-reset-skills'), null, 'Cancel must disarm reset confirmation');
+  assert.equal(profile.gameSkills['cage-math'].rating, 3.8, 'Cancel must preserve skill override');
+
+  modalRoot.querySelector('#btn-reset-all-skills').click();
+  modalRoot.querySelector('#btn-reset-all-skills').click();
+  assert.notEqual(profile.gameSkills['cage-math'].rating, 3.8, 'Confirmed reset must reset skills to starting tier');
+
+  modalRoot.querySelector('#btn-close-parent').click();
+  assertZeroGlobalListeners('destructive reset confirmations');
+});
+
 console.log(`ALL ${passed} UI SMOKE & LIFECYCLE VERIFICATION CHECKS PASSED!`);

@@ -9,7 +9,7 @@
  * - Tier 4 (Trailblazer): 4×4 pure deduction Logic Grid (zero direct giveaways; "Neither/Nor", "Either/Or", & elimination!).
  */
 
-import { pickOne, shuffle } from './utils.js';
+import { pickOne, shuffle, createResetConfirm } from './utils.js';
 import { getRecentPuzzleSigs, recordRecentPuzzleSigs, getRecentRecencyRank } from '../storage.js';
 
 export const meta = {
@@ -499,8 +499,25 @@ function renderLogicGrid(container, round, callbacks) {
     return perm;
   }
 
+  function hasAnyMark() {
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (marks[r][c] !== 0) return true;
+      }
+    }
+    return false;
+  }
+
+  const clearConfirm = createResetConfirm({
+    registerCleanup: callbacks.registerCleanup,
+    onChange: () => render(),
+  });
+
   function render() {
     const readyPerm = getSelectedAssignment();
+    const anyMark = hasAnyMark();
+    if ((solved || !anyMark) && clearConfirm.isArmed()) clearConfirm.disarm();
+    const armed = clearConfirm.isArmed();
     let matchedCount = 0;
     for (let r = 0; r < n; r++) {
       if (marks[r].includes(1)) matchedCount += 1;
@@ -548,7 +565,11 @@ function renderLogicGrid(container, round, callbacks) {
       </div>
 
       <div class="rotate-controls">
-        <button type="button" class="btn btn-secondary" id="btn-lg-clear" ${solved ? 'disabled' : ''}>Clear</button>
+        <button type="button"
+                class="btn btn-secondary ${armed ? 'is-confirm-armed' : ''}"
+                id="btn-lg-clear"
+                aria-label="${armed ? 'Sure? Clear (tap again to confirm)' : 'Clear'}"
+                ${!anyMark || solved ? 'disabled' : ''}>${armed ? 'Sure? Clear' : 'Clear'}</button>
         <button type="button" class="btn btn-primary" id="btn-lg-check" ${!readyPerm || solved ? 'disabled' : ''}>
           ${readyPerm ? 'Check Matches' : `Check (${matchedCount}/${n} ✓)`}
         </button>
@@ -558,6 +579,7 @@ function renderLogicGrid(container, round, callbacks) {
     wrap.querySelectorAll('.lg-cell').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (solved) return;
+        clearConfirm.disarm();
         callbacks.playClick();
         violatedIndices.clear();
         const r = Number(btn.dataset.r);
@@ -580,15 +602,18 @@ function renderLogicGrid(container, round, callbacks) {
     });
 
     wrap.querySelector('#btn-lg-clear').addEventListener('click', () => {
-      if (solved) return;
+      if (solved || !hasAnyMark()) return;
       callbacks.playClick();
+      if (!clearConfirm.requestConfirm()) return;
       violatedIndices.clear();
       for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) marks[r][c] = 0;
+      callbacks.clearFeedback?.();
       render();
     });
 
     wrap.querySelector('#btn-lg-check').addEventListener('click', () => {
       if (solved) return;
+      clearConfirm.disarm();
       const perm = getSelectedAssignment();
       if (!perm) return;
       const ok = round.truth.every((val, idx) => perm[idx] === val);

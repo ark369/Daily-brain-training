@@ -34,6 +34,7 @@ export function openParentModal(modalRoot, state, handlers) {
   let activeTab = 'profiles'; // 'profiles' | 'progress' | 'science'
   let editingProfileId = state.activeProfileId;
   let confirmingDeleteId = null;
+  let confirmingResetSkills = false;
   let themeDrawerOpen = false;
 
   function onEscKey(e) {
@@ -279,9 +280,16 @@ export function openParentModal(modalRoot, state, handlers) {
             <div>
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
                 <span class="field-label">Live Per-Game Adaptive Skill Levels (1.0–4.9 · Optional Override)</span>
-                <button type="button" class="btn btn-ghost" id="btn-reset-all-skills" style="min-height:28px;padding:2px 8px;font-size:0.76rem;color:var(--ink-muted);">
-                  Reset All to Starting Tier
-                </button>
+                ${
+                  confirmingResetSkills
+                    ? `<div style="display:inline-flex;align-items:center;gap:6px;">
+                         <button type="button" class="btn btn-secondary" id="btn-cancel-reset-skills" style="min-height:30px;padding:3px 10px;font-size:0.76rem;">Cancel</button>
+                         <button type="button" class="btn btn-warm" id="btn-reset-all-skills" style="min-height:30px;padding:3px 10px;font-size:0.76rem;">Confirm Reset All</button>
+                       </div>`
+                    : `<button type="button" class="btn btn-ghost" id="btn-reset-all-skills" style="min-height:28px;padding:2px 8px;font-size:0.76rem;color:var(--ink-muted);">
+                         Reset All to Starting Tier
+                       </button>`
+                }
               </div>
               <div class="skill-override-grid">
                 ${coaching.gameLevels
@@ -396,6 +404,7 @@ export function openParentModal(modalRoot, state, handlers) {
       btn.addEventListener('click', () => {
         activeTab = btn.dataset.ptab;
         confirmingDeleteId = null;
+        confirmingResetSkills = false;
         render();
       });
     });
@@ -404,6 +413,7 @@ export function openParentModal(modalRoot, state, handlers) {
       btn.addEventListener('click', () => {
         editingProfileId = btn.dataset.editProfile;
         confirmingDeleteId = null;
+        confirmingResetSkills = false;
         render();
       });
     });
@@ -548,15 +558,29 @@ export function openParentModal(modalRoot, state, handlers) {
         });
       });
 
+      const cancelResetAllBtn = modalRoot.querySelector('#btn-cancel-reset-skills');
+      if (cancelResetAllBtn) {
+        cancelResetAllBtn.addEventListener('click', () => {
+          confirmingResetSkills = false;
+          render({ preserveScroll: true });
+        });
+      }
+
       const resetAllBtn = modalRoot.querySelector('#btn-reset-all-skills');
       if (resetAllBtn) {
         resetAllBtn.addEventListener('click', () => {
+          if (!confirmingResetSkills) {
+            confirmingResetSkills = true;
+            render({ preserveScroll: true });
+            return;
+          }
+          confirmingResetSkills = false;
           for (const g of GAMES) {
             setGameSkillOverride(selectedProfile, g.meta.id, seedRatingForTier(selectedProfile.tier, 1), g.meta.pillar);
           }
           saveState(state);
           handlers.onToast(`Reset ${selectedProfile.name}'s skills to starting tier`);
-          render();
+          render({ preserveScroll: true });
         });
       }
 
