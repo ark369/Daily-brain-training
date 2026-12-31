@@ -1656,3 +1656,107 @@
     font-size: 1.08rem;
   }
 }
+
+/* ---------- Answer-Emphasis Win Flourishes (Analyze) ---------- */
+@keyframes analyzeWinPop {
+  0% { transform: scale(1); }
+  45% { transform: translateY(-2px) scale(1.08); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes analyzeCardShine {
+  0% { transform: scale(0.98); }
+  55% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+
+.is-round-solved .scale-card {
+  border-color: var(--success);
+  box-shadow: 0 0 0 3px hsla(148, 52%, 38%, 0.18), 0 10px 22px hsla(148, 52%, 38%, 0.14);
+  animation: analyzeCardShine 440ms var(--ease-spring);
+}
+
+.bal-entry-display.is-correct {
+  box-shadow: 0 0 0 4px hsla(148, 52%, 38%, 0.22);
+  animation: analyzeWinPop 420ms var(--ease-spring);
+}
+
+.is-round-solved .fm-box.revealed {
+  box-shadow: 0 0 0 3px hsla(148, 52%, 38%, 0.2);
+  animation: analyzeWinPop 460ms var(--ease-spring) var(--win-delay, 0ms) both;
+}
+
+.is-round-solved #fm-rule-pill.revealed {
+  box-shadow: 0 0 0 3px hsla(42, 92%, 52%, 0.3);
+  animation: analyzeWinPop 440ms var(--ease-spring);
+}
+
+/* Clue Grid: spotlight matched ✓ pairs and softly fade ✕ / unselected options */
+.is-round-solved .lg-cell.is-no {
+  opacity: 0.34;
+  transition: opacity 240ms ease;
+}
+
+.is-round-solved .lg-cell.is-yes {
+  background: linear-gradient(135deg, var(--success-soft), hsl(45, 92%, 92%));
+  border-color: var(--success);
+  box-shadow: 0 0 0 3px hsla(148, 52%, 38%, 0.24), 0 4px 10px hsla(148, 52%, 38%, 0.2);
+  animation: analyzeWinPop 480ms var(--ease-spring) var(--win-delay, 0ms) both;
+}
+
+.is-round-solved .matcher-btn:not(.selected) {
+  opacity: 0.38;
+  transform: scale(0.97);
+  transition: opacity 240ms ease, transform 240ms ease;
+}
+
+.is-round-solved .matcher-btn.selected {
+  background: linear-gradient(135deg, var(--success-soft), hsl(45, 92%, 92%));
+  border-color: var(--success);
+  color: var(--success-dark);
+  box-shadow: 0 3px 0 var(--success), 0 0 0 3px hsla(148, 52%, 38%, 0.22);
+  animation: analyzeWinPop 480ms var(--ease-spring) var(--win-delay, 0ms) both;
+}
+
+/* Traffic Jam: exit gate & courtyard celebratory glow */
+.is-round-solved .tj-board {
+  box-shadow: 0 0 0 4px hsla(148, 52%, 38%, 0.22), 0 12px 26px hsla(148, 52%, 38%, 0.16);
+}
+
+.tj-exit-gate.is-solved {
+  box-shadow: 0 0 0 3px hsla(42, 92%, 52%, 0.38), 0 4px 12px hsla(148, 52%, 38%, 0.25);
+  animation: analyzeWinPop 460ms var(--ease-spring);
+}
+
+/* Code Cracker: staggered unlocked vault token reveal + solved row glow */
+.is-round-solved .cc-vault-bar {
+  border-color: var(--success);
+  box-shadow: 0 0 0 3px hsla(148, 52%, 38%, 0.2);
+}
+
+.is-round-solved .cc-vault-slot.is-open {
+  border-color: var(--success);
+  animation: analyzeWinPop 460ms var(--ease-spring) both;
+}
+
+.is-round-solved .cc-vault-slot.is-open:nth-child(2) { animation-delay: 80ms; }
+.is-round-solved .cc-vault-slot.is-open:nth-child(3) { animation-delay: 160ms; }
+.is-round-solved .cc-vault-slot.is-open:nth-child(4) { animation-delay: 240ms; }
+
+.is-round-solved .cc-row.is-solved {
+  box-shadow: 0 0 0 3px hsla(148, 52%, 38%, 0.22), 0 6px 16px hsla(148, 52%, 38%, 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-round-solved .scale-card,
+  .bal-entry-display.is-correct,
+  .is-round-solved .fm-box.revealed,
+  .is-round-solved #fm-rule-pill.revealed,
+  .is-round-solved .lg-cell.is-yes,
+  .is-round-solved .matcher-btn.selected,
+  .tj-exit-gate.is-solved,
+  .is-round-solved .cc-vault-slot.is-open {
+    animation: none;
+  }
+}
+

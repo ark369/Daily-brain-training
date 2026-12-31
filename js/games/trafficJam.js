@@ -1207,14 +1207,6 @@ export function renderRound(container, round, callbacks) {
         : moveCount <= round.minMoves + 1
           ? 1.0
           : Number(Math.max(0.5, eff).toFixed(2));
-      const reflection = {
-        question: 'How did you plan the escape?',
-        options: [
-          { label: 'Worked backward from EXIT', good: true, reply: 'Working backward unlocks tough jams!' },
-          { label: 'Cleared a long truck first', good: true, reply: 'Making room for trucks opens the board!' },
-          { label: 'Slid cars until a gap opened', good: false, reply: 'Next puzzle, spot the Red Car’s blocker first!' },
-        ],
-      };
       // Let the Red Car finish its smooth exit glide before mounting the victory banner (zero jolt!)
       victoryTimer = setTimeout(() => {
         victoryTimer = null;
@@ -1226,8 +1218,6 @@ export function renderRound(container, round, callbacks) {
             parMoves: round.minMoves,
             actualMoves: moveCount,
             subtype: round.subkind || `rush-t${round.tier}`,
-            reflection,
-            teachBack: `Show someone how working backward freed the Red Car in ${moveCount} moves!`,
           }
         );
       }, 270);

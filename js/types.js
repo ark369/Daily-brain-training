@@ -25,19 +25,6 @@
  */
 
 /**
- * @typedef {Object} ReflectionOption
- * @property {string} label
- * @property {boolean} good
- * @property {string} reply
- */
-
-/**
- * @typedef {Object} ReflectionBeat
- * @property {string} question
- * @property {ReflectionOption[]} options
- */
-
-/**
  * @typedef {Object} GameRound
  * @property {string} prompt
  * @property {string} strategyTip
@@ -45,9 +32,7 @@
  * @property {string} [kind]
  * @property {string} [subkind]
  * @property {string} [signature] - Required (<= 64 chars) on all standard (non-fact-studio-flow) rounds for reload-safe freshness & follow-up dedup
- * @property {string} [teachBack]
  * @property {WorkedStep[]} [workedSteps]
- * @property {ReflectionBeat} [reflection]
  * @property {boolean} [isIsomorphicFollowUp]
  */
 
@@ -55,9 +40,6 @@
  * @typedef {Object} RoundCompleteMeta
  * @property {number} [quality]
  * @property {string} [subtype]
- * @property {string} [teachBack]
- * @property {ReflectionBeat} [reflection]
- * @property {boolean} [skipReflection]
  * @property {number} [parMoves]
  * @property {number} [actualMoves]
  */
@@ -67,7 +49,6 @@
  * @property {number} correct
  * @property {number} attempts
  * @property {string} [masteryNote]
- * @property {string} [teachBack]
  * @property {number} [qualityAvg]
  */
 

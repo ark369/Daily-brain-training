@@ -345,14 +345,6 @@ function makeVisualAlgebraRound(tier = 3, preferredKind = null) {
       { label: `Step 1 · Simplify both pans`, text: `Take ${extra} off BOTH pans so the scale stays balanced: ${rightTotal} − ${extra} = ${rightTotal - extra}.` },
       { label: `Step 2 · Share equally`, text: `Now ${count} ${info.plural} = ${rightTotal - extra}, so divide by ${count}: ${rightTotal - extra} ÷ ${count} = ${xVal}.` },
     ],
-    reflection: {
-      question: `Why did removing ${extra} from both pans keep it level?`,
-      options: [
-        { label: 'Equal changes keep it balanced', good: true, reply: 'Exact algebra rule! Whatever you take off one pan, take off the other!' },
-        { label: 'Shapes became lighter', good: false, reply: 'The shapes stay the same weight — removing the same number from both sides just cleans up the equation!' },
-      ],
-    },
-    teachBack: `Show how you solved ${count} ${info.plural} + ${extra} = ${rightTotal} by taking ${extra} off BOTH sides first!`,
   };
 }
 
@@ -1123,7 +1115,8 @@ function renderFunctionMachineRound(container, round, callbacks) {
         rp.textContent = `✓ Rule: ${round.ruleLabel}`;
         rp.classList.add('revealed');
       }
-      card.querySelectorAll('.fm-box').forEach((b) => {
+      card.querySelectorAll('.fm-box').forEach((b, idx) => {
+        b.style.setProperty('--win-delay', `${idx * 90}ms`);
         b.textContent = round.ruleLabel;
         b.classList.add('revealed');
       });
@@ -1297,8 +1290,6 @@ export function renderRound(container, round, callbacks) {
         }
         callbacks.onCorrect(!hadMistake, round.solvedNote ? `Balanced! ${round.solvedNote}` : 'Balanced!', {
           subtype: round.subkind,
-          teachBack: round.teachBack,
-          reflection: round.reflection,
         });
         return true;
       }

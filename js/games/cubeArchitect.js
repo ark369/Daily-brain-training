@@ -646,6 +646,7 @@ function renderBuildRound(container, round, callbacks) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `build-cell ${h > 0 ? `h-${h}` : ''} ${mismatchKeys.has(`${r},${c}`) ? 'hint-pulse' : ''}`;
+        if (solved && h > 0) btn.style.setProperty('--win-delay', `${(r + c) * 70}ms`);
         btn.dataset.r = String(r);
         btn.dataset.c = String(c);
         btn.setAttribute('aria-label', `Row ${r + 1}, Column ${c + 1}: height ${h}`);

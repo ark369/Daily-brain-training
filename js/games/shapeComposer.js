@@ -1195,6 +1195,10 @@ function renderTileFitRound(container, round, callbacks) {
       hoverPlacedPieceId = null;
       clearGhostPreview();
       syncAll();
+      for (const [r, c] of round.targetCells) {
+        const cellBtn = cellBtnMap.get(`${r},${c}`);
+        if (cellBtn) cellBtn.style.setProperty('--win-delay', `${(r + c) * 55}ms`);
+      }
       callbacks.onCorrect(!hadMistake, 'Perfect fit!');
       return true;
     }

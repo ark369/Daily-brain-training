@@ -2,9 +2,8 @@
  * Game Session Shell (Closed-Loop Adaptive, Low-Noise Mobile-First Edition):
  * - Runs each game at its live continuous skill rating (1.0–4.9) via js/adaptive.js
  * - Provides graduated scaffolding ONLY where a game supplies a real puzzle-specific walkthrough
- * - Always pauses on puzzle completion so learners can absorb the solution and advance when ready
- * - Uses tailored game-specific reflections (never mismatched generic pillar prompts)
- * - Uses a snappy Mix Handoff between Daily/Bonus Mix games, saving full celebration + Teach-Back for the finish
+ * - Always pauses on puzzle completion with visual answer flourishes so learners absorb the solution and advance when ready
+ * - Uses a snappy Mix Handoff between Daily/Bonus Mix games, saving full celebration for the finish
  */
 
 import {
@@ -47,15 +46,23 @@ import {
   recordFeatureEvent,
 } from '../telemetry.js';
 
-function buildFallbackTeachBack(gameMod, round) {
-  if (round && round.teachBack) return round.teachBack;
-  const map = {
-    visualize: `Trace your solution from ${gameMod.meta.title} with a finger and show someone nearby!`,
-    compute: `Explain your favorite shortcut from ${gameMod.meta.title} out loud!`,
-    analyze: `Tell someone which clue you used FIRST in ${gameMod.meta.title}!`,
-    wordcraft: `Use a word you practiced in ${gameMod.meta.title} in a silly sentence tonight!`,
-  };
-  return map[gameMod.meta.pillar] || map.analyze;
+function renderWinSparklesHtml() {
+  const specs = [
+    { sx: '14%', sy: '18%', dx: '-26px', dy: '-24px', ss: '10px', sc: '#E9A825', sd: '20ms', star: true },
+    { sx: '28%', sy: '10%', dx: '-12px', dy: '-30px', ss: '7px', sc: '#2E9690', sd: '60ms', star: false },
+    { sx: '50%', sy: '6%', dx: '0px', dy: '-32px', ss: '11px', sc: '#E9A825', sd: '35ms', star: true },
+    { sx: '72%', sy: '10%', dx: '14px', dy: '-28px', ss: '7px', sc: '#4B9B64', sd: '75ms', star: false },
+    { sx: '86%', sy: '18%', dx: '26px', dy: '-22px', ss: '10px', sc: '#E9A825', sd: '40ms', star: true },
+    { sx: '92%', sy: '54%', dx: '28px', dy: '6px', ss: '7px', sc: '#5BC0B8', sd: '95ms', star: false },
+    { sx: '8%', sy: '56%', dx: '-28px', dy: '6px', ss: '7px', sc: '#4B9B64', sd: '90ms', star: false },
+    { sx: '82%', sy: '86%', dx: '18px', dy: '18px', ss: '9px', sc: '#E46B49', sd: '110ms', star: true },
+  ];
+  return `<span class="win-sparkle-burst" aria-hidden="true">${specs
+    .map(
+      (s) =>
+        `<span class="win-sparkle${s.star ? ' is-star' : ''}" style="--sx:${s.sx};--sy:${s.sy};--dx:${s.dx};--dy:${s.dy};--ss:${s.ss};--sc:${s.sc};--sd:${s.sd};"></span>`
+    )
+    .join('')}</span>`;
 }
 
 function renderConfettiHtml() {
@@ -99,8 +106,6 @@ export function runGameSession(container, state, profile, gameMod, options, hand
   let totalAttempts = 0;
   let totalRapidMashes = 0;
   let extraIsomorphicAdded = 0;
-  let reflectionShown = false;
-  let sessionTeachBack = '';
   let sessionCrossedUp = false;
   let sessionCompleted = false;
   let sessionAbandonLogged = false;
@@ -206,10 +211,6 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     });
 
     const isLabView = Boolean(profile.labMode);
-    const finalTeachBack =
-      teachBack ||
-      sessionTeachBack ||
-      buildFallbackTeachBack(gameMod, rounds[Math.min(roundIdx, rounds.length - 1)]);
 
     let headline = completedDailyNow
       ? isLabView
@@ -383,15 +384,6 @@ export function runGameSession(container, state, profile, gameMod, options, hand
                   : ''
             }
           </div>
-
-          ${
-            effortVerified
-              ? `<div class="teach-back-card">
-                   <div class="teach-back-kicker">Teach Someone</div>
-                   <div class="teach-back-body">${escapeHtml(finalTeachBack)}</div>
-                 </div>`
-              : ''
-          }
 
           <div class="celebration-actions">
             ${
@@ -842,7 +834,8 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       },
       onCorrect: (wasCleanFirstTry, message, meta = {}) => {
         clearRetryCooldown();
-        // Lock sibling choice buttons cleanly once solved
+        // Spotlight winning answer on board & lock sibling choice buttons cleanly
+        mountEl.classList.add('is-round-solved');
         mountEl.querySelectorAll('.choice-btn:not(.is-correct)').forEach((btn) => {
           btn.disabled = true;
         });
@@ -850,12 +843,6 @@ export function runGameSession(container, state, profile, gameMod, options, hand
         totalAttempts += 1;
         const honestClean = Boolean(wasCleanFirstTry) && !usedWorkedExample;
         if (honestClean) cleanCorrect += 1;
-
-        if (meta.teachBack) {
-          sessionTeachBack = meta.teachBack;
-        } else if (!sessionTeachBack && round.teachBack) {
-          sessionTeachBack = round.teachBack;
-        }
 
         // Compute honest internal quality score (0..1) for continuous adaptation
         let quality = typeof meta.quality === 'number' ? meta.quality : honestClean ? 1.0 : 0.48;
@@ -902,37 +889,6 @@ export function runGameSession(container, state, profile, gameMod, options, hand
 
         const isLast = roundIdx >= rounds.length - 1;
 
-        // Only surface a reflection beat when the game/round defines a tailored, puzzle-specific reflection
-        const customReflection = meta.reflection || round.reflection || null;
-        const shouldShowReflection =
-          Boolean(customReflection && Array.isArray(customReflection.options)) &&
-          !reflectionShown &&
-          !meta.skipReflection &&
-          !isCustomFlow &&
-          liveSkill.rating >= 2.0 &&
-          (roundIdx === Math.min(1, rounds.length - 1) || isLast);
-
-        let reflectionHtml = '';
-        let reflectionData = null;
-        if (shouldShowReflection) {
-          reflectionShown = true;
-          reflectionData = customReflection;
-          reflectionHtml = `
-            <div class="reflection-beat animate-pop" id="reflection-beat">
-              <div class="reflection-q">${escapeHtml(reflectionData.question)}</div>
-              <div class="reflection-chips">
-                ${reflectionData.options
-                  .map(
-                    (opt, idx) =>
-                      `<button type="button" class="reflection-chip" data-ref-idx="${idx}">${escapeHtml(opt.label)}</button>`
-                  )
-                  .join('')}
-              </div>
-              <div class="reflection-reply" id="reflection-reply" hidden></div>
-            </div>
-          `;
-        }
-
         const parBadgeHtml =
           typeof meta.parMoves === 'number' && typeof meta.actualMoves === 'number'
             ? `<span class="par-pill ${meta.actualMoves <= meta.parMoves ? 'is-par' : ''}">
@@ -959,38 +915,18 @@ export function runGameSession(container, state, profile, gameMod, options, hand
 
         feedbackSlot.innerHTML = `
           <div class="feedback-banner correct">
-            <span>✓ ${escapeHtml(message)}</span>
+            ${renderWinSparklesHtml()}
+            <span class="win-check-badge" aria-hidden="true">✓</span>
+            <span>${escapeHtml(message)}</span>
             ${parBadgeHtml}
           </div>
-          ${reflectionHtml}
           <button type="button" class="btn btn-primary" id="btn-next-round">
             ${isLast ? 'Finish Round ★' : 'Next Puzzle →'}
           </button>
         `;
 
-        if (reflectionData) {
-          const refReply = feedbackSlot.querySelector('#reflection-reply');
-          feedbackSlot.querySelectorAll('[data-ref-idx]').forEach((chip) => {
-            chip.addEventListener('click', () => {
-              playClick();
-              const chosen = reflectionData.options[Number(chip.dataset.refIdx)];
-              if (chosen) {
-                recordGameScaffold(gameMod.meta.id, chosen.good ? 'reflectGood' : 'reflectGuess');
-              }
-              feedbackSlot.querySelectorAll('[data-ref-idx]').forEach((b) => {
-                b.classList.toggle('is-picked', b === chip);
-                b.disabled = true;
-              });
-              if (refReply && chosen) {
-                refReply.textContent = chosen.reply;
-                refReply.hidden = false;
-              }
-            });
-          });
-        }
-
         const nextBtn = feedbackSlot.querySelector('#btn-next-round');
-        if (!reflectionData) nextBtn.focus();
+        nextBtn.focus();
         nextBtn.addEventListener('click', () => advanceRound(true));
       },
       onRetry: (message, opts = {}) => {

@@ -1095,6 +1095,7 @@ export function renderRound(container, round, callbacks) {
           .filter(Boolean)
           .join(' ');
         if (btn.className !== nextClass) btn.className = nextClass;
+        if (solved) btn.style.setProperty('--win-delay', `${(r + c) * 65}ms`);
 
         const nextBg = state.dup[r][c]
           ? ''

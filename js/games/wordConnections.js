@@ -727,6 +727,7 @@ function renderLadderRound(container, round, callbacks) {
               (lbl, idx) => `
               <button type="button"
                       class="shade-slot ${picked[idx] ? 'filled' : ''}"
+                      style="${solved ? `--win-delay:${idx * 105}ms;` : ''}"
                       data-slot-idx="${idx}"
                       ${!picked[idx] || solved ? 'disabled' : ''}
                       title="${picked[idx] ? 'Tap to remove this word' : 'Empty slot'}">

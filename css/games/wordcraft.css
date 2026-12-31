@@ -922,3 +922,67 @@
     line-height: 1.58;
   }
 }
+
+/* ---------- Answer-Emphasis Win Flourishes (WordCraft) ---------- */
+@keyframes wcAnswerPop {
+  0% { transform: scale(0.92); }
+  50% { transform: translateY(-2px) scale(1.07); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes wcEvidenceGlow {
+  0% { box-shadow: 0 0 0 0 hsla(148, 52%, 38%, 0.35); }
+  50% { box-shadow: 0 0 0 5px hsla(148, 52%, 38%, 0.16); }
+  100% { box-shadow: 0 0 0 2px hsla(148, 52%, 38%, 0.22); }
+}
+
+.is-round-solved .morpheme-tile.filled-answer,
+.is-round-solved .analogy-word.filled-answer,
+.is-round-solved .inline-blank.filled-answer {
+  box-shadow: 0 0 0 3px hsla(148, 52%, 38%, 0.22), 0 4px 12px hsla(148, 52%, 38%, 0.18);
+  animation: wcAnswerPop 440ms var(--ease-spring);
+}
+
+.is-round-solved .wb-wood-tile.is-correct {
+  box-shadow: 0 3px 0 var(--success), 0 0 0 3px hsla(148, 52%, 38%, 0.22);
+  animation: wcAnswerPop 440ms var(--ease-spring);
+}
+
+.is-round-solved .wb-wood-tile:not(.is-correct) {
+  opacity: 0.45;
+  transition: opacity 220ms ease;
+}
+
+.is-round-solved .shade-slot.filled {
+  background: linear-gradient(135deg, var(--success-soft), hsl(45, 92%, 93%));
+  border-color: var(--success);
+  color: var(--success-dark);
+  box-shadow: 0 0 0 3px hsla(148, 52%, 38%, 0.2), 0 4px 12px hsla(148, 52%, 38%, 0.14);
+  animation: wcAnswerPop 460ms var(--ease-spring) var(--win-delay, 0ms) both;
+}
+
+.is-round-solved .sd-sentence.is-evidence {
+  box-shadow: 0 0 0 2px hsla(148, 52%, 38%, 0.24);
+  animation: wcEvidenceGlow 700ms ease-out forwards;
+}
+
+.is-round-solved .wg-solved-list > * {
+  animation: wcAnswerPop 460ms var(--ease-spring) both;
+}
+
+.is-round-solved .wg-solved-list > *:nth-child(2) { animation-delay: 80ms; }
+.is-round-solved .wg-solved-list > *:nth-child(3) { animation-delay: 160ms; }
+.is-round-solved .wg-solved-list > *:nth-child(4) { animation-delay: 240ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .is-round-solved .morpheme-tile.filled-answer,
+  .is-round-solved .analogy-word.filled-answer,
+  .is-round-solved .inline-blank.filled-answer,
+  .is-round-solved .wb-wood-tile.is-correct,
+  .is-round-solved .shade-slot.filled,
+  .is-round-solved .sd-sentence.is-evidence,
+  .is-round-solved .wg-solved-list > * {
+    animation: none;
+  }
+}
+

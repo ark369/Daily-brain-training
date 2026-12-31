@@ -1457,3 +1457,67 @@
     font-size: 0.86rem;
   }
 }
+
+/* ---------- Answer-Emphasis Win Flourishes (Visualize) ---------- */
+@keyframes vizWinPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.07); filter: brightness(1.08); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+@keyframes vizCardGlow {
+  0% { transform: scale(0.98); }
+  55% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+
+.is-round-solved .cube-svg-box {
+  border-color: var(--success);
+  box-shadow: 0 0 0 4px hsla(148, 52%, 38%, 0.18), 0 10px 24px hsla(148, 52%, 38%, 0.16);
+  animation: vizCardGlow 460ms var(--ease-spring);
+}
+
+.is-round-solved .build-panel {
+  border-color: var(--success);
+  box-shadow: 0 0 0 3px hsla(148, 52%, 38%, 0.16), 0 8px 18px hsla(148, 52%, 38%, 0.12);
+  animation: vizCardGlow 440ms var(--ease-spring);
+}
+
+.is-round-solved .build-cell[class*="h-"] {
+  animation: vizWinPop 460ms var(--ease-spring) var(--win-delay, 0ms) both;
+}
+
+.is-round-solved .rotate-arena > div,
+.is-round-solved .rotate-card {
+  border-color: var(--success);
+  box-shadow: 0 0 0 3px hsla(148, 52%, 38%, 0.18), 0 8px 20px hsla(148, 52%, 38%, 0.14);
+  animation: vizCardGlow 440ms var(--ease-spring);
+}
+
+.is-round-solved .comp-board-frame {
+  border-color: var(--success);
+  box-shadow: 0 0 0 4px hsla(148, 52%, 38%, 0.18), 0 12px 26px hsla(148, 52%, 38%, 0.16);
+}
+
+.is-round-solved .comp-cell.socket.filled {
+  animation: vizWinPop 460ms var(--ease-spring) var(--win-delay, 0ms) both;
+}
+
+.is-round-solved .tbl-board {
+  border-color: var(--success);
+  box-shadow: 0 0 0 4px hsla(148, 52%, 38%, 0.22), 0 12px 28px hsla(148, 52%, 38%, 0.2);
+  animation: vizCardGlow 440ms var(--ease-spring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-round-solved .cube-svg-box,
+  .is-round-solved .build-panel,
+  .is-round-solved .build-cell[class*="h-"],
+  .is-round-solved .rotate-arena > div,
+  .is-round-solved .rotate-card,
+  .is-round-solved .comp-cell.socket.filled,
+  .is-round-solved .tbl-board {
+    animation: none;
+  }
+}
+

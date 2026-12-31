@@ -409,6 +409,7 @@ function renderDirectMatcher(container, round, callbacks) {
                   (it, iIdx) => `
                 <button type="button"
                         class="matcher-btn ${picks[cIdx] === iIdx ? 'selected' : ''}"
+                        style="${solved && picks[cIdx] === iIdx ? `--win-delay:${cIdx * 95}ms;` : ''}"
                         data-c="${cIdx}" data-i="${iIdx}" ${solved ? 'disabled' : ''}>
                   <span class="matcher-emoji" aria-hidden="true">${ITEM_EMOJI[it] || ''}</span>
                   <span>${it}</span>
@@ -554,7 +555,7 @@ function renderLogicGrid(container, round, callbacks) {
                     const m = marks[r][c];
                     const cls = m === 1 ? 'is-yes' : m === -1 ? 'is-no' : '';
                     const sym = m === 1 ? '✓' : m === -1 ? '✕' : '';
-                    return `<td><button type="button" class="lg-cell ${cls}" data-r="${r}" data-c="${c}" ${solved ? 'disabled' : ''}>${sym}</button></td>`;
+                    return `<td><button type="button" class="lg-cell ${cls}" style="${solved && m === 1 ? `--win-delay:${r * 95}ms;` : ''}" data-r="${r}" data-c="${c}" ${solved ? 'disabled' : ''}>${sym}</button></td>`;
                   })
                   .join('')}
               </tr>`

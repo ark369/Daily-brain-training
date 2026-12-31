@@ -594,8 +594,8 @@ await check('Fact Studio Untimed Mastery Miss #1 does not spoil exact answer and
   assertZeroGlobalListeners('fact-studio miss #1 non-spoiler');
 });
 
-// 10. Regression: Low-noise mobile-first session invariants (honest scaffolding, learner-paced advance, mid-mix handoff)
-await check('Session hides fake worked examples, always pauses on win without auto-advance, skips generic reflections, and uses compact mid-mix handoff', () => {
+// 10. Regression: Low-noise mobile-first session invariants (honest scaffolding, learner-paced advance, win flourishes, zero post-game text follow-ups)
+await check('Session hides fake worked examples, pauses on win with visual flourishes, omits reflection/teach-back follow-ups, and uses compact mid-mix handoff', () => {
   const state = loadState();
   const profile = state.profiles[1]; // Explorer (Tier 2, rating >= 2.0)
   profile.tier = 2;
@@ -656,7 +656,7 @@ await check('Session hides fake worked examples, always pauses on win without au
   const workedBtn = mainEl.querySelector('#btn-worked-example');
   assert.ok(workedBtn && workedBtn.hidden, 'Show Me How must stay hidden when game has no walkthrough');
 
-  // 2) Visual win: pauses manually with explicit Next button, schedules zero auto-advance timers, and renders NO generic reflection card
+  // 2) Visual win: pauses manually with win flourishes, schedules zero auto-advance timers, and renders NO reflection card
   let timersScheduledOnWin = 0;
   const origSetTimeout = globalThis.setTimeout;
   globalThis.setTimeout = (...args) => {
@@ -669,10 +669,13 @@ await check('Session hides fake worked examples, always pauses on win without au
     globalThis.setTimeout = origSetTimeout;
   }
   assert.equal(timersScheduledOnWin, 0, 'Puzzle completion must NOT schedule an auto-advance timer');
+  assert.ok(mainEl.querySelector('#round-mount.is-round-solved'), 'Solved round must mark #round-mount.is-round-solved');
+  assert.ok(mainEl.querySelector('.feedback-banner.correct .win-check-badge'), 'Solved banner must show animated win check badge');
+  assert.ok(mainEl.querySelector('.feedback-banner.correct .win-sparkle-burst'), 'Solved banner must include sparkle burst');
   const nextBtn1 = mainEl.querySelector('#btn-next-round');
   assert.ok(nextBtn1 && !nextBtn1.classList.contains('is-auto-advance'), 'Visual win must render manual Next button without auto-advance');
   assert.ok(nextBtn1.textContent.includes('Next Puzzle'), 'Non-final win button should read Next Puzzle');
-  assert.equal(mainEl.querySelector('#reflection-beat'), null, 'Must never inject generic pillar reflection card');
+  assert.equal(mainEl.querySelector('#reflection-beat'), null, 'Must never render post-puzzle reflection card');
 
   // Click Next Puzzle to advance to Round 2
   nextBtn1.click();
@@ -682,7 +685,7 @@ await check('Session hides fake worked examples, always pauses on win without au
   const finishBtn = mainEl.querySelector('#btn-next-round');
   assert.ok(finishBtn && !finishBtn.classList.contains('is-auto-advance'), 'Final round must pause manually without auto-advance');
   assert.ok(finishBtn.textContent.includes('Finish Round'), 'Final round win button should read Finish Round');
-  assert.equal(mainEl.querySelector('#reflection-beat'), null, 'Still no generic pillar reflection card');
+  assert.equal(mainEl.querySelector('#reflection-beat'), null, 'Must never render post-puzzle reflection card');
 
   // Finish Game 1 of a 2-game Daily Mix -> MUST render compact Mix Handoff (no Teach-Back, no confetti, no stat grid)
   finishBtn.click();
@@ -692,6 +695,23 @@ await check('Session hides fake worked examples, always pauses on win without au
   assert.ok(mainEl.querySelector('#btn-next-daily'), 'Mid-mix handoff must offer Next game CTA');
 
   cleanup();
+
+  // 4) Standalone finish -> Full Celebration card must ALSO omit Teach Someone follow-up card
+  const soloCleanup = runGameSession(
+    mainEl,
+    state,
+    profile,
+    miniGameA,
+    {},
+    { onExitHome: () => {}, onStartGame: () => {}, onToggleSound: () => true }
+  );
+  emitWin();
+  mainEl.querySelector('#btn-next-round').click();
+  emitWin();
+  mainEl.querySelector('#btn-next-round').click();
+  assert.ok(mainEl.querySelector('.celebration-card:not(.is-mix-handoff)'), 'Standalone finish should render full celebration card');
+  assert.equal(mainEl.querySelector('.teach-back-card'), null, 'Celebration card must NOT render Teach Someone follow-up card');
+  soloCleanup();
   assertZeroGlobalListeners('low-noise session invariants');
 });
 
