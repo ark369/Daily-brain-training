@@ -31,7 +31,7 @@ Follow this workflow whenever modifying any file under `js/games/` or game style
 
 ## 2b. Low-Noise Mobile-First Copy & Signal-Only Interstitials
 
-- **Auto-advance vs. Concept Reveals**: `session.js` auto-advances visual/kinesthetic wins (`~1.15s`) via a compact tap-to-skip chip. Pass `reveal: true` in `onCorrect(..., meta)` **only** when the round unlocks a genuine concept reveal (Function Machine rule, algebra proof, morpheme/root meaning, inference evidence, 3D cube-net fold, or revealed secret code).
+- **Learner-Paced Completion (No Auto-Advance)**: `session.js` always pauses on puzzle completion with a `Next Puzzle →` / `Finish Round ★` button (plus `Enter` shortcut) so kids can absorb the solution and advance when ready. Never add auto-advance timers on puzzle wins.
 - **Kid-First Copy Budgets**: Keep `prompt` ≤8 words, visual-win `onCorrect` messages ≤6 words, and `onRetry` / `strategyTip` cues ≤12–15 words of concrete kid speech. Avoid adult jargon (e.g., "whole-number trap", "partial products") and never quote an already-highlighted board clue or restate a visible counter in prose.
 - **Honest Scaffolding & No Duplicate Hints**: Only provide `renderWorkedExample` or `round.workedSteps` when they give a genuine puzzle-specific walkthrough (never duplicate `strategyTip`). Do not add a second lightbulb hint button inside a game—board helpers should highlight directly on the board without competing prose banners.
 - **Tailored Reflections Only**: `session.js` only displays a reflection beat when the round/game passes a puzzle-specific `reflection` object. Keep reflection chip labels and replies concise (≤8 words).

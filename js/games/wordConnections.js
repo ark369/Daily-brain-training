@@ -650,11 +650,9 @@ export function renderRound(container, round, callbacks) {
           // 2-recall mastery rule for recognition MCQ (Box 2 / +3d on 1st clean -> Box 3 / +7d on 2nd)
           recordWordAttempt(callbacks.profile, round.wordKey, !hadMistake, undefined, { constructed: false });
         }
-        const isConceptReveal = round.tier >= 2 && (round.subkind === 'analogy' || round.subkind === 'definition' || round.subkind === 'sentence');
         callbacks.onCorrect(!hadMistake, buildSolvedMessage(round), {
           subtype: round.subkind || 'choice',
           teachBack: round.teachBack,
-          reveal: isConceptReveal,
         });
       } else {
         hadMistake = true;

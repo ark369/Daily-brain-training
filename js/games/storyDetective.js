@@ -1354,7 +1354,6 @@ export function renderRound(container, round, callbacks) {
             markRootTransferred(callbacks.profile, round.transferRoot, round.sessionDay);
           }
         }
-        const isStoryReveal = round.kind === 'inference' || Boolean(round.isRootTransfer);
         const winText =
           round.kind === 'inference'
             ? round.evidenceNote
@@ -1364,7 +1363,6 @@ export function renderRound(container, round, callbacks) {
         callbacks.onCorrect(!hadMistake, winText, {
           subtype: round.subkind,
           teachBack: round.teachBack,
-          reveal: isStoryReveal,
         });
       } else {
         hadMistake = true;

@@ -683,7 +683,6 @@ export function renderRound(container, round, callbacks) {
             {
               subtype: 'cube-net-valid',
               teachBack: 'Cut a 6-square shape from paper and test if it folds into a cube!',
-              reveal: true,
             }
           );
         } else {
@@ -720,7 +719,6 @@ export function renderRound(container, round, callbacks) {
             {
               subtype: 'cube-net-opposite',
               teachBack: 'Draw a 6-square cube net and ask someone which face lands on top!',
-              reveal: true,
             }
           );
         } else {

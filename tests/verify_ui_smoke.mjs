@@ -594,8 +594,8 @@ await check('Fact Studio Untimed Mastery Miss #1 does not spoil exact answer and
   assertZeroGlobalListeners('fact-studio miss #1 non-spoiler');
 });
 
-// 10. Regression: Low-noise mobile-first session invariants (honest scaffolding, auto-advance vs reveal, mid-mix handoff)
-await check('Session hides fake worked examples, auto-advances visual wins, pauses on reveals, skips generic reflections, and uses compact mid-mix handoff', () => {
+// 10. Regression: Low-noise mobile-first session invariants (honest scaffolding, learner-paced advance, mid-mix handoff)
+await check('Session hides fake worked examples, always pauses on win without auto-advance, skips generic reflections, and uses compact mid-mix handoff', () => {
   const state = loadState();
   const profile = state.profiles[1]; // Explorer (Tier 2, rating >= 2.0)
   profile.tier = 2;
@@ -615,7 +615,7 @@ await check('Session hides fake worked examples, auto-advances visual wins, paus
     // No workedSteps and no renderWorkedExample -> Show Me How MUST stay hidden!
     generateSession: () => [
       { kind: 'visual', signature: 'v1', prompt: 'Round 1', strategyTip: 'Short tip.' },
-      { kind: 'reveal', signature: 'v2', prompt: 'Round 2', strategyTip: 'Short tip.' },
+      { kind: 'concept', signature: 'v2', prompt: 'Round 2', strategyTip: 'Short tip.' },
     ],
     renderRound: (container, round, callbacks) => {
       const btn = document.createElement('button');
@@ -623,9 +623,7 @@ await check('Session hides fake worked examples, auto-advances visual wins, paus
       btn.id = 'btn-solve';
       btn.textContent = 'Solve';
       btn.addEventListener('click', () => {
-        callbacks.onCorrect(true, round.kind === 'reveal' ? 'Rule: × 2' : 'Exact match!', {
-          reveal: round.kind === 'reveal',
-        });
+        callbacks.onCorrect(true, round.kind === 'concept' ? 'Rule: × 2' : 'Exact match!');
       });
       emitWin = () => btn.click();
       container.appendChild(btn);
@@ -658,23 +656,36 @@ await check('Session hides fake worked examples, auto-advances visual wins, paus
   const workedBtn = mainEl.querySelector('#btn-worked-example');
   assert.ok(workedBtn && workedBtn.hidden, 'Show Me How must stay hidden when game has no walkthrough');
 
-  // 2) Visual win (no reveal flag): renders auto-advance chip & NO generic pillar reflection card
-  emitWin();
-  const autoChip = mainEl.querySelector('#btn-next-round');
-  assert.ok(autoChip && autoChip.classList.contains('is-auto-advance'), 'Visual win should render compact auto-advance chip');
+  // 2) Visual win: pauses manually with explicit Next button, schedules zero auto-advance timers, and renders NO generic reflection card
+  let timersScheduledOnWin = 0;
+  const origSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (...args) => {
+    timersScheduledOnWin += 1;
+    return origSetTimeout(...args);
+  };
+  try {
+    emitWin();
+  } finally {
+    globalThis.setTimeout = origSetTimeout;
+  }
+  assert.equal(timersScheduledOnWin, 0, 'Puzzle completion must NOT schedule an auto-advance timer');
+  const nextBtn1 = mainEl.querySelector('#btn-next-round');
+  assert.ok(nextBtn1 && !nextBtn1.classList.contains('is-auto-advance'), 'Visual win must render manual Next button without auto-advance');
+  assert.ok(nextBtn1.textContent.includes('Next Puzzle'), 'Non-final win button should read Next Puzzle');
   assert.equal(mainEl.querySelector('#reflection-beat'), null, 'Must never inject generic pillar reflection card');
 
-  // Tap chip to advance immediately to Round 2
-  autoChip.click();
+  // Click Next Puzzle to advance to Round 2
+  nextBtn1.click();
 
-  // 3) Concept reveal (reveal: true): pauses with explicit Next button (NOT auto-advance)
+  // 3) Final round win: pauses with explicit Finish Round button (NOT auto-advance)
   emitWin();
-  const revealNext = mainEl.querySelector('#btn-next-round');
-  assert.ok(revealNext && !revealNext.classList.contains('is-auto-advance'), 'Concept reveal must pause manually without auto-advance');
+  const finishBtn = mainEl.querySelector('#btn-next-round');
+  assert.ok(finishBtn && !finishBtn.classList.contains('is-auto-advance'), 'Final round must pause manually without auto-advance');
+  assert.ok(finishBtn.textContent.includes('Finish Round'), 'Final round win button should read Finish Round');
   assert.equal(mainEl.querySelector('#reflection-beat'), null, 'Still no generic pillar reflection card');
 
   // Finish Game 1 of a 2-game Daily Mix -> MUST render compact Mix Handoff (no Teach-Back, no confetti, no stat grid)
-  revealNext.click();
+  finishBtn.click();
   assert.ok(mainEl.querySelector('.celebration-card.is-mix-handoff'), 'Mid-mix finish should render compact .is-mix-handoff');
   assert.equal(mainEl.querySelector('.teach-back-card'), null, 'Mid-mix handoff must NOT render Teach Someone card');
   assert.equal(mainEl.querySelector('.confetti-burst'), null, 'Mid-mix handoff must NOT burst confetti');

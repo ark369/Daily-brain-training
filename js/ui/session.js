@@ -2,7 +2,7 @@
  * Game Session Shell (Closed-Loop Adaptive, Low-Noise Mobile-First Edition):
  * - Runs each game at its live continuous skill rating (1.0–4.9) via js/adaptive.js
  * - Provides graduated scaffolding ONLY where a game supplies a real puzzle-specific walkthrough
- * - Auto-advances smoothly on visual/kinesthetic wins; pauses manually ONLY for genuine concept reveals
+ * - Always pauses on puzzle completion so learners can absorb the solution and advance when ready
  * - Uses tailored game-specific reflections (never mismatched generic pillar prompts)
  * - Uses a snappy Mix Handoff between Daily/Bonus Mix games, saving full celebration + Teach-Back for the finish
  */
@@ -643,7 +643,6 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     let lastRetryTs = 0;
     let inRetryCooldown = false;
     let retryCooldownTimer = null;
-    let autoAdvanceTimer = null;
     const roundStartMs = Date.now();
     const roundSubtype =
       round.subkind ||
@@ -651,13 +650,6 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       round.displayMode ||
       round.kind ||
       (round.signature ? String(round.signature).split(':')[0] : 'default');
-
-    function clearAutoAdvance() {
-      if (autoAdvanceTimer) {
-        clearTimeout(autoAdvanceTimer);
-        autoAdvanceTimer = null;
-      }
-    }
 
     function syncProgressDots() {
       const dotsHost = container.querySelector('#session-progress-dots');
@@ -714,7 +706,6 @@ export function runGameSession(container, state, profile, gameMod, options, hand
     mountEl.addEventListener('click', onMountGuardClick, true);
     activeCleanups.push(() => {
       clearRetryCooldown();
-      clearAutoAdvance();
       mountEl.removeEventListener('click', onMountGuardClick, true);
     });
 
@@ -784,7 +775,7 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       sessionKeyHandler = (e) => {
         if (shouldIgnoreKeyEvent(e)) return;
         const nextBtn = feedbackSlot.querySelector('#btn-next-round');
-        if (nextBtn && e.key === 'Enter') {
+        if (nextBtn && e.key === 'Enter' && !e.repeat) {
           e.preventDefault();
           nextBtn.click();
           return;
@@ -851,7 +842,6 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       },
       onCorrect: (wasCleanFirstTry, message, meta = {}) => {
         clearRetryCooldown();
-        clearAutoAdvance();
         // Lock sibling choice buttons cleanly once solved
         mountEl.querySelectorAll('.choice-btn:not(.is-correct)').forEach((btn) => {
           btn.disabled = true;
@@ -954,7 +944,6 @@ export function runGameSession(container, state, profile, gameMod, options, hand
         function advanceRound(fromUserClick = false) {
           if (advanced) return;
           advanced = true;
-          clearAutoAdvance();
           if (fromUserClick) playClick();
           if (isLast) {
             showCelebration({
@@ -968,59 +957,41 @@ export function runGameSession(container, state, profile, gameMod, options, hand
           }
         }
 
-        const shouldPauseForReveal = Boolean(meta.reveal || reflectionData);
+        feedbackSlot.innerHTML = `
+          <div class="feedback-banner correct">
+            <span>✓ ${escapeHtml(message)}</span>
+            ${parBadgeHtml}
+          </div>
+          ${reflectionHtml}
+          <button type="button" class="btn btn-primary" id="btn-next-round">
+            ${isLast ? 'Finish Round ★' : 'Next Puzzle →'}
+          </button>
+        `;
 
-        if (shouldPauseForReveal) {
-          feedbackSlot.innerHTML = `
-            <div class="feedback-banner correct">
-              <span>✓ ${escapeHtml(message)}</span>
-              ${parBadgeHtml}
-            </div>
-            ${reflectionHtml}
-            <button type="button" class="btn btn-primary" id="btn-next-round">
-              ${isLast ? 'Finish Round ★' : 'Next Puzzle →'}
-            </button>
-          `;
-
-          if (reflectionData) {
-            const refReply = feedbackSlot.querySelector('#reflection-reply');
-            feedbackSlot.querySelectorAll('[data-ref-idx]').forEach((chip) => {
-              chip.addEventListener('click', () => {
-                playClick();
-                const chosen = reflectionData.options[Number(chip.dataset.refIdx)];
-                if (chosen) {
-                  recordGameScaffold(gameMod.meta.id, chosen.good ? 'reflectGood' : 'reflectGuess');
-                }
-                feedbackSlot.querySelectorAll('[data-ref-idx]').forEach((b) => {
-                  b.classList.toggle('is-picked', b === chip);
-                  b.disabled = true;
-                });
-                if (refReply && chosen) {
-                  refReply.textContent = chosen.reply;
-                  refReply.hidden = false;
-                }
+        if (reflectionData) {
+          const refReply = feedbackSlot.querySelector('#reflection-reply');
+          feedbackSlot.querySelectorAll('[data-ref-idx]').forEach((chip) => {
+            chip.addEventListener('click', () => {
+              playClick();
+              const chosen = reflectionData.options[Number(chip.dataset.refIdx)];
+              if (chosen) {
+                recordGameScaffold(gameMod.meta.id, chosen.good ? 'reflectGood' : 'reflectGuess');
+              }
+              feedbackSlot.querySelectorAll('[data-ref-idx]').forEach((b) => {
+                b.classList.toggle('is-picked', b === chip);
+                b.disabled = true;
               });
+              if (refReply && chosen) {
+                refReply.textContent = chosen.reply;
+                refReply.hidden = false;
+              }
             });
-          }
-
-          const nextBtn = feedbackSlot.querySelector('#btn-next-round');
-          if (!reflectionData) nextBtn.focus();
-          nextBtn.addEventListener('click', () => advanceRound(true));
-        } else {
-          // Smooth auto-advance for visual/kinesthetic wins (tap or Enter skips immediately)
-          const autoDelayMs = parBadgeHtml ? 1450 : 1150;
-          feedbackSlot.innerHTML = `
-            <button type="button" class="feedback-banner correct is-auto-advance" id="btn-next-round" style="--auto-ms:${autoDelayMs}ms;">
-              <span>✓ ${escapeHtml(message)}</span>
-              ${parBadgeHtml}
-              <span class="auto-next-cue" aria-hidden="true">${isLast ? '★' : '→'}</span>
-              <span class="auto-advance-bar" aria-hidden="true"></span>
-            </button>
-          `;
-          const nextBtn = feedbackSlot.querySelector('#btn-next-round');
-          nextBtn.addEventListener('click', () => advanceRound(true));
-          autoAdvanceTimer = setTimeout(() => advanceRound(false), autoDelayMs);
+          });
         }
+
+        const nextBtn = feedbackSlot.querySelector('#btn-next-round');
+        if (!reflectionData) nextBtn.focus();
+        nextBtn.addEventListener('click', () => advanceRound(true));
       },
       onRetry: (message, opts = {}) => {
         playRetry();
@@ -1084,7 +1055,6 @@ export function runGameSession(container, state, profile, gameMod, options, hand
       },
       clearFeedback: () => {
         clearRetryCooldown();
-        clearAutoAdvance();
         feedbackSlot.innerHTML = '';
       },
       onCustomComplete: (result) => {

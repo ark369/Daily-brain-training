@@ -1133,7 +1133,6 @@ function renderFunctionMachineRound(container, round, callbacks) {
       callbacks.onCorrect(!hadMistake, `Rule: ${round.ruleLabel}`, {
         subtype: 'function-machine',
         teachBack: round.teachBack,
-        reveal: true,
       });
       return true;
     }
@@ -1296,12 +1295,10 @@ export function renderRound(container, round, callbacks) {
         if (round.solvedScale && scaleCards[0]) {
           scaleCards[0].innerHTML = renderScaleSvg(round.solvedScale);
         }
-        const hasProof = Boolean(round.solvedNote && round.tier >= 3);
         callbacks.onCorrect(!hadMistake, round.solvedNote ? `Balanced! ${round.solvedNote}` : 'Balanced!', {
           subtype: round.subkind,
           teachBack: round.teachBack,
           reflection: round.reflection,
-          reveal: hasProof,
         });
         return true;
       }

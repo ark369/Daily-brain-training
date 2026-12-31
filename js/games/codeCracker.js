@@ -552,7 +552,6 @@ export function renderRound(container, round, callbacks) {
           quality: 0.25,
           subtype: round.subkind,
           teachBack: round.teachBack,
-          reveal: true,
         });
       });
       draw();

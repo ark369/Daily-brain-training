@@ -876,7 +876,6 @@ function renderTransferRound(container, round, callbacks) {
         callbacks.onCorrect(!hadMistake, `"${round.novelWord}" = ${round.answer}. ${round.tip}`, {
           subtype: 'novel-transfer',
           teachBack: round.teachBack,
-          reveal: true,
         });
       } else {
         hadMistake = true;
@@ -1196,7 +1195,6 @@ function renderTileAssemblyRound(container, round, callbacks) {
             {
               subtype: round.subkind,
               teachBack: round.teachBack,
-              reveal: isMorphReveal,
             }
           );
         } else {
